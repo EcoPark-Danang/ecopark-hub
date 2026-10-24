@@ -2,7 +2,7 @@
 
 Thank you for contributing to Ecopark Hub! Please read the foundational documentation before opening pull requests or making significant architectural changes.
 
-The current branch is a framework-neutral foundation. Do not add framework, database, authentication, hosting, or deployment dependencies without documenting the decision and updating the architecture guide first.
+The web/database/hosting foundation remains intentionally open. The API runtime is now NestJS ESM with Zod/Standard Schema and Swagger; document any new runtime boundary or dependency in the architecture guide before adding it.
 
 ## Recommended Reading
 
@@ -13,7 +13,7 @@ The current branch is a framework-neutral foundation. Do not add framework, data
 
 ## Development Workflow
 
-1. Create a descriptive feature or bugfix branch from `main`:
+1. Create a descriptive feature or bugfix branch from `develop`:
 
    ```bash
    git checkout -b feat/<topic>
@@ -30,10 +30,11 @@ The current branch is a framework-neutral foundation. Do not add framework, data
 
    ```bash
    pnpm check
+   pnpm test
    pnpm build
    ```
 
-The lightweight pre-push hook runs `pnpm check && pnpm build`. A test gate will be added when the project adopts a test framework and package-level test scripts.
+The pre-push hook runs `pnpm check && pnpm test && pnpm build`.
 
 4. Stage and commit changes using **Conventional Commits**:
    ```bash
@@ -48,7 +49,7 @@ The lightweight pre-push hook runs `pnpm check && pnpm build`. A test gate will 
 
 ## Pull Request Guidelines
 
-- **Green CI:** Pull requests must pass all CI checks (linting, typechecking, formatting, and build).
+- **Green CI:** Pull requests must pass all CI checks (linting, typechecking, tests, formatting, and build).
 - **Explain the "Why":** Provide clear context explaining why the change is necessary, not just what was changed.
 - **Clean Commits:** Do not commit generated build outputs (`dist/`, `.turbo/`, `*.tsbuildinfo`), `.env` secrets, or accidental lockfile drifts.
 - **UI Screenshots:** Include before/after screenshots or recordings when modifying user-facing interfaces.

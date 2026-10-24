@@ -1,0 +1,8 @@
+import { createApp } from './app.js';
+import { ConfigService } from '@nestjs/config';
+
+const app = await createApp();
+const configService = app.get(ConfigService);
+const port = configService.get<number>('PORT') ?? 3000;
+
+await app.listen(port);

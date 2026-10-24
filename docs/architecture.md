@@ -12,9 +12,16 @@ Ecopark Hub is structured as a **pnpm workspace** orchestrated by **Turborepo**.
 - ESLint flat config, Prettier, EditorConfig, Husky, lint-staged, and Commitlint
 - GitHub Actions quality pipeline
 
+### Confirmed API runtime
+
+- NestJS v12 ESM application generated with the Nest CLI
+- Express adapter, Zod Standard Schema, and Swagger/OpenAPI
+- Liveness endpoint: `GET /api/health`
+- Swagger UI: `/api/docs`; JSON document: `/api/docs-json`
+
 ### Pending runtime stack
 
-The current web and API packages are framework-neutral placeholders. The working direction is Next.js for `apps/web`, NestJS for `apps/api`, and PostgreSQL for persistence, but these are not implementation constraints until the relevant architecture and product decisions are approved. Authentication, hosting, deployment, testing framework, and observability are also `Pending`.
+The web package remains a framework-neutral placeholder. PostgreSQL, authentication, hosting, deployment, production observability, and domain architecture are still `Pending`. Docker packaging is intentionally deferred to a follow-up staging deployment PR.
 
 ## High-Level Topology
 

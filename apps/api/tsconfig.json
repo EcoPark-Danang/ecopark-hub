@@ -2,6 +2,9 @@
   "extends": "@ecopark-hub/typescript-config/node.json",
   "compilerOptions": {
     "noEmit": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "strictPropertyInitialization": false,
     "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo.json"
   },
   "include": ["src"]
