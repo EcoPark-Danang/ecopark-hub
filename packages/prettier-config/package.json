@@ -1,0 +1,25 @@
+{
+  "name": "@ecopark-hub/prettier-config",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Shared prettier configuration for the Ecopark Hub monorepo",
+  "keywords": [
+    "prettier",
+    "config",
+    "ecopark hub"
+  ],
+  "license": "MIT",
+  "exports": {
+    ".": "./base.js",
+    "./base": "./base.js"
+  },
+  "dependencies": {
+    "@trivago/prettier-plugin-sort-imports": "catalog:format"
+  },
+  "peerDependencies": {
+    "prettier": ">=3.0.0"
+  },
+  "devDependencies": {
+    "prettier": "catalog:"
+  }
+}

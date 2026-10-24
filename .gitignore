@@ -1,0 +1,45 @@
+# Dependencies
+node_modules
+.pnpm-store
+
+# Build
+dist
+build
+coverage
+.turbo
+.next
+.nuxt
+out
+
+# Logs
+logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Editor / OS
+.DS_Store
+.idea
+*.swp
+*.swo
+Thumbs.db
+
+# TypeScript
+*.tsbuildinfo
+
+# Test / cache
+.cache
+.eslintcache
+.prettiercache
+
+# Agent
+.agent
+.agents
+skills-lock.json
