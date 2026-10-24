@@ -1,0 +1,39 @@
+name: Setup workspace
+description: Set up pnpm, Node.js, the optional Turborepo cache, and install dependencies.
+
+inputs:
+  turbo-cache:
+    description: Restore and save the local Turborepo cache (.turbo).
+    required: false
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    # pnpm version is read from the `packageManager` field in package.json.
+    - name: Setup pnpm
+      uses: pnpm/action-setup@v4
+      with:
+        run_install: false
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+        cache-dependency-path: pnpm-lock.yaml
+
+    # Key per job and commit: actions/cache never overwrites an existing key,
+    # so a unique key is required for the cache to stay fresh.
+    - name: Restore Turborepo cache
+      if: inputs.turbo-cache == 'true'
+      uses: actions/cache@v4
+      with:
+        path: .turbo
+        key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
+        restore-keys: |
+          turbo-${{ runner.os }}-${{ github.job }}-
+
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile

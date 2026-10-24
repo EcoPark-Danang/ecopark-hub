@@ -2,7 +2,7 @@
 
 This guide walks you through setting up and running the Ecopark Hub monorepo locally.
 
-The repository currently provides only the shared workspace foundation and TypeScript skeleton apps. The application framework and database are intentionally deferred; Next.js, NestJS, and PostgreSQL are the current direction, not yet active dependencies.
+The repository provides the shared workspace foundation plus a runnable NestJS API skeleton. The web framework and database are intentionally deferred; PostgreSQL remains a future runtime decision. Docker packaging is not part of the local API setup yet.
 
 ## Prerequisites
 
@@ -43,6 +43,7 @@ When you run `pnpm install`, pnpm automatically:
 pnpm check      # Run linting, typechecking, and format checks across all workspaces
 pnpm build      # Build all workspaces with a build script via Turborepo
 pnpm dev        # Run TypeScript in watch mode for development
+pnpm test       # Run workspace tests, including the API smoke tests
 pnpm format:fix # Auto-format all code and documentation files
 ```
 
@@ -56,6 +57,16 @@ pnpm --filter @ecopark-hub/web lint
 
 # Run typechecking on @ecopark-hub/api
 pnpm --filter @ecopark-hub/api typecheck
+
+# Run API tests, including /api/health and Swagger smoke checks
+pnpm --filter @ecopark-hub/api test
+
+# Start the Nest API in watch mode
+pnpm --filter @ecopark-hub/api dev
+
+# Local API endpoints
+# http://localhost:3000/api/health
+# http://localhost:3000/api/docs
 
 # Build only @ecopark-hub/web and its dependencies
 pnpm exec turbo run build --filter=@ecopark-hub/web

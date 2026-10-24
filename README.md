@@ -2,7 +2,7 @@
 
 Monorepo foundation and skeleton for the Ecopark Da Nang digital transformation platform.
 
-This repository serves as a **lightweight, framework-neutral skeleton**: powered by pnpm workspaces, Turborepo, TypeScript, and an enterprise code quality suite. Next.js, NestJS, PostgreSQL, authentication, hosting, and domain business logic are intentionally not implemented yet. Next.js/NestJS/PostgreSQL are the current direction and will be documented as confirmed when implementation begins.
+This repository is a lightweight pnpm/Turborepo foundation. The API now has a CLI-generated NestJS ESM skeleton with liveness and Swagger; the web framework, PostgreSQL, authentication, hosting, and domain business logic remain deferred.
 
 ## Tech Stack
 
@@ -15,7 +15,7 @@ This repository serves as a **lightweight, framework-neutral skeleton**: powered
 | Git Lifecycle    | Husky, lint-staged, Commitlint                  |
 | CI Pipeline      | GitHub Actions                                  |
 
-Application framework and database decisions remain `Pending` until the first runtime implementation is approved.
+API runtime is confirmed as NestJS ESM with Zod/Standard Schema and Swagger. Web framework, database, authentication, hosting, and domain architecture remain `Pending`.
 
 ## Repository Structure
 
@@ -56,6 +56,7 @@ For complete setup instructions, see [docs/getting-started.md](docs/getting-star
 | `pnpm lint`       | Lint all packages using ESLint via Turborepo            |
 | `pnpm lint:fix`   | Auto-fix linting issues where applicable                |
 | `pnpm typecheck`  | Run `tsc --noEmit` across all workspaces                |
+| `pnpm test`       | Run workspace and API smoke tests via Turborepo         |
 | `pnpm format`     | Check formatting across the entire repo with Prettier   |
 | `pnpm format:fix` | Automatically format all files with Prettier            |
 | `pnpm check`      | Run lint, typecheck, and formatting checks (matches CI) |

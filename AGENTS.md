@@ -4,7 +4,7 @@
 
 This is a pnpm workspace orchestrated by Turborepo. Applications live in `apps/` (`@ecopark-hub/web` and `@ecopark-hub/api`); reusable libraries and tooling live in `packages/` (`@ecopark-hub/typescript-config`, `@ecopark-hub/eslint-config`, and `@ecopark-hub/prettier-config`). Source files are under each package’s `src/` directory. Guidance is in `docs/`; CI is in `.github/workflows/ci.yml`.
 
-Keep shared code in `packages/`, never import across package boundaries with relative paths, and use `@ecopark-hub/<name>` plus `workspace:*` for internal dependencies. Node.js 22, pnpm 12, TypeScript, Turborepo, ESLint, and Prettier are confirmed foundation choices. The web/API frameworks and database remain placeholders; the current direction is Next.js, NestJS, and PostgreSQL, pending an explicit implementation decision.
+Keep shared code in `packages/`, never import across package boundaries with relative paths, and use `@ecopark-hub/<name>` plus `workspace:*` for internal dependencies. Node.js 22, pnpm 12, TypeScript, Turborepo, ESLint, and Prettier are confirmed foundation choices. The API runtime is NestJS ESM; the web framework and database remain placeholders, with Next.js/PostgreSQL as the current direction pending explicit decisions.
 
 ## Build, Test, and Development Commands
 
@@ -17,7 +17,7 @@ Use Node.js 22+ and pnpm 12+ (`corepack enable`, then `pnpm install`). From the 
 - `pnpm format` / `pnpm format:fix` — check or write Prettier formatting.
 - `pnpm check` — run lint, typecheck, and format checks.
 
-Use `pnpm --filter @ecopark-hub/web <command>` for focused work. The lightweight pre-push gate is `pnpm check && pnpm build`; CI runs the same quality areas with a frozen lockfile. There is no test suite yet; add a package test script and update the gate when testing is introduced.
+Use `pnpm --filter @ecopark-hub/web <command>` or `pnpm --filter @ecopark-hub/api <command>` for focused work. The pre-push gate is `pnpm check && pnpm test && pnpm build`; CI runs the same quality areas with a frozen lockfile. API tests use the CLI-generated Vitest setup.
 
 ## Coding Style & Naming Conventions
 
@@ -25,7 +25,7 @@ Use two spaces, LF endings, and English for source code, package names, and comm
 
 ## Testing Guidelines
 
-No test suite is defined yet in the skeleton. New packages should add a `test` script and place tests near the code they cover, using descriptive names. Ensure `pnpm check` and `pnpm build` pass; add the package test command to Turborepo/CI when tests are introduced.
+The API has HTTP smoke tests backed by Vitest/Supertest. New packages should add a `test` script and place tests near the code they cover, using descriptive names. Ensure `pnpm check`, `pnpm test`, and `pnpm build` pass; keep tests independent of unavailable local infrastructure unless the test explicitly provisions it.
 
 ## Commit & Pull Request Guidelines
 

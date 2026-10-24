@@ -7,6 +7,7 @@ Every code change must pass automated quality gates locally and in CI before mer
 | Tool                        | Responsibility                                          | Execution Trigger                               |
 | --------------------------- | ------------------------------------------------------- | ----------------------------------------------- |
 | **TypeScript (Strict)**     | Static type safety and contract verification            | `pnpm typecheck`, `pnpm build`, CI              |
+| **Vitest/Supertest**        | API unit and HTTP smoke verification                    | `pnpm test`, API package test scripts, CI       |
 | **ESLint 10 (Flat Config)** | Code linting, anti-patterns, and auto-fixes             | `pnpm lint`, `pre-commit` (via `lint-staged`)   |
 | **Prettier**                | Code style and formatting                               | `pnpm format`, `pre-commit` (via `lint-staged`) |
 | **EditorConfig**            | Baseline indentation, charset, and newline consistency  | IDE on file save                                |
@@ -21,6 +22,7 @@ Every code change must pass automated quality gates locally and in CI before mer
 pnpm lint          # Lint all workspaces using Turborepo caching
 pnpm lint:fix      # Automatically fix autofixable ESLint errors
 pnpm typecheck     # Run tsc --noEmit across all workspaces
+pnpm test          # Run workspace tests through Turborepo
 pnpm format        # Check formatting with Prettier across the entire repo
 pnpm format:fix    # Automatically format all modified files with Prettier
 pnpm check         # Comprehensive gate: lint + typecheck + format check
@@ -116,4 +118,4 @@ The CI workflow runs on `ubuntu-latest` with a 15-minute timeout:
 2. Set up pnpm and Node.js (`.nvmrc`).
 3. Install dependencies with `pnpm install --frozen-lockfile`.
 4. Restore and update Turborepo cache (`.turbo`).
-5. Execute gates in order: `pnpm lint` ➔ `pnpm typecheck` ➔ `pnpm format` ➔ `pnpm build`.
+5. Execute gates in order: `pnpm lint` ➔ `pnpm typecheck` ➔ `pnpm test` ➔ `pnpm format` ➔ `pnpm build`.
