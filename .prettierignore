@@ -18,6 +18,8 @@ out
 **/.tanstack
 **/*.gen.ts
 **/routeTree.gen.ts
+apps/api/src/generated
+docs/database/erd.md
 pnpm-lock.yaml
 .agent
 .agents

@@ -61,6 +61,9 @@ pnpm --filter @ecopark-hub/api typecheck
 # Run API tests, including /api/health and Swagger smoke checks
 pnpm --filter @ecopark-hub/api test
 
+# Run PostgreSQL-backed migration, seed, and readiness smoke tests
+pnpm --filter @ecopark-hub/api test:database
+
 # Start the Nest API in watch mode
 pnpm --filter @ecopark-hub/api dev
 

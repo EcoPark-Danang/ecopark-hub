@@ -19,9 +19,19 @@ Ecopark Hub is structured as a **pnpm workspace** orchestrated by **Turborepo**.
 - Liveness endpoint: `GET /api/health`
 - Swagger UI: `/api/docs`; JSON document: `/api/docs-json`
 
+### Confirmed database runtime
+
+- PostgreSQL 16+ relational database
+- Prisma ORM **7.x** pinned in the workspace catalog (do not use `latest`; it may resolve to Prisma 8 RC)
+- Prisma configuration in `apps/api/prisma.config.ts`; schema, migrations, and seed scripts in `apps/api/prisma`
+- Driver adapter `@prisma/adapter-pg` + `pg`; generated client output at `apps/api/src/generated/prisma` (inside `rootDir: "src"`, not committed)
+- NestJS global `PrismaModule` providing type-safe `PrismaService`; liveness `GET /api/health` stays DB-free, readiness `GET /api/health/ready` checks the database
+- Migrations: `prisma migrate dev` locally, `prisma migrate deploy` in CI/production
+- ERD is generated from the Prisma schema by `prisma-erd-generator` into `docs/database/erd.md`; CI fails if the committed ERD differs from a fresh generation
+
 ### Pending runtime stack
 
-The web package remains a framework-neutral placeholder. PostgreSQL, authentication, hosting, deployment, production observability, and domain architecture are still `Pending`. Docker packaging is intentionally deferred to a follow-up staging deployment PR.
+The web package remains a framework-neutral placeholder. Authentication providers, hosting, deployment, production observability, and domain architecture are still `Pending`. Docker packaging is intentionally deferred to a follow-up staging deployment PR.
 
 ## High-Level Topology
 

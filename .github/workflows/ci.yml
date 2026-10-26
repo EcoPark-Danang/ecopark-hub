@@ -10,6 +10,9 @@ on:
 permissions:
   contents: read
 
+env:
+  DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ecopark_hub?schema=public
+
 # PR runs share one group per ref, so a new push cancels the superseded run.
 # Push and manual runs get a unique group (run_id), so every main/develop
 # commit keeps its own CI result; a shared group would still replace pending runs.
@@ -84,6 +87,56 @@ jobs:
 
       - name: Test
         run: pnpm test
+
+  database:
+    name: Database
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ecopark_hub
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup workspace
+        uses: ./.github/actions/setup
+
+      - name: Validate Prisma schema
+        run: pnpm --filter @ecopark-hub/api exec prisma validate
+
+      - name: Generate Prisma client and ERD
+        run: pnpm --filter @ecopark-hub/api exec prisma generate
+
+      - name: Check generated ERD is up to date
+        run: git diff --exit-code -- docs/database/erd.md
+
+      - name: Apply database migrations
+        run: pnpm --filter @ecopark-hub/api exec prisma migrate deploy
+
+      - name: Seed reference data (idempotent)
+        run: |
+          pnpm --filter @ecopark-hub/api exec prisma db seed
+          pnpm --filter @ecopark-hub/api exec prisma db seed
+        env:
+          SEED_ADMIN_EMAIL: admin@ecopark.local
+          SEED_ADMIN_PASSWORD: change-me-in-ci
+
+      - name: Run database smoke tests
+        run: pnpm --filter @ecopark-hub/api test:database
 
   build:
     name: Build
