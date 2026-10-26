@@ -12,7 +12,7 @@ export function useLogout() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: logout,
+    mutationFn: () => logout(),
     onError: () => {
       toast.error('Không thể đăng xuất. Vui lòng thử lại.');
     },

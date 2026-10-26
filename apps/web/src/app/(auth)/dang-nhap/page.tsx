@@ -1,0 +1,19 @@
+import type { Metadata } from 'next';
+
+import { LoginForm } from '@/features/auth';
+import { safeNext } from '@/lib/auth/safe-next';
+
+export const metadata: Metadata = {
+  title: 'Đăng nhập',
+};
+
+type LoginPageProps = {
+  searchParams: Promise<{ next?: string | string[] }>;
+};
+
+export default async function LoginPage({ searchParams }: LoginPageProps) {
+  const params = await searchParams;
+  const next = typeof params.next === 'string' ? safeNext(params.next) : null;
+
+  return <LoginForm next={next} />;
+}

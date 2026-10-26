@@ -15,3 +15,7 @@ export {
   type StaffRegisterInput,
 } from './schemas';
 export type { AuthResult, RegisterResult } from './types';
+export { LoginForm } from './components/LoginForm';
+export { PendingNotice } from './components/PendingNotice';
+export { RegisterForm } from './components/RegisterForm';
+export { RegisterTypeTabs } from './components/RegisterTypeTabs';
