@@ -4,17 +4,17 @@ Every code change must pass automated quality gates locally and in CI before mer
 
 ## Tooling Matrix
 
-| Tool                        | Responsibility                                          | Execution Trigger                               |
-| --------------------------- | ------------------------------------------------------- | ----------------------------------------------- |
-| **TypeScript (Strict)**     | Static type safety and contract verification            | `pnpm typecheck`, `pnpm build`, CI              |
-| **Vitest/Supertest**        | API unit and HTTP smoke verification                    | `pnpm test`, API package test scripts, CI       |
-| **ESLint 10 (Flat Config)** | Code linting, anti-patterns, and auto-fixes             | `pnpm lint`, `pre-commit` (via `lint-staged`)   |
-| **Prettier**                | Code style and formatting                               | `pnpm format`, `pre-commit` (via `lint-staged`) |
-| **EditorConfig**            | Baseline indentation, charset, and newline consistency  | IDE on file save                                |
-| **Husky**                   | Git lifecycle hooks management                          | Installed on `pnpm install` (`prepare` script)  |
-| **lint-staged**             | Fast, targeted linting/formatting of staged files       | Git `pre-commit` hook                           |
-| **commitlint**              | Conventional Commits standard enforcement               | Git `commit-msg` hook                           |
-| **GitHub Actions**          | Automated verification of pull requests and main branch | PR open/sync, push to `main`                    |
+| Tool                                   | Responsibility                                                     | Execution Trigger                               |
+| -------------------------------------- | ------------------------------------------------------------------ | ----------------------------------------------- |
+| **TypeScript (Strict)**                | Static type safety and contract verification                       | `pnpm typecheck`, `pnpm build`, CI              |
+| **Vitest, RTL, Supertest, Playwright** | API unit/HTTP tests, web unit/component tests, and E2E smoke tests | `pnpm test`, focused package scripts, CI        |
+| **ESLint 10 (Flat Config)**            | Code linting, anti-patterns, and auto-fixes                        | `pnpm lint`, `pre-commit` (via `lint-staged`)   |
+| **Prettier**                           | Code style and formatting                                          | `pnpm format`, `pre-commit` (via `lint-staged`) |
+| **EditorConfig**                       | Baseline indentation, charset, and newline consistency             | IDE on file save                                |
+| **Husky**                              | Git lifecycle hooks management                                     | Installed on `pnpm install` (`prepare` script)  |
+| **lint-staged**                        | Fast, targeted linting/formatting of staged files                  | Git `pre-commit` hook                           |
+| **commitlint**                         | Conventional Commits standard enforcement                          | Git `commit-msg` hook                           |
+| **GitHub Actions**                     | Automated verification of pull requests and main branch            | PR open/sync, push to `main`                    |
 
 ## Core Commands
 
@@ -23,6 +23,8 @@ pnpm lint          # Lint all workspaces using Turborepo caching
 pnpm lint:fix      # Automatically fix autofixable ESLint errors
 pnpm typecheck     # Run tsc --noEmit across all workspaces
 pnpm test          # Run workspace tests through Turborepo
+pnpm --filter @ecopark-hub/web test        # Web unit and component tests
+pnpm --filter @ecopark-hub/web test:e2e    # Playwright E2E smoke tests
 pnpm format        # Check formatting with Prettier across the entire repo
 pnpm format:fix    # Automatically format all modified files with Prettier
 pnpm check         # Comprehensive gate: lint + typecheck + format check
@@ -52,7 +54,7 @@ export default config;
 
 The root `eslint.config.js` also extends `base`, allowing `lint-staged` to seamlessly validate root configuration files.
 
-> **Adding Framework Presets:** When integrating React or Next.js, create a dedicated preset within `packages/eslint-config/` (e.g. `react.js` or `next.js`) and export it through `package.json`. Keep `base.js` strictly framework-agnostic.
+Next.js workspaces use `@ecopark-hub/eslint-config/next`, which composes the shared base, `eslint-config-next/core-web-vitals`, and the Next TypeScript preset. The web preset ignores `.next`, `coverage`, `playwright-report`, and `test-results`.
 
 ## Prettier Configuration
 
@@ -119,3 +121,4 @@ The CI workflow runs on `ubuntu-latest` with a 15-minute timeout:
 3. Install dependencies with `pnpm install --frozen-lockfile`.
 4. Restore and update Turborepo cache (`.turbo`).
 5. Execute gates in order: `pnpm lint` ➔ `pnpm typecheck` ➔ `pnpm test` ➔ `pnpm format` ➔ `pnpm build`.
+6. Run Playwright E2E smoke tests in a dedicated job after build.

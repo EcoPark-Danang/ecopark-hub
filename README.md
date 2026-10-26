@@ -1,8 +1,6 @@
 # Ecopark Hub
 
-Monorepo foundation and skeleton for the Ecopark Da Nang digital transformation platform.
-
-This repository is a lightweight pnpm/Turborepo foundation. The API now has a CLI-generated NestJS ESM skeleton with liveness and Swagger; the web framework, PostgreSQL, authentication, hosting, and domain business logic remain deferred.
+This repository is a pnpm/Turborepo monorepo with a NestJS ESM API and a Next.js 16 internal dashboard. The API provides Zod/Standard Schema validation, Swagger, and health/architecture foundations. The web app provides authentication, role-aware navigation, and placeholder dashboard/profile screens backed by MSW until the business API lands. PostgreSQL and Prisma 7 are confirmed for the API; hosting and domain business modules remain under active development.
 
 ## Tech Stack
 
@@ -15,13 +13,11 @@ This repository is a lightweight pnpm/Turborepo foundation. The API now has a CL
 | Git Lifecycle    | Husky, lint-staged, Commitlint                  |
 | CI Pipeline      | GitHub Actions                                  |
 
-API runtime is confirmed as NestJS ESM with Zod/Standard Schema and Swagger. Web framework, database, authentication, hosting, and domain architecture remain `Pending`.
-
 ## Repository Structure
 
 ```text
 apps/
-  web/                      @ecopark-hub/web   — Frontend application skeleton
+  web/                      @ecopark-hub/web   — Next.js internal dashboard
   api/                      @ecopark-hub/api   — Backend service skeleton
 packages/
   typescript-config/        @ecopark-hub/typescript-config — Shared tsconfigs (base, node, bundler)
@@ -47,19 +43,28 @@ pnpm check
 
 For complete setup instructions, see [docs/getting-started.md](docs/getting-started.md).
 
+## Web Dashboard
+
+```bash
+pnpm --filter @ecopark-hub/web dev
+pnpm --filter @ecopark-hub/web test:e2e
+```
+
+The web app runs on `http://localhost:3001`. Mock credentials and architecture notes are in [apps/web/README.md](apps/web/README.md).
+
 ## Root Scripts
 
-| Script            | Description                                             |
-| ----------------- | ------------------------------------------------------- |
-| `pnpm dev`        | Run TypeScript watch mode across applications           |
-| `pnpm build`      | Build all packages and applications via Turborepo       |
-| `pnpm lint`       | Lint all packages using ESLint via Turborepo            |
-| `pnpm lint:fix`   | Auto-fix linting issues where applicable                |
-| `pnpm typecheck`  | Run `tsc --noEmit` across all workspaces                |
-| `pnpm test`       | Run workspace and API smoke tests via Turborepo         |
-| `pnpm format`     | Check formatting across the entire repo with Prettier   |
-| `pnpm format:fix` | Automatically format all files with Prettier            |
-| `pnpm check`      | Run lint, typecheck, and formatting checks (matches CI) |
+| Script            | Description                                                 |
+| ----------------- | ----------------------------------------------------------- |
+| `pnpm dev`        | Run API watch mode and the Next.js dev server via Turborepo |
+| `pnpm build`      | Build all packages and applications via Turborepo           |
+| `pnpm lint`       | Lint all packages using ESLint via Turborepo                |
+| `pnpm lint:fix`   | Auto-fix linting issues where applicable                    |
+| `pnpm typecheck`  | Run strict TypeScript checks across all workspaces          |
+| `pnpm test`       | Run unit, component, and API tests via Turborepo            |
+| `pnpm format`     | Check formatting across the entire repo with Prettier       |
+| `pnpm format:fix` | Automatically format all files with Prettier                |
+| `pnpm check`      | Run lint, typecheck, and formatting checks (matches CI)     |
 
 > **Note:** The root `package.json` contains no build logic. All tasks are delegated to workspace packages via `turbo run`.
 

@@ -2,7 +2,7 @@
 
 Thank you for contributing to Ecopark Hub! Please read the foundational documentation before opening pull requests or making significant architectural changes.
 
-The web/database/hosting foundation remains intentionally open. The API runtime is now NestJS ESM with Zod/Standard Schema and Swagger; document any new runtime boundary or dependency in the architecture guide before adding it.
+The web, API, and database runtimes are now confirmed: a Next.js 16 dashboard, a NestJS ESM API, and PostgreSQL with Prisma 7. Hosting and the remaining domain modules remain open; document any new runtime boundary or dependency in the architecture guide before adding it.
 
 ## Recommended Reading
 
