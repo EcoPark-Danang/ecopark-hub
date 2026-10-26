@@ -5,13 +5,15 @@
   "type": "module",
   "license": "UNLICENSED",
   "exports": {
-    "./base": "./base.js"
+    "./base": "./base.js",
+    "./next": "./next.js"
   },
   "scripts": {
     "lint": "eslint ."
   },
   "dependencies": {
     "@eslint/js": "catalog:",
+    "eslint-config-next": "catalog:",
     "eslint-config-prettier": "catalog:",
     "eslint-plugin-turbo": "catalog:",
     "globals": "catalog:",

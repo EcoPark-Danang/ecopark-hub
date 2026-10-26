@@ -44,4 +44,12 @@ apps/api/src/generated/
 .agent
 .agents
 skills-lock.json
-docs/superpowers/*
+
+# Web test output
+playwright-report
+test-results
+
+# Next.js generated types
+next-env.d.ts
+
+# docs/superpowers/*
