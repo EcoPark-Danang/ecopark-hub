@@ -7,7 +7,11 @@
     "strictPropertyInitialization": false,
     "tsBuildInfoFile": "node_modules/.cache/tsbuildinfo.json",
     "paths": {
-      "@/*": ["./src/*"]
+      "@modules/*": ["./src/modules/*"],
+      "@shared/*": ["./src/shared/*"],
+      "@infrastructure/*": ["./src/infrastructure/*"],
+      "@config/*": ["./src/config/*"],
+      "@generated/*": ["./src/generated/*"]
     }
   },
   "include": ["src"]

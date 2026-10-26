@@ -50,6 +50,23 @@ import { greet } from "../../apps/web/src/index.ts";
 - **App Dependencies:** Application runtime dependencies belong in the application's own `package.json`, never in the root `package.json`.
 - **Root Manifest:** The root `package.json` should only contain monorepo management tools: `turbo`, `prettier`, `husky`, `lint-staged`, and `commitlint`.
 
+## API Module Conventions
+
+- Business features live under `apps/api/src/modules/<feature>`.
+- Cross-cutting code lives in `apps/api/src/shared`; adapters such as Prisma live
+  in `apps/api/src/infrastructure`.
+- Use Zod schemas with inferred DTO types. Attach them with
+  `@Body({ schema })`, `@Query({ schema })`, and `@Param({ schema })`.
+- All Prisma access goes through a module repository; services do not import
+  `PrismaService`.
+- Import another module only through `@modules/<feature>/index.js`; never deep
+  import.
+- Follow the mandatory pagination contract in
+  [api/pagination.md](api/pagination.md).
+- Full details and the module template:
+  [api/architecture.md](api/architecture.md) and
+  [api/module-template.md](api/module-template.md).
+
 ## Git & Branching Strategy
 
 - **Branch Naming:**

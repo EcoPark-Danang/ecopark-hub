@@ -6,13 +6,24 @@ Shared Prettier configuration for JavaScript, TypeScript, CSS, JSON, YAML, and M
 
 Reference the shared config in any app or package `package.json`:
 
-```json
-{
-  "prettier": "@ecopark-hub/prettier-config/base"
-}
-```
-
-The root `package.json` already uses this configuration. No per-package `.prettierrc` file is required unless a workspace has a documented exception.
+- **Root / General Packages:**
+  ```json
+  {
+    "prettier": "@ecopark-hub/prettier-config/base"
+  }
+  ```
+- **Node.js / NestJS API Applications (`apps/api`):**
+  ```json
+  {
+    "prettier": "@ecopark-hub/prettier-config/node"
+  }
+  ```
+- **Next.js / React Frontend Applications (`apps/web`):**
+  ```json
+  {
+    "prettier": "@ecopark-hub/prettier-config/next"
+  }
+  ```
 
 ## Commands
 

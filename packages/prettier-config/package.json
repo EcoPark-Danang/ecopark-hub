@@ -11,7 +11,9 @@
   "license": "MIT",
   "exports": {
     ".": "./base.js",
-    "./base": "./base.js"
+    "./base": "./base.js",
+    "./node": "./node.js",
+    "./next": "./next.js"
   },
   "dependencies": {
     "@trivago/prettier-plugin-sort-imports": "catalog:format"

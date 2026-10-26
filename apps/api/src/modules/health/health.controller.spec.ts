@@ -1,7 +1,10 @@
-import type { PrismaService } from '../prisma/prisma.service.js';
-import { HealthController } from './health.controller.js';
 import { ServiceUnavailableException } from '@nestjs/common';
+
 import { describe, expect, it, vi } from 'vitest';
+
+import type { PrismaService } from '@infrastructure/prisma/prisma.service.js';
+
+import { HealthController } from './health.controller.js';
 
 describe('HealthController readiness', () => {
   it('returns ok when the database query succeeds', async () => {
