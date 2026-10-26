@@ -3,20 +3,32 @@ packages:
   - packages/*
 
 allowBuilds:
+  '@prisma/engines': true
   '@scarf/scarf': false
+  esbuild: true
+  prisma: true
 
 catalog:
   '@commitlint/cli': ^21.2.4
   '@commitlint/config-conventional': ^21.2.4
   '@eslint/js': ^10.0.1
+  '@prisma/adapter-pg': 7.10.1
+  '@prisma/client': 7.10.1
   '@types/node': ^22.18.0
+  '@types/pg': 8.23.1
+  bcryptjs: 3.0.3
+  dotenv: 18.0.9
   eslint: ^10.13.0
   eslint-config-prettier: ^10.1.8
   eslint-plugin-turbo: ^2.11.10
   globals: ^17.13.0
   husky: ^9.1.7
   lint-staged: ^17.6.0
+  pg: 8.23.1
   prettier: ^3.9.10
+  prisma: 7.10.1
+  prisma-erd-generator: 3.2.1
+  tsx: 4.23.15
   turbo: ^2.11.10
   typescript: ~6.0.3
   typescript-eslint: ^8.72.0

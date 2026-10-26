@@ -1,0 +1,499 @@
+```mermaid
+erDiagram
+
+        user_role {
+            admin admin
+officer officer
+viewer viewer
+business business
+        }
+    
+
+
+        operating_status {
+            active active
+temporarily_closed temporarily_closed
+closed closed
+        }
+    
+
+
+        report_status {
+            draft draft
+submitted submitted
+approved approved
+rejected rejected
+overdue overdue
+        }
+    
+
+
+        report_cycle_code {
+            monthly monthly
+quarterly quarterly
+every_4_months every_4_months
+semi_annual semi_annual
+annual annual
+        }
+    
+
+
+        waste_category {
+            ordinary ordinary
+hazardous hazardous
+        }
+    
+  "industrial_zones" {
+    Int id "🗝️"
+    String code 
+    String name 
+    String address "❓"
+    String note "❓"
+    Boolean is_active 
+    DateTime created_at 
+    DateTime updated_at 
+    DateTime deleted_at "❓"
+    }
+  
+
+  "businesses" {
+    Int id "🗝️"
+    Int zone_id 
+    String name 
+    String tax_code 
+    String address "❓"
+    String phone "❓"
+    String email "❓"
+    OperatingStatus operating_status 
+    Boolean is_fdi 
+    Int report_cycle_type_id "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    DateTime deleted_at "❓"
+    }
+  
+
+  "users" {
+    Int id "🗝️"
+    String email 
+    String password_hash 
+    String full_name 
+    UserRole role 
+    Int business_id "❓"
+    String phone "❓"
+    Boolean is_active 
+    DateTime last_login_at "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    DateTime deleted_at "❓"
+    }
+  
+
+  "report_cycle_types" {
+    Int id "🗝️"
+    ReportCycleCode code 
+    String name 
+    Int month_count 
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "report_periods" {
+    Int id "🗝️"
+    Int cycle_type_id 
+    String name 
+    DateTime start_date 
+    DateTime end_date 
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "option_lists" {
+    Int id "🗝️"
+    String option_group 
+    String value 
+    Int sort_order 
+    Boolean is_active 
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "officer_zone_assignments" {
+    Int id "🗝️"
+    Int officer_id 
+    Int zone_id 
+    DateTime created_at 
+    }
+  
+
+  "reports" {
+    Int id "🗝️"
+    Int business_id 
+    Int period_id 
+    Int submitted_by "❓"
+    ReportStatus status 
+    DateTime submitted_at "❓"
+    Int reviewed_by "❓"
+    DateTime reviewed_at "❓"
+    String review_note "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "production_info" {
+    Int report_id "🗝️"
+    Int total_employees "❓"
+    Int full_time_workers "❓"
+    Int seasonal_workers "❓"
+    Int other_workers "❓"
+    String business_sector "❓"
+    Decimal total_materials_per_month "❓"
+    String materials_unit "❓"
+    Decimal plant_capacity "❓"
+    String plant_capacity_unit "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "resource_cost" {
+    Int report_id "🗝️"
+    Decimal clean_water_m3 "❓"
+    String water_source "❓"
+    Decimal electricity_kwh "❓"
+    Decimal renewable_energy_kw "❓"
+    Decimal boiler_capacity_ton_per_hour "❓"
+    Decimal energy_cost_electricity_vnd "❓"
+    Decimal energy_cost_fuel_vnd "❓"
+    Decimal recycling_revenue_vnd "❓"
+    String environmental_damage_cost "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "environmental_compliance" {
+    Int report_id "🗝️"
+    Boolean has_eia "❓"
+    Boolean has_env_permit "❓"
+    Boolean has_iso14001 "❓"
+    Boolean has_cp_recp "❓"
+    Boolean has_periodic_monitoring "❓"
+    Int monitoring_frequency_per_month "❓"
+    String monitoring_parameters "❓"
+    Boolean monitoring_connected_to_zone "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "eco_readiness" {
+    Int report_id "🗝️"
+    Boolean has_eco_zone_awareness "❓"
+    String interest_level "❓"
+    Boolean willing_to_join "❓"
+    String reason_not_willing "❓"
+    Boolean needs_financial_support "❓"
+    Boolean needs_tech_support "❓"
+    Boolean needs_policy_support "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "wastewater_reuse" {
+    Int report_id "🗝️"
+    Decimal desired_reuse_volume_m3_per_day "❓"
+    String reuse_purpose "❓"
+    String reuse_quality_type "❓"
+    Decimal reuse_quality_tss_max "❓"
+    Decimal reuse_quality_bod_max "❓"
+    Decimal reuse_quality_cod_max "❓"
+    String reuse_quality_other_params "❓"
+    Decimal max_acceptable_cost_vnd_per_m3 "❓"
+    String pilot_readiness_level "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "report_status_history" {
+    Int id "🗝️"
+    Int report_id 
+    ReportStatus from_status "❓"
+    ReportStatus to_status 
+    Int changed_by "❓"
+    String note "❓"
+    DateTime created_at 
+    }
+  
+
+  "fuel_usage" {
+    Int id "🗝️"
+    Int report_id 
+    String fuel_type 
+    String coal_type "❓"
+    Decimal quantity "❓"
+    String unit "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "wastewater" {
+    Int report_id "🗝️"
+    Decimal flow_rate "❓"
+    Decimal wwtp_capacity "❓"
+    Decimal operating_cost "❓"
+    String connection_status "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "wastewater_stage_allocation" {
+    Int id "🗝️"
+    Int report_id 
+    String stage_name 
+    Decimal percentage 
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "wastewater_parameters" {
+    Int id "🗝️"
+    Int report_id 
+    String parameter_name 
+    String unit "❓"
+    Decimal input_value "❓"
+    Decimal output_value "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "wastewater_reuse_barriers" {
+    Int id "🗝️"
+    Int report_id 
+    Int barrier_id 
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "solid_waste" {
+    Int report_id "🗝️"
+    Decimal ordinary_waste_tons "❓"
+    Decimal hazardous_waste_tons "❓"
+    Decimal other_waste_tons "❓"
+    Decimal storage_area "❓"
+    Boolean has_exchanged_byproducts "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "solid_waste_details" {
+    Int id "🗝️"
+    Int report_id 
+    String waste_group 
+    String waste_type 
+    Decimal quantity_kg_per_month "❓"
+    String treatment_method "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "hazardous_waste_recyclables" {
+    Int id "🗝️"
+    Int report_id 
+    String waste_type 
+    Decimal quantity "❓"
+    String treatment_method "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "waste_collection" {
+    Int id "🗝️"
+    Int report_id 
+    WasteCategory waste_category 
+    Boolean is_collected "❓"
+    String collector_name "❓"
+    Int frequency_count "❓"
+    String frequency_period "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "waste_storage_equipment" {
+    Int id "🗝️"
+    Int report_id 
+    String bin_type 
+    Int ordinary_bin_count 
+    Int hazardous_bin_count 
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "byproduct_exchanges" {
+    Int id "🗝️"
+    Int report_id 
+    String partner_business_name 
+    String partner_production_type "❓"
+    Decimal quantity "❓"
+    String frequency "❓"
+    Int exchange_type_id "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "secondary_material_needs" {
+    Int id "🗝️"
+    Int report_id 
+    String byproduct_type 
+    String purpose "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "exchange_barriers" {
+    Int id "🗝️"
+    Int report_id 
+    Int barrier_id 
+    String clarification_note "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "desired_network_features" {
+    Int id "🗝️"
+    Int report_id 
+    Int feature_id 
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "air_emissions" {
+    Int report_id "🗝️"
+    Boolean has_emission "❓"
+    Decimal flow_rate "❓"
+    Boolean has_treatment_system "❓"
+    String treatment_technology "❓"
+    Decimal treatment_efficiency_percent "❓"
+    Decimal operating_cost_million_vnd_per_month "❓"
+    Boolean has_ghg_calculation "❓"
+    Decimal co2_emission "❓"
+    Decimal reduction_potential_percent "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "air_emission_sources" {
+    Int id "🗝️"
+    Int report_id 
+    Int source_id 
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "air_emission_parameters" {
+    Int id "🗝️"
+    Int report_id 
+    String parameter_name 
+    Decimal value "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "emission_reduction_measures" {
+    Int id "🗝️"
+    Int report_id 
+    Int measure_id 
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
+  "report_files" {
+    Int id "🗝️"
+    Int report_id 
+    Int uploaded_by "❓"
+    Int document_type_id "❓"
+    String file_name 
+    String storage_key 
+    String bucket 
+    String mime_type 
+    BigInt size_bytes 
+    String checksum "❓"
+    DateTime created_at 
+    }
+  
+    "businesses" |o--|| "operating_status" : "enum:operating_status"
+    "businesses" }o--|| "industrial_zones" : "zone"
+    "businesses" }o--|o "report_cycle_types" : "reportCycleType"
+    "users" |o--|| "user_role" : "enum:role"
+    "users" |o--|o "businesses" : "business"
+    "report_cycle_types" |o--|| "report_cycle_code" : "enum:code"
+    "report_periods" }o--|| "report_cycle_types" : "cycleType"
+    "officer_zone_assignments" }o--|| "users" : "officer"
+    "officer_zone_assignments" }o--|| "industrial_zones" : "zone"
+    "reports" |o--|| "report_status" : "enum:status"
+    "reports" }o--|| "businesses" : "business"
+    "reports" }o--|| "report_periods" : "period"
+    "reports" }o--|o "users" : "submittedBy"
+    "reports" }o--|o "users" : "reviewedBy"
+    "production_info" |o--|| "reports" : "report"
+    "resource_cost" |o--|| "reports" : "report"
+    "environmental_compliance" |o--|| "reports" : "report"
+    "eco_readiness" |o--|| "reports" : "report"
+    "wastewater_reuse" |o--|| "reports" : "report"
+    "report_status_history" |o--|o "report_status" : "enum:from_status"
+    "report_status_history" |o--|| "report_status" : "enum:to_status"
+    "report_status_history" }o--|| "reports" : "report"
+    "report_status_history" }o--|o "users" : "changedBy"
+    "fuel_usage" }o--|| "reports" : "report"
+    "wastewater" |o--|| "reports" : "report"
+    "wastewater_stage_allocation" }o--|| "reports" : "report"
+    "wastewater_parameters" }o--|| "reports" : "report"
+    "wastewater_reuse_barriers" }o--|| "reports" : "report"
+    "wastewater_reuse_barriers" }o--|| "option_lists" : "barrier"
+    "solid_waste" |o--|| "reports" : "report"
+    "solid_waste_details" }o--|| "reports" : "report"
+    "hazardous_waste_recyclables" }o--|| "reports" : "report"
+    "waste_collection" |o--|| "waste_category" : "enum:waste_category"
+    "waste_collection" }o--|| "reports" : "report"
+    "waste_storage_equipment" }o--|| "reports" : "report"
+    "byproduct_exchanges" }o--|| "reports" : "report"
+    "byproduct_exchanges" }o--|o "option_lists" : "exchangeType"
+    "secondary_material_needs" }o--|| "reports" : "report"
+    "exchange_barriers" }o--|| "reports" : "report"
+    "exchange_barriers" }o--|| "option_lists" : "barrier"
+    "desired_network_features" }o--|| "reports" : "report"
+    "desired_network_features" }o--|| "option_lists" : "feature"
+    "air_emissions" |o--|| "reports" : "report"
+    "air_emission_sources" }o--|| "reports" : "report"
+    "air_emission_sources" }o--|| "option_lists" : "source"
+    "air_emission_parameters" }o--|| "reports" : "report"
+    "emission_reduction_measures" }o--|| "reports" : "report"
+    "emission_reduction_measures" }o--|| "option_lists" : "measure"
+    "report_files" }o--|| "reports" : "report"
+    "report_files" }o--|o "users" : "uploadedBy"
+    "report_files" }o--|o "option_lists" : "documentType"
+```

@@ -33,6 +33,7 @@ Thumbs.db
 
 # TypeScript
 *.tsbuildinfo
+apps/api/src/generated/
 
 # Test / cache
 .cache
@@ -43,3 +44,4 @@ Thumbs.db
 .agent
 .agents
 skills-lock.json
+docs/superpowers/*

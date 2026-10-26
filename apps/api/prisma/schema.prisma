@@ -1,0 +1,665 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+generator erd {
+  provider = "prisma-erd-generator"
+  output   = "../../../docs/database/erd.md"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  admin
+  officer
+  viewer
+  business
+
+  @@map("user_role")
+}
+
+enum OperatingStatus {
+  active
+  temporarily_closed
+  closed
+
+  @@map("operating_status")
+}
+
+enum ReportStatus {
+  draft
+  submitted
+  approved
+  rejected
+  overdue
+
+  @@map("report_status")
+}
+
+enum ReportCycleCode {
+  monthly
+  quarterly
+  every_4_months
+  semi_annual
+  annual
+
+  @@map("report_cycle_code")
+}
+
+enum WasteCategory {
+  ordinary
+  hazardous
+
+  @@map("waste_category")
+}
+
+model IndustrialZone {
+  id        Int       @id @default(autoincrement())
+  code      String    @unique @db.VarChar(30)
+  name      String    @db.VarChar(300)
+  address   String?   @db.VarChar(300)
+  note      String?
+  isActive  Boolean   @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  businesses         Business[]
+  officerAssignments OfficerZoneAssignment[]
+
+  @@index([isActive])
+  @@index([deletedAt])
+  @@map("industrial_zones")
+}
+
+model Business {
+  id                Int             @id @default(autoincrement())
+  zoneId            Int             @map("zone_id")
+  name              String          @db.VarChar(300)
+  taxCode           String          @map("tax_code") @db.VarChar(20)
+  address           String?         @db.VarChar(500)
+  phone             String?         @db.VarChar(30)
+  email             String?         @db.VarChar(255)
+  operatingStatus   OperatingStatus @map("operating_status")
+  isFdi             Boolean         @default(false) @map("is_fdi")
+  reportCycleTypeId Int?            @map("report_cycle_type_id")
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt         DateTime?       @map("deleted_at") @db.Timestamptz(3)
+
+  zone            IndustrialZone   @relation(fields: [zoneId], references: [id], onDelete: Restrict)
+  reportCycleType ReportCycleType? @relation(fields: [reportCycleTypeId], references: [id], onDelete: Restrict)
+  user            User?
+  reports         Report[]
+
+  @@index([zoneId])
+  @@index([reportCycleTypeId])
+  @@index([operatingStatus])
+  @@index([deletedAt])
+  @@map("businesses")
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  email        String    @db.VarChar(255)
+  passwordHash String    @map("password_hash") @db.VarChar(255)
+  fullName     String    @map("full_name") @db.VarChar(200)
+  role         UserRole
+  businessId   Int?      @unique @map("business_id")
+  phone        String?   @db.VarChar(30)
+  isActive     Boolean   @default(true) @map("is_active")
+  lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  business            Business?               @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  submittedReports    Report[]                @relation("ReportSubmittedBy")
+  reviewedReports     Report[]                @relation("ReportReviewedBy")
+  reportStatusChanges ReportStatusHistory[]   @relation("ReportStatusChangedBy")
+  uploadedReportFiles ReportFile[]            @relation("ReportFileUploadedBy")
+  officerAssignments  OfficerZoneAssignment[] @relation("OfficerZoneAssignments")
+
+  @@index([role])
+  @@index([deletedAt])
+  @@map("users")
+}
+
+model ReportCycleType {
+  id         Int             @id @default(autoincrement())
+  code       ReportCycleCode @unique
+  name       String          @db.VarChar(100)
+  monthCount Int             @map("month_count") @db.SmallInt
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  businesses    Business[]
+  reportPeriods ReportPeriod[]
+
+  @@map("report_cycle_types")
+}
+
+model ReportPeriod {
+  id          Int      @id @default(autoincrement())
+  cycleTypeId Int      @map("cycle_type_id")
+  name        String   @db.VarChar(100)
+  startDate   DateTime @map("start_date") @db.Date
+  endDate     DateTime @map("end_date") @db.Date
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  cycleType ReportCycleType @relation(fields: [cycleTypeId], references: [id], onDelete: Restrict)
+  reports   Report[]
+
+  @@unique([cycleTypeId, startDate])
+  @@index([cycleTypeId])
+  @@index([startDate, endDate])
+  @@map("report_periods")
+}
+
+model OptionList {
+  id          Int      @id @default(autoincrement())
+  optionGroup String   @map("option_group") @db.VarChar(60)
+  value       String   @db.VarChar(255)
+  sortOrder   Int      @default(0) @map("sort_order")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  wastewaterReuseBarriers   WastewaterReuseBarrier[]   @relation("WastewaterReuseBarrierOption")
+  exchangeBarriers          ExchangeBarrier[]          @relation("ExchangeBarrierOption")
+  desiredNetworkFeatures    DesiredNetworkFeature[]    @relation("DesiredNetworkFeatureOption")
+  airEmissionSources        AirEmissionSource[]        @relation("AirEmissionSourceOption")
+  emissionReductionMeasures EmissionReductionMeasure[] @relation("EmissionReductionMeasureOption")
+  byproductExchanges        ByproductExchange[]        @relation("ByproductExchangeTypeOption")
+  reportFiles               ReportFile[]               @relation("ReportFileDocumentTypeOption")
+
+  @@unique([optionGroup, value])
+  @@index([optionGroup, sortOrder])
+  @@map("option_lists")
+}
+
+model OfficerZoneAssignment {
+  id        Int      @id @default(autoincrement())
+  officerId Int      @map("officer_id")
+  zoneId    Int      @map("zone_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  officer User           @relation("OfficerZoneAssignments", fields: [officerId], references: [id], onDelete: Cascade)
+  zone    IndustrialZone @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+
+  @@unique([officerId, zoneId])
+  @@index([officerId])
+  @@index([zoneId])
+  @@map("officer_zone_assignments")
+}
+
+model Report {
+  id            Int          @id @default(autoincrement())
+  businessId    Int          @map("business_id")
+  periodId      Int          @map("period_id")
+  submittedById Int?         @map("submitted_by")
+  status        ReportStatus @default(draft)
+  submittedAt   DateTime?    @map("submitted_at") @db.Timestamptz(3)
+  reviewedById  Int?         @map("reviewed_by")
+  reviewedAt    DateTime?    @map("reviewed_at") @db.Timestamptz(3)
+  reviewNote    String?      @map("review_note")
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  business                   Business                    @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  period                     ReportPeriod                @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  submittedBy                User?                       @relation("ReportSubmittedBy", fields: [submittedById], references: [id], onDelete: SetNull)
+  reviewedBy                 User?                       @relation("ReportReviewedBy", fields: [reviewedById], references: [id], onDelete: SetNull)
+  productionInfo             ProductionInfo?
+  resourceCost               ResourceCost?
+  environmentalCompliance    EnvironmentalCompliance?
+  ecoReadiness               EcoReadiness?
+  wastewaterReuse            WastewaterReuse?
+  statusHistory              ReportStatusHistory[]
+  fuelUsage                  FuelUsage[]
+  wastewater                 Wastewater?
+  wastewaterStageAllocations WastewaterStageAllocation[]
+  wastewaterParameters       WastewaterParameter[]
+  wastewaterReuseBarriers    WastewaterReuseBarrier[]
+  solidWaste                 SolidWaste?
+  solidWasteDetails          SolidWasteDetail[]
+  hazardousWasteRecyclables  HazardousWasteRecyclable[]
+  wasteCollections           WasteCollection[]
+  wasteStorageEquipment      WasteStorageEquipment[]
+  byproductExchanges         ByproductExchange[]
+  secondaryMaterialNeeds     SecondaryMaterialNeed[]
+  exchangeBarriers           ExchangeBarrier[]
+  desiredNetworkFeatures     DesiredNetworkFeature[]
+  airEmissions               AirEmissions?
+  airEmissionSources         AirEmissionSource[]
+  airEmissionParameters      AirEmissionParameter[]
+  emissionReductionMeasures  EmissionReductionMeasure[]
+  reportFiles                ReportFile[]
+
+  @@unique([businessId, periodId])
+  @@index([businessId])
+  @@index([periodId])
+  @@index([status])
+  @@index([submittedById])
+  @@index([reviewedById])
+  @@map("reports")
+}
+
+model ProductionInfo {
+  reportId               Int      @id @map("report_id")
+  totalEmployees         Int?     @map("total_employees")
+  fullTimeWorkers        Int?     @map("full_time_workers")
+  seasonalWorkers        Int?     @map("seasonal_workers")
+  otherWorkers           Int?     @map("other_workers")
+  businessSector         String?  @map("business_sector") @db.VarChar(500)
+  totalMaterialsPerMonth Decimal? @map("total_materials_per_month") @db.Decimal(18, 4)
+  materialsUnit          String?  @map("materials_unit") @db.VarChar(100)
+  plantCapacity          Decimal? @map("plant_capacity") @db.Decimal(18, 4)
+  plantCapacityUnit      String?  @map("plant_capacity_unit") @db.VarChar(100)
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@map("production_info")
+}
+
+model ResourceCost {
+  reportId                 Int      @id @map("report_id")
+  cleanWaterM3             Decimal? @map("clean_water_m3") @db.Decimal(18, 4)
+  waterSource              String?  @map("water_source") @db.VarChar(255)
+  electricityKwh           Decimal? @map("electricity_kwh") @db.Decimal(18, 4)
+  renewableEnergyKw        Decimal? @map("renewable_energy_kw") @db.Decimal(18, 4)
+  boilerCapacityTonPerHour Decimal? @map("boiler_capacity_ton_per_hour") @db.Decimal(18, 4)
+  energyCostElectricityVnd Decimal? @map("energy_cost_electricity_vnd") @db.Decimal(18, 2)
+  energyCostFuelVnd        Decimal? @map("energy_cost_fuel_vnd") @db.Decimal(18, 2)
+  recyclingRevenueVnd      Decimal? @map("recycling_revenue_vnd") @db.Decimal(18, 2)
+  environmentalDamageCost  String?  @map("environmental_damage_cost")
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@map("resource_cost")
+}
+
+model EnvironmentalCompliance {
+  reportId                    Int      @id @map("report_id")
+  hasEia                      Boolean? @map("has_eia")
+  hasEnvPermit                Boolean? @map("has_env_permit")
+  hasIso14001                 Boolean? @map("has_iso14001")
+  hasCpRecp                   Boolean? @map("has_cp_recp")
+  hasPeriodicMonitoring       Boolean? @map("has_periodic_monitoring")
+  monitoringFrequencyPerMonth Int?     @map("monitoring_frequency_per_month")
+  monitoringParameters        String?  @map("monitoring_parameters")
+  monitoringConnectedToZone   Boolean? @map("monitoring_connected_to_zone")
+  createdAt                   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@map("environmental_compliance")
+}
+
+model EcoReadiness {
+  reportId              Int      @id @map("report_id")
+  hasEcoZoneAwareness   Boolean? @map("has_eco_zone_awareness")
+  interestLevel         String?  @map("interest_level") @db.VarChar(100)
+  willingToJoin         Boolean? @map("willing_to_join")
+  reasonNotWilling      String?  @map("reason_not_willing")
+  needsFinancialSupport Boolean? @map("needs_financial_support")
+  needsTechSupport      Boolean? @map("needs_tech_support")
+  needsPolicySupport    Boolean? @map("needs_policy_support")
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@map("eco_readiness")
+}
+
+model WastewaterReuse {
+  reportId                   Int      @id @map("report_id")
+  desiredReuseVolumeM3PerDay Decimal? @map("desired_reuse_volume_m3_per_day") @db.Decimal(18, 4)
+  reusePurpose               String?  @map("reuse_purpose")
+  reuseQualityType           String?  @map("reuse_quality_type") @db.VarChar(100)
+  reuseQualityTssMax         Decimal? @map("reuse_quality_tss_max") @db.Decimal(18, 4)
+  reuseQualityBodMax         Decimal? @map("reuse_quality_bod_max") @db.Decimal(18, 4)
+  reuseQualityCodMax         Decimal? @map("reuse_quality_cod_max") @db.Decimal(18, 4)
+  reuseQualityOtherParams    String?  @map("reuse_quality_other_params")
+  maxAcceptableCostVndPerM3  Decimal? @map("max_acceptable_cost_vnd_per_m3") @db.Decimal(18, 2)
+  pilotReadinessLevel        String?  @map("pilot_readiness_level") @db.VarChar(100)
+  createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@map("wastewater_reuse")
+}
+
+model ReportStatusHistory {
+  id          Int           @id @default(autoincrement())
+  reportId    Int           @map("report_id")
+  fromStatus  ReportStatus? @map("from_status")
+  toStatus    ReportStatus  @map("to_status")
+  changedById Int?          @map("changed_by")
+  note        String?
+  createdAt   DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  report    Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  changedBy User?  @relation("ReportStatusChangedBy", fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([reportId, createdAt])
+  @@index([changedById])
+  @@map("report_status_history")
+}
+
+model FuelUsage {
+  id        Int      @id @default(autoincrement())
+  reportId  Int      @map("report_id")
+  fuelType  String   @map("fuel_type") @db.VarChar(100)
+  coalType  String?  @map("coal_type") @db.VarChar(100)
+  quantity  Decimal? @db.Decimal(18, 4)
+  unit      String?  @db.VarChar(50)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@map("fuel_usage")
+}
+
+model Wastewater {
+  reportId         Int      @id @map("report_id")
+  flowRate         Decimal? @map("flow_rate") @db.Decimal(18, 4)
+  wwtpCapacity     Decimal? @map("wwtp_capacity") @db.Decimal(18, 4)
+  operatingCost    Decimal? @map("operating_cost") @db.Decimal(18, 2)
+  connectionStatus String?  @map("connection_status") @db.VarChar(100)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@map("wastewater")
+}
+
+model WastewaterStageAllocation {
+  id         Int      @id @default(autoincrement())
+  reportId   Int      @map("report_id")
+  stageName  String   @map("stage_name") @db.VarChar(255)
+  percentage Decimal  @db.Decimal(5, 2)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@map("wastewater_stage_allocation")
+}
+
+model WastewaterParameter {
+  id            Int      @id @default(autoincrement())
+  reportId      Int      @map("report_id")
+  parameterName String   @map("parameter_name") @db.VarChar(100)
+  unit          String?  @db.VarChar(50)
+  inputValue    Decimal? @map("input_value") @db.Decimal(18, 4)
+  outputValue   Decimal? @map("output_value") @db.Decimal(18, 4)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@map("wastewater_parameters")
+}
+
+model WastewaterReuseBarrier {
+  id        Int      @id @default(autoincrement())
+  reportId  Int      @map("report_id")
+  barrierId Int      @map("barrier_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report  Report     @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  barrier OptionList @relation("WastewaterReuseBarrierOption", fields: [barrierId], references: [id], onDelete: Restrict)
+
+  @@index([reportId])
+  @@index([barrierId])
+  @@map("wastewater_reuse_barriers")
+}
+
+model SolidWaste {
+  reportId               Int      @id @map("report_id")
+  ordinaryWasteTons      Decimal? @map("ordinary_waste_tons") @db.Decimal(18, 4)
+  hazardousWasteTons     Decimal? @map("hazardous_waste_tons") @db.Decimal(18, 4)
+  otherWasteTons         Decimal? @map("other_waste_tons") @db.Decimal(18, 4)
+  storageArea            Decimal? @map("storage_area") @db.Decimal(18, 2)
+  hasExchangedByproducts Boolean? @map("has_exchanged_byproducts")
+  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@map("solid_waste")
+}
+
+model SolidWasteDetail {
+  id                 Int      @id @default(autoincrement())
+  reportId           Int      @map("report_id")
+  wasteGroup         String   @map("waste_group") @db.VarChar(100)
+  wasteType          String   @map("waste_type") @db.VarChar(255)
+  quantityKgPerMonth Decimal? @map("quantity_kg_per_month") @db.Decimal(18, 4)
+  treatmentMethod    String?  @map("treatment_method") @db.VarChar(500)
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@map("solid_waste_details")
+}
+
+model HazardousWasteRecyclable {
+  id              Int      @id @default(autoincrement())
+  reportId        Int      @map("report_id")
+  wasteType       String   @map("waste_type") @db.VarChar(255)
+  quantity        Decimal? @db.Decimal(18, 4)
+  treatmentMethod String?  @map("treatment_method") @db.VarChar(500)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@map("hazardous_waste_recyclables")
+}
+
+model WasteCollection {
+  id              Int           @id @default(autoincrement())
+  reportId        Int           @map("report_id")
+  wasteCategory   WasteCategory @map("waste_category")
+  isCollected     Boolean?      @map("is_collected")
+  collectorName   String?       @map("collector_name") @db.VarChar(300)
+  frequencyCount  Int?          @map("frequency_count")
+  frequencyPeriod String?       @map("frequency_period") @db.VarChar(50)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@unique([reportId, wasteCategory])
+  @@index([reportId])
+  @@map("waste_collection")
+}
+
+model WasteStorageEquipment {
+  id                Int      @id @default(autoincrement())
+  reportId          Int      @map("report_id")
+  binType           String   @map("bin_type") @db.VarChar(100)
+  ordinaryBinCount  Int      @default(0) @map("ordinary_bin_count")
+  hazardousBinCount Int      @default(0) @map("hazardous_bin_count")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@map("waste_storage_equipment")
+}
+
+model ByproductExchange {
+  id                    Int      @id @default(autoincrement())
+  reportId              Int      @map("report_id")
+  partnerBusinessName   String   @map("partner_business_name") @db.VarChar(300)
+  partnerProductionType String?  @map("partner_production_type") @db.VarChar(300)
+  quantity              Decimal? @db.Decimal(18, 4)
+  frequency             String?  @db.VarChar(100)
+  exchangeTypeId        Int?     @map("exchange_type_id")
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report       Report      @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  exchangeType OptionList? @relation("ByproductExchangeTypeOption", fields: [exchangeTypeId], references: [id], onDelete: Restrict)
+
+  @@index([reportId])
+  @@index([exchangeTypeId])
+  @@map("byproduct_exchanges")
+}
+
+model SecondaryMaterialNeed {
+  id            Int      @id @default(autoincrement())
+  reportId      Int      @map("report_id")
+  byproductType String   @map("byproduct_type") @db.VarChar(255)
+  purpose       String?
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@map("secondary_material_needs")
+}
+
+model ExchangeBarrier {
+  id                Int      @id @default(autoincrement())
+  reportId          Int      @map("report_id")
+  barrierId         Int      @map("barrier_id")
+  clarificationNote String?  @map("clarification_note")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report  Report     @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  barrier OptionList @relation("ExchangeBarrierOption", fields: [barrierId], references: [id], onDelete: Restrict)
+
+  @@index([reportId])
+  @@index([barrierId])
+  @@map("exchange_barriers")
+}
+
+model DesiredNetworkFeature {
+  id        Int      @id @default(autoincrement())
+  reportId  Int      @map("report_id")
+  featureId Int      @map("feature_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report  Report     @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  feature OptionList @relation("DesiredNetworkFeatureOption", fields: [featureId], references: [id], onDelete: Restrict)
+
+  @@index([reportId])
+  @@index([featureId])
+  @@map("desired_network_features")
+}
+
+model AirEmissions {
+  reportId                        Int      @id @map("report_id")
+  hasEmission                     Boolean? @map("has_emission")
+  flowRate                        Decimal? @map("flow_rate") @db.Decimal(18, 4)
+  hasTreatmentSystem              Boolean? @map("has_treatment_system")
+  treatmentTechnology             String?  @map("treatment_technology") @db.VarChar(300)
+  treatmentEfficiencyPercent      Decimal? @map("treatment_efficiency_percent") @db.Decimal(5, 2)
+  operatingCostMillionVndPerMonth Decimal? @map("operating_cost_million_vnd_per_month") @db.Decimal(18, 2)
+  hasGhgCalculation               Boolean? @map("has_ghg_calculation")
+  co2Emission                     Decimal? @map("co2_emission") @db.Decimal(18, 4)
+  reductionPotentialPercent       Decimal? @map("reduction_potential_percent") @db.Decimal(5, 2)
+  createdAt                       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@map("air_emissions")
+}
+
+model AirEmissionSource {
+  id        Int      @id @default(autoincrement())
+  reportId  Int      @map("report_id")
+  sourceId  Int      @map("source_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report Report     @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  source OptionList @relation("AirEmissionSourceOption", fields: [sourceId], references: [id], onDelete: Restrict)
+
+  @@index([reportId])
+  @@index([sourceId])
+  @@map("air_emission_sources")
+}
+
+model AirEmissionParameter {
+  id            Int      @id @default(autoincrement())
+  reportId      Int      @map("report_id")
+  parameterName String   @map("parameter_name") @db.VarChar(100)
+  value         Decimal? @db.Decimal(18, 4)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@map("air_emission_parameters")
+}
+
+model EmissionReductionMeasure {
+  id        Int      @id @default(autoincrement())
+  reportId  Int      @map("report_id")
+  measureId Int      @map("measure_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report  Report     @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  measure OptionList @relation("EmissionReductionMeasureOption", fields: [measureId], references: [id], onDelete: Restrict)
+
+  @@index([reportId])
+  @@index([measureId])
+  @@map("emission_reduction_measures")
+}
+
+model ReportFile {
+  id             Int      @id @default(autoincrement())
+  reportId       Int      @map("report_id")
+  uploadedById   Int?     @map("uploaded_by")
+  documentTypeId Int?     @map("document_type_id")
+  fileName       String   @map("file_name") @db.VarChar(500)
+  storageKey     String   @map("storage_key") @db.VarChar(1000)
+  bucket         String   @db.VarChar(255)
+  mimeType       String   @map("mime_type") @db.VarChar(100)
+  sizeBytes      BigInt   @map("size_bytes") @db.BigInt
+  checksum       String?  @db.VarChar(128)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  report       Report      @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  uploadedBy   User?       @relation("ReportFileUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
+  documentType OptionList? @relation("ReportFileDocumentTypeOption", fields: [documentTypeId], references: [id], onDelete: Restrict)
+
+  @@index([reportId])
+  @@index([uploadedById])
+  @@index([documentTypeId])
+  @@map("report_files")
+}
