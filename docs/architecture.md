@@ -29,9 +29,26 @@ Ecopark Hub is structured as a **pnpm workspace** orchestrated by **Turborepo**.
 - Migrations: `prisma migrate dev` locally, `prisma migrate deploy` in CI/production
 - ERD is generated from the Prisma schema by `prisma-erd-generator` into `docs/database/erd.md`; CI fails if the committed ERD differs from a fresh generation
 
+### Confirmed API internal architecture
+
+- Pragmatic modular monolith with feature modules under `apps/api/src/modules`.
+- Cross-cutting code lives in `apps/api/src/shared`; Prisma lives in
+  `apps/api/src/infrastructure/prisma`.
+- Modules expose a public `index.ts`; cross-module deep imports are blocked by
+  ESLint.
+- API responses use `{ data, meta? }`; errors use
+  `{ error: { code, message, details? } }`.
+- Pagination follows the mandatory contract in
+  [api/pagination.md](api/pagination.md).
+- Full details: [api/architecture.md](api/architecture.md).
+
 ### Pending runtime stack
 
-The web package remains a framework-neutral placeholder. Authentication providers, hosting, deployment, production observability, and domain architecture are still `Pending`. Docker packaging is intentionally deferred to a follow-up staging deployment PR.
+The web package remains a framework-neutral placeholder. Authentication
+providers, hosting, deployment, production observability, and business domain
+modules are still `Pending`. The internal API architecture is confirmed in
+[api/architecture.md](api/architecture.md). Docker packaging is intentionally
+deferred to a follow-up staging deployment PR.
 
 ## High-Level Topology
 

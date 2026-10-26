@@ -1,7 +1,6 @@
 # `@ecopark-hub/api`
 
-NestJS ESM API skeleton generated with the Nest CLI and reconciled with the
-Ecopark Hub workspace.
+NestJS ESM API for Ecopark Hub, organized as a pragmatic modular monolith.
 
 ## Local commands
 
@@ -11,14 +10,43 @@ pnpm --filter @ecopark-hub/api test
 pnpm --filter @ecopark-hub/api lint
 pnpm --filter @ecopark-hub/api typecheck
 pnpm --filter @ecopark-hub/api build
+pnpm --filter @ecopark-hub/api start:prod
 ```
+
+`dev` uses `tsc-watch` and runs `tsc-alias` after each successful compile so
+path aliases resolve at runtime.
+
+## Structure
+
+- `src/modules/<feature>` — feature modules with a public `index.ts`.
+- `src/shared` — envelopes, errors, filters, interceptors, pagination.
+- `src/infrastructure` — adapters such as Prisma.
+- `src/config` — environment schema.
+- `src/generated/prisma` — generated Prisma client, never edited manually.
+
+See [API architecture](../../docs/api/architecture.md) and the
+[module template](../../docs/api/module-template.md).
 
 ## Endpoints
 
-- `GET /api/health` — dependency-free liveness check.
+- `GET /api/health` — liveness, returns `{ "data": { "status": "ok" } }`.
+- `GET /api/health/ready` — readiness, checks the database.
 - `/api/docs` — Swagger UI.
 - `/api/docs-json` — generated OpenAPI JSON.
 
-The API uses Zod through Nest's Standard Schema path. PostgreSQL, ORM,
-authentication, Docker packaging, deployment, and domain modules are outside
-this initial skeleton.
+## Imports
+
+Use the workspace aliases:
+
+```ts
+import { PrismaService } from '@infrastructure/prisma/prisma.service.js';
+import { HealthModule } from '@modules/health/index.js';
+import { envelope } from '@shared/dto/api-response.js';
+```
+
+Do not bypass the aliases with deep relative paths across folders.
+
+## Pagination
+
+All paginated endpoints must follow the mandatory
+[pagination contract](../../docs/api/pagination.md).

@@ -1,5 +1,6 @@
-import { createApp } from './app.js';
 import { ConfigService } from '@nestjs/config';
+
+import { createApp } from './app.js';
 
 const app = await createApp();
 const configService = app.get(ConfigService);

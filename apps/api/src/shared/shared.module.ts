@@ -1,0 +1,46 @@
+import {
+  HttpStatus,
+  Module,
+  StandardSchemaValidationPipe,
+} from '@nestjs/common';
+import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
+
+import { AppError } from './errors/app-error.js';
+import { ErrorCode } from './errors/error-code.js';
+import { AllExceptionsFilter } from './filters/all-exceptions.filter.js';
+import { ResponseEnvelopeInterceptor } from './interceptors/response-envelope.interceptor.js';
+
+@Module({
+  providers: [
+    {
+      provide: APP_FILTER,
+      useClass: AllExceptionsFilter,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: ResponseEnvelopeInterceptor,
+    },
+    {
+      provide: APP_PIPE,
+      useValue: new StandardSchemaValidationPipe({
+        exceptionFactory: (issues) =>
+          new AppError({
+            code: ErrorCode.VALIDATION_ERROR,
+            message: 'Validation failed',
+            status: HttpStatus.BAD_REQUEST,
+            details: {
+              issues: issues.map((issue) => ({
+                path: (issue.path ?? [])
+                  .map((segment) =>
+                    typeof segment === 'object' ? segment.key : segment,
+                  )
+                  .join('.'),
+                message: issue.message,
+              })),
+            },
+          }),
+      }),
+    },
+  ],
+})
+export class SharedModule {}
