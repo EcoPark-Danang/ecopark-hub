@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+
+import { PERMISSIONS, canAccessPath, hasPermission } from './permissions';
+
+describe('permission matrix', () => {
+  it('grants dashboard access only to internal roles', () => {
+    expect(hasPermission('admin', 'dashboard:view')).toBe(true);
+    expect(hasPermission('officer', 'dashboard:view')).toBe(true);
+    expect(hasPermission('viewer', 'dashboard:view')).toBe(true);
+    expect(hasPermission('business', 'dashboard:view')).toBe(false);
+  });
+
+  it('grants portal access only to business users', () => {
+    expect(hasPermission('business', 'portal:view')).toBe(true);
+    expect(hasPermission('admin', 'portal:view')).toBe(false);
+  });
+
+  it('allows only admins to manage users and configure the system', () => {
+    expect(hasPermission('admin', 'users:manage')).toBe(true);
+    expect(hasPermission('officer', 'users:manage')).toBe(false);
+    expect(hasPermission('admin', 'system:configure')).toBe(true);
+    expect(hasPermission('viewer', 'system:configure')).toBe(false);
+  });
+
+  it('makes viewer profiles read-only', () => {
+    expect(hasPermission('viewer', 'profile:view')).toBe(true);
+    expect(hasPermission('viewer', 'profile:update')).toBe(false);
+  });
+
+  it('defines a unique permission for every matrix column', () => {
+    expect(new Set(PERMISSIONS).size).toBe(PERMISSIONS.length);
+  });
+
+  it('enforces the route and role matrix', () => {
+    expect(canAccessPath('admin', '/tong-quan')).toBe(true);
+    expect(canAccessPath('business', '/tong-quan')).toBe(false);
+    expect(canAccessPath('business', '/doanh-nghiep')).toBe(true);
+    expect(canAccessPath('officer', '/doanh-nghiep')).toBe(false);
+    expect(canAccessPath('viewer', '/ho-so')).toBe(true);
+  });
+});
