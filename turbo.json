@@ -2,8 +2,14 @@
   "$schema": "https://turbo.build/schema.json",
   "ui": "tui",
   "globalEnv": [
+    "API_INTERNAL_URL",
+    "CI",
     "DATABASE_URL",
     "DIRECT_URL",
+    "NEXT_PUBLIC_APP_NAME",
+    "NEXT_PUBLIC_USE_MOCK_API",
+    "NEXT_RUNTIME",
+    "NODE_ENV",
     "SEED_ADMIN_EMAIL",
     "SEED_ADMIN_PASSWORD",
     "SEED_ADMIN_NAME"
@@ -11,7 +17,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build", "prisma:generate"],
-      "outputs": ["dist/**"]
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
     },
     "dev": {
       "dependsOn": ["prisma:generate"],
@@ -22,11 +28,15 @@
     "prisma:generate": {
       "outputs": ["src/generated/**"]
     },
+    "test": {
+      "dependsOn": ["^build", "prisma:generate"],
+      "outputs": ["coverage/**"]
+    },
+    "test:e2e": {
+      "cache": false
+    },
     "typecheck": {
       "dependsOn": ["prisma:generate"]
-    },
-    "test": {
-      "dependsOn": ["^build", "prisma:generate"]
     }
   }
 }

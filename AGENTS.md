@@ -4,7 +4,7 @@
 
 This is a pnpm workspace orchestrated by Turborepo. Applications live in `apps/` (`@ecopark-hub/web` and `@ecopark-hub/api`); reusable libraries and tooling live in `packages/` (`@ecopark-hub/typescript-config`, `@ecopark-hub/eslint-config`, and `@ecopark-hub/prettier-config`). Source files are under each package’s `src/` directory. Guidance is in `docs/`; CI is in `.github/workflows/ci.yml`.
 
-Keep shared code in `packages/`, never import across package boundaries with relative paths, and use `@ecopark-hub/<name>` plus `workspace:*` for internal dependencies. Node.js 22, pnpm 12, TypeScript, Turborepo, ESLint, and Prettier are confirmed foundation choices. The API runtime is NestJS ESM; the web framework and database remain placeholders, with Next.js/PostgreSQL as the current direction pending explicit decisions.
+Keep shared code in `packages/`, never import across package boundaries with relative paths, and use `@ecopark-hub/<name>` plus `workspace:*` for internal dependencies. Node.js 22, pnpm 12, TypeScript, Turborepo, ESLint, and Prettier are confirmed foundation choices. The API runtime is NestJS ESM; the dashboard is Next.js 16 App Router; PostgreSQL with Prisma 7 is confirmed for the API. See [docs/architecture.md](docs/architecture.md) for module boundaries.
 
 ## Build, Test, and Development Commands
 
@@ -25,7 +25,7 @@ Use two spaces, LF endings, and English for source code, package names, and comm
 
 ## Testing Guidelines
 
-The API has HTTP smoke tests backed by Vitest/Supertest. New packages should add a `test` script and place tests near the code they cover, using descriptive names. Ensure `pnpm check`, `pnpm test`, and `pnpm build` pass; keep tests independent of unavailable local infrastructure unless the test explicitly provisions it.
+The API has HTTP smoke tests backed by Vitest/Supertest. The dashboard uses Vitest and React Testing Library for unit/component tests and Playwright for E2E smoke tests. New packages should add a `test` script and place tests near the code they cover, using descriptive names. Ensure `pnpm check`, `pnpm test`, and `pnpm build` pass; keep tests independent of unavailable local infrastructure unless the test explicitly provisions it.
 
 ## Commit & Pull Request Guidelines
 

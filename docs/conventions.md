@@ -27,15 +27,7 @@ This document outlines team conventions and best practices for code authoring, n
 
 ## Import Boundaries & Resolution
 
-Always import internal monorepo packages using their workspace package name. Never reach across package directories with relative file paths:
-
-```ts
-// RECOMMENDED: Clean package boundary import
-import { greet } from "@ecopark-hub/web";
-
-// PROHIBITED: Relative path traversing workspace boundary
-import { greet } from "../../apps/web/src/index.ts";
-```
+Always import internal monorepo packages using their workspace package name. Never reach across package directories with relative file paths. When a shared runtime library is introduced, add it under `packages/` and export it through its `package.json`.
 
 ## Task & Script Definitions
 

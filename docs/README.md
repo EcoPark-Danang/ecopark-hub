@@ -8,11 +8,12 @@ For engineers joining the project or setting up their local workspace, follow th
 
 1. **[getting-started.md](getting-started.md)** — Node.js/pnpm prerequisites, repository cloning, dependency installation, and local verification.
 2. **[architecture.md](architecture.md)** — Workspace anatomy, internal dependency boundaries (`apps/` vs. `packages/`), and Turborepo pipeline orchestration.
-3. **[conventions.md](conventions.md)** — Coding style, strict TypeScript guidelines, naming conventions, and Git commit formats.
-4. **[code-quality.md](code-quality.md)** — Tooling enforcement: ESLint flat configs, Prettier, Husky pre-commit hooks, and CI quality gates.
-5. **[api/architecture.md](api/architecture.md)** — API module layout, boundary
+3. **[../apps/web/README.md](../apps/web/README.md)** — Next.js dashboard commands, mock users, architecture, and testing.
+4. **[conventions.md](conventions.md)** — Coding style, strict TypeScript guidelines, naming conventions, and Git commit formats.
+5. **[code-quality.md](code-quality.md)** — Tooling enforcement: ESLint flat configs, Prettier, Husky pre-commit hooks, and CI quality gates.
+6. **[api/architecture.md](api/architecture.md)** — API module layout, boundary
    rules, and shared HTTP conventions.
-6. **[api/pagination.md](api/pagination.md)** — Mandatory pagination contract.
+7. **[api/pagination.md](api/pagination.md)** — Mandatory pagination contract.
 
 ## Documentation Index
 
@@ -20,6 +21,7 @@ For engineers joining the project or setting up their local workspace, follow th
 | :----------------------------------------------- | :--------------------------------------------------------- | :------------------------ |
 | [getting-started.md](getting-started.md)         | Local environment bootstrap and first-run commands         | All Developers            |
 | [architecture.md](architecture.md)               | Monorepo structure, dependency rules, and package creation | Developers, Architects    |
+| [../apps/web/README.md](../apps/web/README.md)   | Web dashboard commands, mock users, and architecture       | Web Developers            |
 | [conventions.md](conventions.md)                 | Coding style, TypeScript standards, and commit rules       | All Contributors          |
 | [code-quality.md](code-quality.md)               | Linters, formatters, test gates, and CI automation         | All Contributors, DevOps  |
 | [api/architecture.md](api/architecture.md)       | API module structure, boundaries, and HTTP fundamentals    | API Developers            |

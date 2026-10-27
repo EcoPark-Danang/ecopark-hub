@@ -1,3 +1,3 @@
-import { config } from '@ecopark-hub/eslint-config/base';
+import { config } from '@ecopark-hub/eslint-config/next';
 
 export default config;

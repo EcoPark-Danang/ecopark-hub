@@ -1,0 +1,76 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
+
+import { ApiError } from './errors';
+import { serverFetch } from './server';
+
+const userSchema = z.object({ id: z.number(), email: z.email() });
+
+describe('serverFetch', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it('requests the API with a bearer token and unwraps data', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(
+          JSON.stringify({ data: { id: 1, email: 'admin@ecopark.local' } }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubEnv('API_INTERNAL_URL', 'http://localhost:3000/api');
+
+    const result = await serverFetch('/auth/me', {
+      token: 'access-token',
+      schema: userSchema,
+    });
+
+    expect(result).toEqual({ id: 1, email: 'admin@ecopark.local' });
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://localhost:3000/api/auth/me',
+      expect.objectContaining({
+        cache: 'no-store',
+        headers: expect.objectContaining({
+          Authorization: 'Bearer access-token',
+        }),
+      }),
+    );
+  });
+
+  it('throws ApiError for an error envelope', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            error: { code: 'NOT_FOUND', message: 'Not found' },
+          }),
+          { status: 404 },
+        ),
+      ),
+    );
+
+    await expect(
+      serverFetch('/profile', { schema: userSchema }),
+    ).rejects.toMatchObject({ status: 404, code: 'NOT_FOUND' });
+  });
+
+  it('throws ApiError when the response shape is invalid', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ data: { id: 'wrong' } }), {
+          status: 200,
+        }),
+      ),
+    );
+
+    await expect(
+      serverFetch('/profile', { schema: userSchema }),
+    ).rejects.toBeInstanceOf(ApiError);
+  });
+});

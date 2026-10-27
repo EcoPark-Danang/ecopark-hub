@@ -1,6 +1,6 @@
 # Monorepo Architecture
 
-Ecopark Hub is structured as a **pnpm workspace** orchestrated by **Turborepo**. This skeleton establishes clear module boundaries, automated build and lint pipelines, and shared engineering standards without prematurely tying the repository to specific application frameworks.
+Ecopark Hub is structured as a **pnpm workspace** orchestrated by **Turborepo**. The repository has two confirmed application runtimes: a NestJS ESM API and a Next.js 16 internal dashboard. Shared tooling, module boundaries, and CI gates are maintained at the workspace level.
 
 ## Decision Status
 
@@ -42,13 +42,20 @@ Ecopark Hub is structured as a **pnpm workspace** orchestrated by **Turborepo**.
   [api/pagination.md](api/pagination.md).
 - Full details: [api/architecture.md](api/architecture.md).
 
-### Pending runtime stack
+### Confirmed web runtime
 
-The web package remains a framework-neutral placeholder. Authentication
-providers, hosting, deployment, production observability, and business domain
-modules are still `Pending`. The internal API architecture is confirmed in
-[api/architecture.md](api/architecture.md). Docker packaging is intentionally
-deferred to a follow-up staging deployment PR.
+- Next.js 16 App Router with React 19 and TypeScript 6.
+- Tailwind CSS 4, shadcn/ui, and next-themes.
+- Feature-first `src/features/*` modules with thin routes.
+- Same-origin BFF route handlers under `src/app/api/*`.
+- httpOnly access and refresh cookies; no token access from browser JavaScript.
+- Role-aware app shell; `src/proxy.ts` performs coarse cookie checks and the protected layout enforces route roles.
+- MSW Node handlers emulate the API while endpoints are under construction.
+- TanStack Query for interactive client data.
+
+### Pending decisions
+
+Hosting and deployment (Railway or Cloudflare), production observability, email delivery, and the remaining business domain modules are still `Pending`. PostgreSQL and Prisma 7 are confirmed for the API. The internal API architecture is documented in [api/architecture.md](api/architecture.md). Docker packaging is deferred to a follow-up staging deployment PR.
 
 ## High-Level Topology
 
@@ -108,13 +115,14 @@ The root [`package.json`](../package.json) contains no custom compilation logic;
 
 Pipeline definition in [`turbo.json`](../turbo.json):
 
-| Task        | Configuration                                   | Purpose                                                         |
-| ----------- | ----------------------------------------------- | --------------------------------------------------------------- |
-| `build`     | `dependsOn: ["^build"]`, `outputs: ["dist/**"]` | Compiles packages and apps in topological dependency order      |
-| `dev`       | `cache: false`, `persistent: true`              | Long-running watch/development mode                             |
-| `lint`      | No task dependencies                            | Lints packages in parallel                                      |
-| `typecheck` | No task dependencies                            | Validates strict TypeScript types across workspaces in parallel |
-| `test`      | `dependsOn: ["^build"]`                         | Executes package test suites once upstream builds succeed       |
+| Task        | Configuration                                                                | Purpose                                                    |
+| ----------- | ---------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `build`     | `dependsOn: ["^build", "prisma:generate"]`, outputs `dist/**` and `.next/**` | Compiles packages and apps in topological dependency order |
+| `dev`       | `cache: false`, `persistent: true`                                           | Long-running watch/development mode                        |
+| `lint`      | No task dependencies                                                         | Lints packages in parallel                                 |
+| `typecheck` | `dependsOn: ["prisma:generate"]`                                             | Validates strict TypeScript types                          |
+| `test`      | `dependsOn: ["^build", "prisma:generate"]`                                   | Runs unit, component, and API tests                        |
+| `test:e2e`  | `cache: false`                                                               | Runs Playwright end-to-end tests                           |
 
 ```bash
 # Execute tasks for affected workspaces only
@@ -132,6 +140,7 @@ The monorepo avoids placing a monolithic `tsconfig.json` at the root. Instead, e
 
 - **Node.js Services & Backend:** Extends `@ecopark-hub/typescript-config/node.json` (`module: NodeNext`, `moduleResolution: NodeNext`).
 - **Web Applications & Bundlers:** Extends `@ecopark-hub/typescript-config/bundler.json` (`module: ESNext`, `moduleResolution: bundler`, `jsx: preserve`).
+- The Next.js app uses `tsconfig.json` with `noEmit` and the Next TypeScript plugin. It has no separate build tsconfig; `next build` owns compilation.
 
 Workspaces use:
 
@@ -145,7 +154,7 @@ Follow this checklist when introducing a new workspace:
 1. Create a directory under `apps/<name>` or `packages/<name>`.
 2. Add a `package.json` with `"name": "@ecopark-hub/<name>"` and `"private": true`.
 3. Add a `tsconfig.json` extending the appropriate preset (`node.json` or `bundler.json`).
-4. Add an `eslint.config.js` importing `{ config }` from `@ecopark-hub/eslint-config/base`.
+4. Add an `eslint.config.js` importing `@ecopark-hub/eslint-config/base` for Node packages or `@ecopark-hub/eslint-config/next` for Next.js apps.
 5. Define required scripts: `lint`, `typecheck`, and optionally `build` and `dev`.
 6. Run `pnpm install` to update `pnpm-lock.yaml` and wire workspace links.
 7. If other workspaces depend on it, add `"@ecopark-hub/<name>": "workspace:*"` to their `devDependencies` or `dependencies`.
@@ -156,3 +165,4 @@ Follow this checklist when introducing a new workspace:
 - Each application manages its own `.env` and `.env.example` inside its workspace directory (e.g. `apps/web/.env.example`).
 - Turborepo does not automatically inject environment variables into your runtime code; the application framework handles runtime loading.
 - When an environment variable influences build outputs, declare it in `turbo.json` under `globalEnv` or `tasks.<task>.env` to ensure proper cache busting.
+- `apps/web` uses `API_INTERNAL_URL` (server-only), `NEXT_PUBLIC_USE_MOCK_API`, and `NEXT_PUBLIC_APP_NAME`. These are declared in `turbo.json` so cache keys are correct.
