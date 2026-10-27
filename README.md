@@ -23,6 +23,7 @@ packages/
   typescript-config/        @ecopark-hub/typescript-config — Shared tsconfigs (base, node, bundler)
   eslint-config/            @ecopark-hub/eslint-config     — Shared ESLint flat configurations
   prettier-config/          @ecopark-hub/prettier-config   — Shared Prettier configuration with import sorting
+  vitest-config/            @ecopark-hub/vitest-config     — Shared Vitest presets (node, web)
 docs/                       Architecture, conventions, and operational guides
 ```
 

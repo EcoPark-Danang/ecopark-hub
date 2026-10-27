@@ -1,9 +1,9 @@
-import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vitest/config';
+import { mergeConfig } from 'vitest/config';
 
-export default defineConfig({
-  plugins: [react()],
+import { webConfig } from '@ecopark-hub/vitest-config/web';
+
+export default mergeConfig(webConfig, {
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
@@ -13,14 +13,6 @@ export default defineConfig({
     },
   },
   test: {
-    environment: 'jsdom',
-    environmentOptions: {
-      jsdom: {
-        url: 'http://localhost:3001',
-      },
-    },
-    include: ['src/**/*.{test,spec}.{ts,tsx}'],
-    restoreMocks: true,
     setupFiles: ['./vitest.setup.ts'],
   },
 });

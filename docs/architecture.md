@@ -67,7 +67,8 @@ ecopark-hub
 ├── packages/                  # Reusable shared libraries and configurations
 │   ├── typescript-config/     # @ecopark-hub/typescript-config (shared tsconfig presets)
 │   ├── eslint-config/         # @ecopark-hub/eslint-config (shared ESLint flat configs)
-│   └── prettier-config/       # @ecopark-hub/prettier-config (shared Prettier config with import sorting)
+│   ├── prettier-config/       # @ecopark-hub/prettier-config (shared Prettier config with import sorting)
+│   └── vitest-config/         # @ecopark-hub/vitest-config (shared Vitest presets for node and web)
 ├── docs/                      # Architectural and operational documentation
 ├── pnpm-workspace.yaml        # Workspace configuration & dependency catalog
 ├── turbo.json                 # Turborepo task pipelines and caching rules
