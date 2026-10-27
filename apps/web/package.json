@@ -38,6 +38,7 @@
     "@ecopark-hub/eslint-config": "workspace:*",
     "@ecopark-hub/prettier-config": "workspace:*",
     "@ecopark-hub/typescript-config": "workspace:*",
+    "@ecopark-hub/vitest-config": "workspace:*",
     "@playwright/test": "catalog:",
     "@tailwindcss/postcss": "catalog:",
     "@testing-library/dom": "catalog:",

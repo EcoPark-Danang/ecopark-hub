@@ -35,6 +35,7 @@
     "@ecopark-hub/eslint-config": "workspace:*",
     "@ecopark-hub/prettier-config": "workspace:*",
     "@ecopark-hub/typescript-config": "workspace:*",
+    "@ecopark-hub/vitest-config": "workspace:*",
     "@nestjs/cli": "12.0.10",
     "@nestjs/schematics": "12.0.10",
     "@types/express": "5.0.6",
@@ -53,8 +54,8 @@
     "tsc-watch": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
-    "vite": "8.3.5",
-    "vitest": "4.1.12"
+    "vite": "catalog:",
+    "vitest": "catalog:"
   },
   "dependencies": {
     "@nestjs/common": "12.2.0",

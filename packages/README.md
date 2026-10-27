@@ -7,6 +7,7 @@ This directory houses internal, reusable shared libraries, utilities, and toolin
 | `@ecopark-hub/typescript-config` | Shared TypeScript presets (`base.json`, `node.json`, `bundler.json`)        |
 | `@ecopark-hub/eslint-config`     | Shared ESLint 10 flat configuration presets (`base.js`)                     |
 | `@ecopark-hub/prettier-config`   | Shared Prettier code formatting configuration with automatic import sorting |
+| `@ecopark-hub/vitest-config`     | Shared Vitest presets for Node.js (`node`) and web (`web`) workspaces       |
 
 ## Workspace Rules
 

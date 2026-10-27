@@ -1,14 +1,13 @@
-import { defineConfig } from 'vitest/config';
+import { mergeConfig } from 'vitest/config';
 
-export default defineConfig({
-  resolve: { tsconfigPaths: true },
+import { nodeConfig } from '@ecopark-hub/vitest-config/node';
+
+export default mergeConfig(nodeConfig, {
   test: {
     env: {
       DATABASE_URL:
         'postgresql://postgres:postgres@localhost:5432/ecopark_hub_test?schema=public',
     },
-    globals: true,
-    root: './',
     include: ['**/*.e2e-spec.ts'],
   },
 });

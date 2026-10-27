@@ -62,6 +62,16 @@ Shared formatting rules and automatic import sorting are centralized in [`@ecopa
 
 Formatting is maintained as a **root task** via `"prettier": "@ecopark-hub/prettier-config/base"` in root `package.json` rather than individual Turbo package tasks because Prettier formats repository-wide files (Markdown documentation, YAML workflow files, root configuration JSON) in addition to TypeScript source code.
 
+## Vitest Configuration
+
+Shared test presets live in [`@ecopark-hub/vitest-config`](../packages/vitest-config/package.json):
+
+- `@ecopark-hub/vitest-config/base` — shared defaults (`globals: true`).
+- `@ecopark-hub/vitest-config/node` — Node.js preset for the NestJS API: `resolve.tsconfigPaths`, `environment: 'node'`.
+- `@ecopark-hub/vitest-config/web` — web preset for Next.js: React plugin, `jsdom` at `http://localhost:3001`, `restoreMocks`, and the `src/**/*.{test,spec}.{ts,tsx}` include pattern.
+
+Each workspace composes the relevant preset with `mergeConfig` and only declares app-specific options such as include globs, environment variables, aliases, and setup files. Vitest and Vite versions are pinned through the pnpm catalog so both apps run the same toolchain.
+
 ## TypeScript Strict Mode
 
 The baseline compiler configuration ([`packages/typescript-config/base.json`](../packages/typescript-config/base.json)) enforces the strictest type-safety guarantees:

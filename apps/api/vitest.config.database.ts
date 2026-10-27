@@ -1,10 +1,9 @@
-import { defineConfig } from 'vitest/config';
+import { mergeConfig } from 'vitest/config';
 
-export default defineConfig({
-  resolve: { tsconfigPaths: true },
+import { nodeConfig } from '@ecopark-hub/vitest-config/node';
+
+export default mergeConfig(nodeConfig, {
   test: {
-    globals: true,
-    root: './',
     include: ['test/database.integration.ts'],
   },
 });
