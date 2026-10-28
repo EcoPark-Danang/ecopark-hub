@@ -24,7 +24,11 @@ export default async function ProtectedLayout({
     redirect(`/api/auth/refresh?next=${encodeURIComponent(path)}`);
   }
 
-  const redirectTo = routeRedirect(session.user.role, pathname);
+  const redirectTo = routeRedirect(
+    session.user.role,
+    pathname,
+    session.user.onboardingRequired,
+  );
 
   if (redirectTo) {
     redirect(redirectTo);

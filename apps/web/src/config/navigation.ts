@@ -4,7 +4,8 @@ import type { Role } from '@/types/role';
 export type NavIcon = 'dashboard' | 'building' | 'user';
 
 export type NavItem = {
-  href: '/tong-quan' | '/doanh-nghiep' | '/ho-so';
+  href:
+    '/quan-tri' | '/doanh-nghiep' | '/quan-tri/ho-so' | '/doanh-nghiep/ho-so';
   label: string;
   icon: NavIcon;
 };
@@ -13,8 +14,8 @@ const NAV_ITEMS: readonly (NavItem & {
   permission: Parameters<typeof hasPermission>[1];
 })[] = [
   {
-    href: '/tong-quan',
-    label: 'Tổng quan',
+    href: '/quan-tri',
+    label: 'Quản trị',
     icon: 'dashboard',
     permission: 'dashboard:view',
   },
@@ -25,7 +26,13 @@ const NAV_ITEMS: readonly (NavItem & {
     permission: 'portal:view',
   },
   {
-    href: '/ho-so',
+    href: '/quan-tri/ho-so',
+    label: 'Hồ sơ',
+    icon: 'user',
+    permission: 'profile:view',
+  },
+  {
+    href: '/doanh-nghiep/ho-so',
     label: 'Hồ sơ',
     icon: 'user',
     permission: 'profile:view',
@@ -33,13 +40,17 @@ const NAV_ITEMS: readonly (NavItem & {
 ];
 
 export function getNavigation(role: Role): NavItem[] {
-  return NAV_ITEMS.filter((item) => hasPermission(role, item.permission)).map(
-    (item) => ({
-      href: item.href,
-      icon: item.icon,
-      label: item.label,
-    }),
-  );
+  return NAV_ITEMS.filter((item) => {
+    if (item.href === '/doanh-nghiep' || item.href === '/doanh-nghiep/ho-so') {
+      return role === 'business' && hasPermission(role, item.permission);
+    }
+
+    return role !== 'business' && hasPermission(role, item.permission);
+  }).map((item) => ({
+    href: item.href,
+    icon: item.icon,
+    label: item.label,
+  }));
 }
 
 export function getPageTitle(pathname: string): string {

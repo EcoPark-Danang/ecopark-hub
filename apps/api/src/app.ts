@@ -14,6 +14,10 @@ export async function createApp(): Promise<INestApplication> {
     .setTitle('Ecopark Hub API')
     .setDescription('Ecopark Hub backend API documentation.')
     .setVersion('0.0.0')
+    .addBearerAuth(
+      { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+      'accessToken',
+    )
     .build();
   const documentFactory = () =>
     SwaggerModule.createDocument(app, swaggerConfig);

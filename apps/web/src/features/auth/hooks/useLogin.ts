@@ -18,7 +18,11 @@ export function useLogin(next: string | null) {
     mutationFn: (input: LoginInput) => login(input),
     onSuccess: ({ user }) => {
       queryClient.clear();
-      router.replace(safeNext(next) ?? roleHome(user.role));
+      router.replace(
+        user.role === 'business' && user.onboardingRequired
+          ? '/doanh-nghiep/xac-nhan-thong-tin'
+          : (safeNext(next) ?? roleHome(user.role)),
+      );
       router.refresh();
     },
   });

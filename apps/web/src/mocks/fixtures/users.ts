@@ -3,6 +3,7 @@ import type { SessionUser } from '@/types/session';
 
 export type MockUser = SessionUser & {
   password: string;
+  taxCode: string | null;
   phone: string | null;
   businessName: string | null;
   zoneName: string | null;
@@ -14,10 +15,12 @@ export const mockUsers: MockUser[] = [
     email: 'admin@ecopark.local',
     fullName: 'Quản trị viên',
     role: 'admin',
+    status: 'active',
     businessId: null,
     zoneIds: [],
-    isActive: true,
+    onboardingRequired: false,
     password: 'Admin@12345',
+    taxCode: null,
     phone: '0901234567',
     businessName: null,
     zoneName: null,
@@ -27,10 +30,12 @@ export const mockUsers: MockUser[] = [
     email: 'officer@ecopark.local',
     fullName: 'Nguyễn Văn Kiểm',
     role: 'officer',
+    status: 'active',
     businessId: null,
     zoneIds: [1],
-    isActive: true,
+    onboardingRequired: false,
     password: 'Officer@12345',
+    taxCode: null,
     phone: '0902345678',
     businessName: null,
     zoneName: 'Khu công nghiệp Hòa Khánh',
@@ -40,10 +45,12 @@ export const mockUsers: MockUser[] = [
     email: 'viewer@ecopark.local',
     fullName: 'Trần Thị Xem',
     role: 'viewer',
+    status: 'active',
     businessId: null,
     zoneIds: [1, 2],
-    isActive: true,
+    onboardingRequired: false,
     password: 'Viewer@12345',
+    taxCode: null,
     phone: '0903456789',
     businessName: null,
     zoneName: null,
@@ -53,10 +60,12 @@ export const mockUsers: MockUser[] = [
     email: 'business@ecopark.local',
     fullName: 'Công ty Minh Phát',
     role: 'business',
+    status: 'active',
     businessId: 1,
     zoneIds: [1],
-    isActive: true,
+    onboardingRequired: false,
     password: 'Business@12345',
+    taxCode: '0401234567',
     phone: '0904567890',
     businessName: 'Công ty TNHH Minh Phát',
     zoneName: 'Khu công nghiệp Hòa Khánh',
@@ -67,6 +76,10 @@ export function findMockUserByEmail(email: string): MockUser | undefined {
   return mockUsers.find(
     (user) => user.email.toLowerCase() === email.toLowerCase(),
   );
+}
+
+export function findMockUserByTaxCode(taxCode: string): MockUser | undefined {
+  return mockUsers.find((user) => user.taxCode === taxCode);
 }
 
 export function findMockUserByToken(token: string): MockUser | undefined {
@@ -86,9 +99,10 @@ export function toSessionUser(user: MockUser): SessionUser {
     email: user.email,
     fullName: user.fullName,
     role: user.role,
+    status: user.status,
     businessId: user.businessId,
     zoneIds: user.zoneIds,
-    isActive: user.isActive,
+    onboardingRequired: user.onboardingRequired,
   };
 }
 

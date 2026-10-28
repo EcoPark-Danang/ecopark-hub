@@ -5,7 +5,23 @@ erDiagram
             admin admin
 officer officer
 viewer viewer
+data_entry data_entry
 business business
+        }
+    
+
+
+        user_status {
+            invited invited
+active active
+disabled disabled
+        }
+    
+
+
+        account_token_purpose {
+            activation activation
+password_reset password_reset
         }
     
 
@@ -67,6 +83,8 @@ hazardous hazardous
     OperatingStatus operating_status 
     Boolean is_fdi 
     Int report_cycle_type_id "❓"
+    Int created_by_id "❓"
+    Int updated_by_id "❓"
     DateTime created_at 
     DateTime updated_at 
     DateTime deleted_at "❓"
@@ -76,16 +94,58 @@ hazardous hazardous
   "users" {
     Int id "🗝️"
     String email 
-    String password_hash 
+    String password_hash "❓"
     String full_name 
     UserRole role 
+    UserStatus status 
     Int business_id "❓"
     String phone "❓"
-    Boolean is_active 
+    DateTime onboarded_at "❓"
+    Int failed_login_count 
+    DateTime locked_until "❓"
     DateTime last_login_at "❓"
     DateTime created_at 
     DateTime updated_at 
     DateTime deleted_at "❓"
+    }
+  
+
+  "account_tokens" {
+    Int id "🗝️"
+    Int user_id 
+    AccountTokenPurpose purpose 
+    String token_hash 
+    DateTime expires_at 
+    DateTime consumed_at "❓"
+    DateTime revoked_at "❓"
+    DateTime sent_at "❓"
+    DateTime delivery_failed_at "❓"
+    Int created_by_id "❓"
+    DateTime created_at 
+    }
+  
+
+  "auth_sessions" {
+    Int id "🗝️"
+    Int user_id 
+    String refresh_token_hash 
+    DateTime expires_at 
+    DateTime revoked_at "❓"
+    Int replaced_by_id "❓"
+    DateTime created_at 
+    String user_agent "❓"
+    String ip_hash "❓"
+    }
+  
+
+  "audit_logs" {
+    Int id "🗝️"
+    Int actor_id "❓"
+    String action 
+    String entity_type 
+    Int entity_id 
+    Json metadata "❓"
+    DateTime created_at 
     }
   
 
@@ -448,8 +508,17 @@ hazardous hazardous
     "businesses" |o--|| "operating_status" : "enum:operating_status"
     "businesses" }o--|| "industrial_zones" : "zone"
     "businesses" }o--|o "report_cycle_types" : "reportCycleType"
+    "businesses" }o--|o "users" : "createdBy"
+    "businesses" }o--|o "users" : "updatedBy"
     "users" |o--|| "user_role" : "enum:role"
+    "users" |o--|| "user_status" : "enum:status"
     "users" |o--|o "businesses" : "business"
+    "account_tokens" |o--|| "account_token_purpose" : "enum:purpose"
+    "account_tokens" }o--|| "users" : "user"
+    "account_tokens" }o--|o "users" : "createdBy"
+    "auth_sessions" }o--|| "users" : "user"
+    "auth_sessions" |o--|o "auth_sessions" : "replacedBy"
+    "audit_logs" }o--|o "users" : "actor"
     "report_cycle_types" |o--|| "report_cycle_code" : "enum:code"
     "report_periods" }o--|| "report_cycle_types" : "cycleType"
     "officer_zone_assignments" }o--|| "users" : "officer"

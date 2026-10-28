@@ -3,21 +3,25 @@ import type { Page } from '@playwright/test';
 export const USERS = {
   admin: {
     email: 'admin@ecopark.local',
+    taxCode: null,
     password: 'Admin@12345',
-    home: '/tong-quan',
+    home: '/quan-tri',
   },
   officer: {
     email: 'officer@ecopark.local',
+    taxCode: null,
     password: 'Officer@12345',
-    home: '/tong-quan',
+    home: '/quan-tri',
   },
   viewer: {
     email: 'viewer@ecopark.local',
+    taxCode: null,
     password: 'Viewer@12345',
-    home: '/tong-quan',
+    home: '/quan-tri',
   },
   business: {
     email: 'business@ecopark.local',
+    taxCode: '0401234567',
     password: 'Business@12345',
     home: '/doanh-nghiep',
   },
@@ -35,7 +39,12 @@ export async function login(
     next ? `/dang-nhap?next=${encodeURIComponent(next)}` : '/dang-nhap',
   );
   await page.waitForTimeout(5_000);
-  await page.getByLabel('Email').fill(user.email);
+  if (role === 'business') {
+    await page.getByLabel('Mã số thuế').fill(user.taxCode ?? '');
+  } else {
+    await page.getByRole('tab', { name: 'Cán bộ' }).click();
+    await page.getByLabel('Email').fill(user.email);
+  }
   await page.getByLabel('Mật khẩu').fill(user.password);
   await page.getByRole('button', { name: 'Đăng nhập' }).click();
   await page.waitForURL((url) => url.pathname === (next ?? user.home));

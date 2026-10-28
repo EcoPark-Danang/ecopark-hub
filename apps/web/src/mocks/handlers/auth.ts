@@ -3,6 +3,7 @@ import { HttpResponse, http } from 'msw';
 import {
   createMockTokens,
   findMockUserByEmail,
+  findMockUserByTaxCode,
   findMockUserByToken,
   toSessionUser,
 } from '../fixtures/users';
@@ -10,7 +11,9 @@ import {
 const API = '*/api';
 
 type LoginBody = {
+  type?: unknown;
   email?: unknown;
+  taxCode?: unknown;
   password?: unknown;
 };
 
@@ -34,17 +37,22 @@ export const authHandlers = [
   http.post(`${API}/auth/login`, async ({ request }) => {
     const body = (await request.json()) as LoginBody;
 
-    if (typeof body.email !== 'string' || typeof body.password !== 'string') {
+    if (typeof body.password !== 'string') {
       return unauthorized('Email hoặc mật khẩu không đúng.');
     }
 
-    const user = findMockUserByEmail(body.email);
+    const user =
+      body.type === 'business' && typeof body.taxCode === 'string'
+        ? findMockUserByTaxCode(body.taxCode)
+        : body.type === 'staff' && typeof body.email === 'string'
+          ? findMockUserByEmail(body.email)
+          : undefined;
 
     if (!user || user.password !== body.password) {
       return unauthorized('Email hoặc mật khẩu không đúng.');
     }
 
-    if (!user.isActive) {
+    if (user.status !== 'active') {
       return HttpResponse.json(
         {
           error: {
@@ -64,10 +72,6 @@ export const authHandlers = [
     });
   }),
 
-  http.post(`${API}/auth/register`, async () => {
-    return HttpResponse.json({ data: { status: 'pending' } }, { status: 202 });
-  }),
-
   http.post(`${API}/auth/logout`, () => {
     return new HttpResponse(null, { status: 204 });
   }),
@@ -81,7 +85,7 @@ export const authHandlers = [
 
     const user = findMockUserByToken(body.refreshToken);
 
-    if (!user || !user.isActive) {
+    if (!user || user.status !== 'active') {
       return unauthorized();
     }
 
@@ -102,7 +106,7 @@ export const authHandlers = [
 
     const user = findMockUserByToken(token);
 
-    if (!user || !user.isActive) {
+    if (!user || user.status !== 'active') {
       return unauthorized();
     }
 

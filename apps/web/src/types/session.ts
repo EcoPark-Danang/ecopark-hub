@@ -7,9 +7,10 @@ export const sessionUserSchema = z.object({
   email: z.email(),
   fullName: z.string().min(1),
   role: z.enum(ROLES),
+  status: z.enum(['invited', 'active', 'disabled']),
   businessId: z.number().int().positive().nullable(),
   zoneIds: z.array(z.number().int().positive()),
-  isActive: z.boolean(),
+  onboardingRequired: z.boolean(),
 });
 
 export type SessionUser = z.infer<typeof sessionUserSchema>;

@@ -32,10 +32,10 @@ describe('permission matrix', () => {
   });
 
   it('enforces the route and role matrix', () => {
-    expect(canAccessPath('admin', '/tong-quan')).toBe(true);
-    expect(canAccessPath('business', '/tong-quan')).toBe(false);
+    expect(canAccessPath('admin', '/quan-tri')).toBe(true);
+    expect(canAccessPath('business', '/quan-tri')).toBe(false);
     expect(canAccessPath('business', '/doanh-nghiep')).toBe(true);
     expect(canAccessPath('officer', '/doanh-nghiep')).toBe(false);
-    expect(canAccessPath('viewer', '/ho-so')).toBe(true);
+    expect(canAccessPath('viewer', '/quan-tri/ho-so')).toBe(true);
   });
 });

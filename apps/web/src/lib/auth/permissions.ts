@@ -37,6 +37,12 @@ const MATRIX: Record<Role, ReadonlySet<Permission>> = {
     'catalog:view',
     'profile:view',
   ]),
+  data_entry: new Set<Permission>([
+    'dashboard:view',
+    'catalog:view',
+    'profile:view',
+    'profile:update',
+  ]),
   business: new Set<Permission>([
     'portal:view',
     'reports:submit',
@@ -51,7 +57,7 @@ export function hasPermission(role: Role, permission: Permission): boolean {
 }
 
 export function canAccessPath(role: Role, pathname: string): boolean {
-  if (pathname.startsWith('/tong-quan')) {
+  if (pathname.startsWith('/quan-tri')) {
     return hasPermission(role, 'dashboard:view');
   }
 
@@ -59,7 +65,10 @@ export function canAccessPath(role: Role, pathname: string): boolean {
     return hasPermission(role, 'portal:view');
   }
 
-  if (pathname.startsWith('/ho-so')) {
+  if (
+    pathname.startsWith('/quan-tri/ho-so') ||
+    pathname.startsWith('/doanh-nghiep/ho-so')
+  ) {
     return hasPermission(role, 'profile:view');
   }
 

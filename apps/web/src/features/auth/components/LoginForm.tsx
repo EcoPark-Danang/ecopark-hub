@@ -4,7 +4,7 @@ import Link from 'next/link';
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { CircleAlert } from 'lucide-react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -23,6 +23,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ApiError } from '@/lib/api/errors';
 
 import { useLogin } from '../hooks/useLogin';
@@ -37,10 +38,12 @@ export function LoginForm({ next = null }: LoginFormProps) {
   const form = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      email: '',
+      type: 'business',
+      taxCode: '',
       password: '',
     },
   });
+  const loginType = useWatch({ control: form.control, name: 'type' });
 
   const onSubmit = form.handleSubmit((values) => {
     login.mutate(values);
@@ -58,24 +61,61 @@ export function LoginForm({ next = null }: LoginFormProps) {
       <CardContent>
         <Form {...form}>
           <form className="space-y-4" noValidate onSubmit={onSubmit}>
-            <FormField
-              control={form.control}
-              name="email"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Email</FormLabel>
-                  <FormControl>
-                    <Input
-                      autoComplete="email"
-                      placeholder="ten@congty.vn"
-                      type="email"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <Tabs
+              value={loginType}
+              onValueChange={(value) => {
+                if (value === 'business') {
+                  form.reset({ type: 'business', taxCode: '', password: '' });
+                } else {
+                  form.reset({ type: 'staff', email: '', password: '' });
+                }
+              }}
+            >
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="business">Doanh nghiệp</TabsTrigger>
+                <TabsTrigger value="staff">Cán bộ</TabsTrigger>
+              </TabsList>
+            </Tabs>
+            {loginType === 'business' ? (
+              <FormField
+                control={form.control}
+                name="taxCode"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Mã số thuế</FormLabel>
+                    <FormControl>
+                      <Input
+                        autoComplete="username"
+                        inputMode="numeric"
+                        placeholder="0401234567"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            ) : (
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Email</FormLabel>
+                    <FormControl>
+                      <Input
+                        autoComplete="email"
+                        placeholder="ten@ecopark.vn"
+                        spellCheck={false}
+                        type="email"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
             <FormField
               control={form.control}
               name="password"
@@ -104,17 +144,17 @@ export function LoginForm({ next = null }: LoginFormProps) {
               </Alert>
             ) : null}
             <Button className="w-full" disabled={login.isPending} type="submit">
-              {login.isPending ? 'Đang đăng nhập...' : 'Đăng nhập'}
+              {login.isPending ? 'Đang đăng nhập…' : 'Đăng nhập'}
             </Button>
           </form>
         </Form>
         <p className="mt-4 text-center text-sm text-muted-foreground">
-          Chưa có tài khoản?{' '}
+          Chưa có mật khẩu hoặc quên mật khẩu?{' '}
           <Link
             className="font-medium text-primary underline-offset-4 hover:underline"
-            href="/dang-ky"
+            href="/quen-mat-khau"
           >
-            Đăng ký
+            Đặt lại mật khẩu
           </Link>
         </p>
       </CardContent>

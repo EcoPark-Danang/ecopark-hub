@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import type { INestApplication } from '@nestjs/common';
 
 import request from 'supertest';
@@ -30,18 +32,123 @@ describe('API database readiness and seed', () => {
 
   it('contains the reference data seeded after migration', async () => {
     const prisma = app.get(PrismaService);
-    const [cycleTypes, zones, options, admins] = await Promise.all([
+    const seedAdminEmail = (
+      process.env.SEED_ADMIN_EMAIL ?? 'admin@ecopark.local'
+    ).toLowerCase();
+    const [cycleTypes, zones, options, seedAdmins] = await Promise.all([
       prisma.reportCycleType.count(),
       prisma.industrialZone.count(),
       prisma.optionList.count(),
-      prisma.user.count({ where: { role: 'admin', deletedAt: null } }),
+      prisma.user.count({
+        where: {
+          email: seedAdminEmail,
+          role: 'admin',
+          status: 'active',
+          deletedAt: null,
+        },
+      }),
     ]);
 
     expect(cycleTypes).toBe(5);
     expect(zones).toBe(2);
     expect(options).toBeGreaterThan(0);
-    expect(admins).toBe(1);
+    expect(seedAdmins).toBe(1);
   });
+
+  it('allows the seeded admin to log in with the configured password', async () => {
+    const email = process.env.SEED_ADMIN_EMAIL ?? 'admin@ecopark.local';
+    const password = process.env.SEED_ADMIN_PASSWORD ?? 'change-me-in-local';
+
+    const response = await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({ type: 'staff', email, password });
+
+    expect(response.status).toBe(201);
+    expect(response.body.data).toMatchObject({
+      accessToken: expect.any(String),
+      refreshToken: expect.any(String),
+      user: { email: email.toLowerCase(), role: 'admin', status: 'active' },
+    });
+  });
+
+  it('rejects an active user without a password hash', async () => {
+    const email = `active-check-${randomUUID()}@ecopark.local`;
+
+    await expect(
+      prisma().$executeRaw`
+        INSERT INTO users (email, password_hash, full_name, role, status, updated_at)
+        VALUES (${email}, NULL, 'Invalid Active User', 'viewer'::user_role, 'active'::user_status, NOW())
+      `,
+    ).rejects.toBeDefined();
+  });
+
+  it('allows one open account token per user and purpose', async () => {
+    const email = `token-check-${randomUUID()}@ecopark.local`;
+    const tokenHashOne = randomUUID().replaceAll('-', '').padEnd(64, '0');
+    const tokenHashTwo = randomUUID().replaceAll('-', '').padEnd(64, '1');
+    const users = await prisma().$queryRaw<Array<{ id: number }>>`
+      INSERT INTO users (email, password_hash, full_name, role, status, updated_at)
+      VALUES (${email}, NULL, 'Token User', 'business'::user_role, 'invited'::user_status, NOW())
+      RETURNING id
+    `;
+    const userId = users[0]?.id;
+
+    if (!userId) {
+      throw new Error('The token test user was not created.');
+    }
+
+    try {
+      await prisma().$executeRaw`
+        INSERT INTO account_tokens (user_id, purpose, token_hash, expires_at)
+        VALUES (${userId}, 'activation'::account_token_purpose, ${tokenHashOne}, NOW() + INTERVAL '72 hours')
+      `;
+
+      await expect(
+        prisma().$executeRaw`
+          INSERT INTO account_tokens (user_id, purpose, token_hash, expires_at)
+          VALUES (${userId}, 'activation'::account_token_purpose, ${tokenHashTwo}, NOW() + INTERVAL '72 hours')
+        `,
+      ).rejects.toBeDefined();
+    } finally {
+      await prisma()
+        .$executeRaw`DELETE FROM account_tokens WHERE user_id = ${userId}`;
+      await prisma().$executeRaw`DELETE FROM users WHERE id = ${userId}`;
+    }
+  });
+
+  it('allows shared business emails but rejects duplicate internal emails', async () => {
+    const sharedEmail = `shared-${randomUUID()}@ecopark.local`;
+    const internalEmail = `internal-${randomUUID()}@ecopark.local`;
+
+    try {
+      await prisma().$executeRaw`
+        INSERT INTO users (email, password_hash, full_name, role, status, updated_at)
+        VALUES
+          (${sharedEmail}, NULL, 'Business One', 'business'::user_role, 'invited'::user_status, NOW()),
+          (${sharedEmail}, NULL, 'Business Two', 'business'::user_role, 'invited'::user_status, NOW())
+      `;
+
+      await prisma().$executeRaw`
+        INSERT INTO users (email, password_hash, full_name, role, status, updated_at)
+        VALUES (${internalEmail}, 'hash', 'Internal One', 'viewer'::user_role, 'active'::user_status, NOW())
+      `;
+
+      await expect(
+        prisma().$executeRaw`
+          INSERT INTO users (email, password_hash, full_name, role, status, updated_at)
+          VALUES (${internalEmail}, 'hash', 'Internal Two', 'officer'::user_role, 'active'::user_status, NOW())
+        `,
+      ).rejects.toBeDefined();
+    } finally {
+      await prisma().$executeRaw`
+        DELETE FROM users WHERE email IN (${sharedEmail}, ${internalEmail})
+      `;
+    }
+  });
+
+  function prisma(): PrismaService {
+    return app.get(PrismaService);
+  }
 
   afterAll(async () => {
     await app.close();

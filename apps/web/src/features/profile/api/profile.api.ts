@@ -9,11 +9,6 @@ import {
   profileResultSchema,
 } from '../schemas';
 
-export async function getProfile(): Promise<ProfileUser> {
-  const result = await apiFetch('/api/profile', {}, profileResultSchema);
-  return result.user;
-}
-
 export async function updateProfile(
   input: ProfileUpdateInput,
 ): Promise<ProfileUser> {

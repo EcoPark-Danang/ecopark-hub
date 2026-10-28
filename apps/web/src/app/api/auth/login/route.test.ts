@@ -22,9 +22,10 @@ describe('POST /api/auth/login', () => {
         email: 'admin@ecopark.local',
         fullName: 'Quản trị viên',
         role: 'admin',
+        status: 'active',
         businessId: null,
         zoneIds: [],
-        isActive: true,
+        onboardingRequired: false,
       },
     });
 
@@ -32,6 +33,7 @@ describe('POST /api/auth/login', () => {
       new Request('http://localhost:3001/api/auth/login', {
         method: 'POST',
         body: JSON.stringify({
+          type: 'staff',
           email: 'admin@ecopark.local',
           password: 'Admin@12345',
         }),
@@ -46,9 +48,10 @@ describe('POST /api/auth/login', () => {
           email: 'admin@ecopark.local',
           fullName: 'Quản trị viên',
           role: 'admin',
+          status: 'active',
           businessId: null,
           zoneIds: [],
-          isActive: true,
+          onboardingRequired: false,
         },
       },
     });
@@ -58,7 +61,7 @@ describe('POST /api/auth/login', () => {
     const response = await POST(
       new Request('http://localhost:3001/api/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email: 'bad' }),
+        body: JSON.stringify({ type: 'staff', email: 'bad' }),
       }),
     );
 

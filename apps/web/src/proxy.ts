@@ -4,7 +4,7 @@ import type { NextRequest } from 'next/server';
 import { ACCESS_COOKIE, REFRESH_COOKIE } from '@/lib/auth/cookie-names';
 
 const AUTH_PATHS = ['/dang-nhap', '/dang-ky'] as const;
-const PROTECTED_PATHS = ['/tong-quan', '/doanh-nghiep', '/ho-so'] as const;
+const PROTECTED_PATHS = ['/quan-tri', '/doanh-nghiep'] as const;
 
 export function proxy(request: NextRequest): NextResponse {
   const { pathname, search } = request.nextUrl;
