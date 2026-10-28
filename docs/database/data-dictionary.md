@@ -24,33 +24,36 @@ Tài liệu mô tả **33 bảng dữ liệu**, đặt tên bảng/cột bằng 
 
 ---
 
-## 1. Mô Hình Phân Quyền (4 Roles)
+## 1. Mô Hình Phân Quyền (5 Roles)
 
-Bảng `users` dùng chung cho cả 4 vai trò, phân biệt qua cột `role`.
-Cấu trúc: **1 admin — N officer — N viewer — N business** (mỗi business tương ứng đúng 1 tài khoản user, ràng buộc `UNIQUE` trên `business_id`).
+Bảng `users` dùng chung cho cả 5 vai trò, phân biệt qua cột `role`.
+Cấu trúc: **1 admin — N data_entry — N officer — N viewer — N business** (mỗi business tương ứng đúng 1 tài khoản user, ràng buộc `UNIQUE` trên `business_id`).
 
 ### Bảng phân quyền chi tiết
 
-| Vai trò (`role`) | Số lượng                                  | Phạm vi dữ liệu được xem / thao tác                                                                                                                                      | `business_id`                   |
-| :--------------- | :---------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------ |
-| **`admin`**      | 1 (duy nhất, theo quy ước vận hành)       | Toàn quyền hệ thống: quản lý người dùng, cấu hình danh mục (`option_lists`, `report_cycle_types`), cấu hình kỳ báo cáo, xem toàn bộ dữ liệu của tất cả KCN/doanh nghiệp. | `NULL`                          |
-| **`officer`**    | Nhiều (chuyên viên quản lý thuộc BQL KCN) | Xem và duyệt báo cáo của các KCN được phân công qua `officer_zone_assignments`; xem thống kê/dashboard tổng hợp toàn KCN; không có quyền cấu hình hệ thống như admin.    | `NULL`                          |
-| **`viewer`**     | Nhóm quản lý                              | Chỉ xem dashboard, bộ lọc, thông tin phế phẩm.                                                                                                                           | `NULL`                          |
-| **`business`**   | Nhiều (đúng 1 tài khoản / 1 doanh nghiệp) | Chỉ xem và nhập liệu báo cáo của chính doanh nghiệp mình (`business_id` tương ứng); không xem được dữ liệu doanh nghiệp khác.                                            | `FK → businesses.id` (`UNIQUE`) |
+| Vai trò (`role`) | Số lượng                                  | Phạm vi dữ liệu được xem / thao tác                                                                                                                                                            | `business_id`                   |
+| :--------------- | :---------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------ |
+| **`admin`**      | 1 (duy nhất, theo quy ước vận hành)       | Toàn quyền hệ thống: quản lý người dùng, cấu hình danh mục (`option_lists`, `report_cycle_types`), cấu hình kỳ báo cáo, xem toàn bộ dữ liệu của tất cả KCN/doanh nghiệp.                       | `NULL`                          |
+| **`data_entry`** | Nhiều (nhân viên nhập liệu nội bộ)        | Nhập và chỉnh sửa dữ liệu doanh nghiệp **chưa được gửi lời mời**; xem danh sách/chi tiết doanh nghiệp và dashboard; không gửi/thu hồi lời mời, không quản lý người dùng hay cấu hình hệ thống. | `NULL`                          |
+| **`officer`**    | Nhiều (chuyên viên quản lý thuộc BQL KCN) | Xem và duyệt báo cáo của các KCN được phân công qua `officer_zone_assignments`; xem thống kê/dashboard tổng hợp toàn KCN; không có quyền cấu hình hệ thống như admin.                          | `NULL`                          |
+| **`viewer`**     | Nhóm quản lý                              | Chỉ xem dashboard, bộ lọc, thông tin phế phẩm.                                                                                                                                                 | `NULL`                          |
+| **`business`**   | Nhiều (đúng 1 tài khoản / 1 doanh nghiệp) | Chỉ xem và nhập liệu báo cáo của chính doanh nghiệp mình (`business_id` tương ứng); không xem được dữ liệu doanh nghiệp khác.                                                                  | `FK → businesses.id` (`UNIQUE`) |
 
 > **Lưu ý**: Ràng buộc "chỉ 1 admin" là quy ước vận hành (nghiệp vụ), không ép constraint cứng ở DB để thuận tiện mở rộng khi cần.
 
 ### Ma trận Quyền Truy cập Màn hình
 
-| Màn hình \ Role                  | Admin | Officer | Viewer | Business |
-| :------------------------------- | :---: | :-----: | :----: | :------: |
-| **Auth** (Đăng nhập / Đăng xuất) |   ✓   |    ✓    |   ✓    |    ✓     |
-| **Dashboard**                    |       |    ✓    |   ✓    |          |
-| **Bộ lọc**                       |       |    ✓    |   ✓    |          |
-| **Hồ sơ DN**                     |       |    ✓    |   ✓    |    ✓     |
-| **Nộp Báo cáo**                  |       |         |        |    ✓     |
-| **Duyệt Báo cáo**                |       |    ✓    |        |          |
-| **DM Phế phẩm**                  |       |    ✓    |   ✓    |    ✓     |
+| Màn hình \ Role                  | Admin | Data Entry | Officer | Viewer | Business |
+| :------------------------------- | :---: | :--------: | :-----: | :----: | :------: |
+| **Auth** (Đăng nhập / Đăng xuất) |   ✓   |     ✓      |    ✓    |   ✓    |    ✓     |
+| **Dashboard**                    |   ✓   |     ✓      |    ✓    |   ✓    |          |
+| **Bộ lọc**                       |   ✓   |     ✓      |    ✓    |   ✓    |          |
+| **Hồ sơ DN**                     |   ✓   |     ✓      |    ✓    |   ✓    |    ✓     |
+| **Nộp Báo cáo**                  |       |            |         |        |    ✓     |
+| **Duyệt Báo cáo**                |   ✓   |            |    ✓    |        |          |
+| **DM Phế phẩm**                  |   ✓   |     ✓      |    ✓    |   ✓    |    ✓     |
+
+> Ma trận chi tiết theo từng hành động nghiệp vụ (tạo/sửa doanh nghiệp, gửi lời mời, quản lý người dùng) được quy định tại [quyết định invitation-account-activation](../decisions/2026-10-27-invitation-account-activation.md).
 
 ---
 
@@ -93,7 +96,7 @@ Danh mục doanh nghiệp đang hoạt động trong các KCN.
 
 ### 2.3. `users`
 
-Tài khoản đăng nhập hệ thống — dùng chung cho cả 4 vai trò.
+Tài khoản đăng nhập hệ thống — dùng chung cho cả 5 vai trò.
 
 | Tên cột (EN)    | Kiểu dữ liệu   | Ràng buộc                          | Mô tả (VN)                                                                            |
 | :-------------- | :------------- | :--------------------------------- | :------------------------------------------------------------------------------------ |
@@ -101,8 +104,8 @@ Tài khoản đăng nhập hệ thống — dùng chung cho cả 4 vai trò.
 | `email`         | `varchar(255)` | NOT NULL                           | Email đăng nhập; partial unique, không phân biệt hoa thường, khi `deleted_at IS NULL` |
 | `password_hash` | `varchar(255)` | NOT NULL                           | Mật khẩu đã băm (Argon2 / BCrypt)                                                     |
 | `full_name`     | `varchar(200)` | NOT NULL                           | Họ tên người dùng                                                                     |
-| `role`          | `enum`         | NOT NULL                           | `admin` \| `officer` \| `viewer` \| `business`                                        |
-| `business_id`   | `int`          | FK → `businesses.id`, UNIQUE, NULL | Chỉ có giá trị khi `role = business`; `NULL` với admin/officer/viewer                 |
+| `role`          | `enum`         | NOT NULL                           | `admin` \| `officer` \| `viewer` \| `data_entry` \| `business`                        |
+| `business_id`   | `int`          | FK → `businesses.id`, UNIQUE, NULL | Chỉ có giá trị khi `role = business`; `NULL` với admin/officer/viewer/data_entry      |
 | `phone`         | `varchar(30)`  | NULL                               | Số điện thoại                                                                         |
 | `is_active`     | `boolean`      | DEFAULT true                       | Trạng thái kích hoạt                                                                  |
 | `last_login_at` | `timestamp`    | NULL                               | Lần đăng nhập gần nhất                                                                |

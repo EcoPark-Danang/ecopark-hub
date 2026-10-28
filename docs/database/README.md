@@ -4,7 +4,7 @@ Cơ sở dữ liệu của dự án **Ecopark Hub** sử dụng **PostgreSQL 16+
 
 ## Tài liệu Thiết kế Dữ liệu
 
-- [Data Dictionary (Từ điển dữ liệu 33 bảng)](data-dictionary.md): Bảng đặc tả chi tiết 33 thực thể, các trường dữ liệu, kiểu dữ liệu, ràng buộc, mô tả tiếng Việt và phân quyền 4 role (`admin`, `officer`, `viewer`, `business`).
+- [Data Dictionary (Từ điển dữ liệu 33 bảng)](data-dictionary.md): Bảng đặc tả chi tiết 33 thực thể, các trường dữ liệu, kiểu dữ liệu, ràng buộc, mô tả tiếng Việt và phân quyền 5 role (`admin`, `officer`, `viewer`, `data_entry`, `business`).
 - [Entity Relationship Diagram (ERD)](erd.md): Sơ đồ quan hệ thực thể bằng Mermaid, **được sinh tự động** từ `apps/api/prisma/schema.prisma` bằng `prisma-erd-generator`. Không chỉnh sửa thủ công.
 
 > **Delta số bảng:** đặc tả gốc mô tả 30 bảng và ghi `report_periods` là "bỏ qua". Kế hoạch giữ `report_periods` và bổ sung `officer_zone_assignments`, `report_status_history`, nâng tổng số lên **33 bảng**.
