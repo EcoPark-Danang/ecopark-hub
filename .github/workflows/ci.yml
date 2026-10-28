@@ -92,6 +92,9 @@ jobs:
     name: Database
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      SEED_ADMIN_EMAIL: admin@ecopark.local
+      SEED_ADMIN_PASSWORD: change-me-in-ci
     services:
       postgres:
         image: postgres:16
@@ -131,9 +134,6 @@ jobs:
         run: |
           pnpm --filter @ecopark-hub/api exec prisma db seed
           pnpm --filter @ecopark-hub/api exec prisma db seed
-        env:
-          SEED_ADMIN_EMAIL: admin@ecopark.local
-          SEED_ADMIN_PASSWORD: change-me-in-ci
 
       - name: Run database smoke tests
         run: pnpm --filter @ecopark-hub/api test:database

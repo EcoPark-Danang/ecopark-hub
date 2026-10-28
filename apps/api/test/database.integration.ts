@@ -32,10 +32,9 @@ describe('API database readiness and seed', () => {
 
   it('contains the reference data seeded after migration', async () => {
     const prisma = app.get(PrismaService);
-    const seedAdminEmail = process.env.SEED_ADMIN_EMAIL?.toLowerCase();
-    if (!seedAdminEmail) {
-      throw new Error('SEED_ADMIN_EMAIL is required for the database test.');
-    }
+    const seedAdminEmail = (
+      process.env.SEED_ADMIN_EMAIL ?? 'admin@ecopark.local'
+    ).toLowerCase();
     const [cycleTypes, zones, options, seedAdmins] = await Promise.all([
       prisma.reportCycleType.count(),
       prisma.industrialZone.count(),
@@ -57,14 +56,8 @@ describe('API database readiness and seed', () => {
   });
 
   it('allows the seeded admin to log in with the configured password', async () => {
-    const email = process.env.SEED_ADMIN_EMAIL;
-    const password = process.env.SEED_ADMIN_PASSWORD;
-
-    if (!email || !password) {
-      throw new Error(
-        'SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD are required for the database test.',
-      );
-    }
+    const email = process.env.SEED_ADMIN_EMAIL ?? 'admin@ecopark.local';
+    const password = process.env.SEED_ADMIN_PASSWORD ?? 'change-me-in-local';
 
     const response = await request(app.getHttpServer())
       .post('/api/auth/login')
