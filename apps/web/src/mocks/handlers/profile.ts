@@ -27,7 +27,7 @@ function authenticated(request: Request): MockUser | null {
 
   const user = findMockUserByToken(token);
 
-  return user?.isActive ? user : null;
+  return user?.status === 'active' ? user : null;
 }
 
 function unauthorized() {

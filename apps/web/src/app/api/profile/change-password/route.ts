@@ -27,6 +27,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       body: {
         currentPassword: body.currentPassword,
         newPassword: body.newPassword,
+        confirmPassword: body.confirmPassword,
       },
       schema: z.unknown(),
     });

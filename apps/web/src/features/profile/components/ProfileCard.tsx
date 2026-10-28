@@ -58,8 +58,12 @@ export function ProfileCard({ profile }: ProfileCardProps) {
           <div>
             <dt className="text-xs text-muted-foreground">Trạng thái</dt>
             <dd className="mt-1">
-              <Badge variant={profile.isActive ? 'default' : 'destructive'}>
-                {profile.isActive ? 'Đang hoạt động' : 'Tạm khóa'}
+              <Badge
+                variant={
+                  profile.status === 'active' ? 'default' : 'destructive'
+                }
+              >
+                {profile.status === 'active' ? 'Đang hoạt động' : 'Tạm khóa'}
               </Badge>
             </dd>
           </div>

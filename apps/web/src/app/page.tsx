@@ -7,7 +7,11 @@ export default async function RootPage() {
   const session = await getSession();
 
   if (session.status === 'authenticated') {
-    redirect(roleHome(session.user.role));
+    redirect(
+      session.user.onboardingRequired
+        ? '/doanh-nghiep/xac-nhan-thong-tin'
+        : roleHome(session.user.role),
+    );
   }
 
   if (session.status === 'expired') {

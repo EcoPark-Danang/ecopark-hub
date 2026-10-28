@@ -18,14 +18,14 @@ describe('role helpers', () => {
   });
 
   it('maps every role to a home route', () => {
-    expect(roleHome('admin')).toBe('/tong-quan');
-    expect(roleHome('officer')).toBe('/tong-quan');
-    expect(roleHome('viewer')).toBe('/tong-quan');
+    expect(roleHome('admin')).toBe('/quan-tri');
+    expect(roleHome('officer')).toBe('/quan-tri');
+    expect(roleHome('viewer')).toBe('/quan-tri');
     expect(roleHome('business')).toBe('/doanh-nghiep');
   });
 
   it('provides a Vietnamese label for every role', () => {
-    expect(Object.keys(ROLE_LABELS)).toHaveLength(4);
+    expect(Object.keys(ROLE_LABELS)).toHaveLength(5);
     expect(ROLE_LABELS.viewer).toBe('Người xem');
   });
 });

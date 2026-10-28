@@ -25,6 +25,8 @@ type UserMenuProps = {
 
 export function UserMenu({ user }: UserMenuProps) {
   const logout = useLogout();
+  const profileHref =
+    user.role === 'business' ? '/doanh-nghiep/ho-so' : '/quan-tri/ho-so';
 
   return (
     <DropdownMenu>
@@ -58,7 +60,7 @@ export function UserMenu({ user }: UserMenuProps) {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <Link href="/ho-so">
+          <Link href={profileHref}>
             <UserRound aria-hidden="true" className="size-4" />
             Hồ sơ
           </Link>

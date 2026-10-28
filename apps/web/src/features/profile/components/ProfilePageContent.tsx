@@ -1,4 +1,3 @@
-import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -10,27 +9,25 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import {
-  ChangePasswordForm,
-  ProfileCard,
-  ProfileEditForm,
-  profileResultSchema,
-} from '@/features/profile';
 import { serverFetch } from '@/lib/api/server';
 import { canEditProfile } from '@/lib/auth/permissions';
 import { getSession } from '@/lib/auth/session';
 
-export const metadata: Metadata = { title: 'Hồ sơ' };
+import { profileResultSchema } from '../schemas';
+import { ChangePasswordForm } from './ChangePasswordForm';
+import { ProfileCard } from './ProfileCard';
+import { ProfileEditForm } from './ProfileEditForm';
 
-export default async function ProfilePage() {
+export async function ProfilePageContent() {
   const session = await getSession();
-  if (session.status === 'anonymous') redirect('/dang-nhap?next=%2Fho-so');
-  if (session.status === 'expired') redirect('/api/auth/refresh?next=%2Fho-so');
+  if (session.status !== 'authenticated') redirect('/dang-nhap');
+
   const { user: profile } = await serverFetch('/profile', {
     token: session.accessToken,
     schema: profileResultSchema,
   });
   const canEdit = canEditProfile(session.user.role);
+
   return (
     <div>
       <PageHeader

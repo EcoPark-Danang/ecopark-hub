@@ -1,8 +1,8 @@
 import { PrismaPg } from '@prisma/adapter-pg';
-import bcrypt from 'bcryptjs';
 import 'dotenv/config';
 
 import { PrismaClient } from '../src/generated/prisma/client.js';
+import { PasswordService } from '../src/modules/auth/password.service.js';
 
 const connectionString = process.env.DATABASE_URL;
 
@@ -12,6 +12,7 @@ if (!connectionString) {
 
 const adapter = new PrismaPg({ connectionString });
 const prisma = new PrismaClient({ adapter });
+const passwords = new PasswordService();
 
 const cycleTypes = [
   { code: 'monthly', name: 'Hàng tháng', monthCount: 1 },
@@ -175,7 +176,7 @@ async function seedAdmin(): Promise<void> {
     return;
   }
 
-  const passwordHash = await bcrypt.hash(password, 12);
+  const passwordHash = await passwords.hash(password);
   const existingAdmin = await prisma.user.findFirst({
     where: { email, deletedAt: null },
   });
@@ -187,7 +188,7 @@ async function seedAdmin(): Promise<void> {
         passwordHash,
         fullName,
         role: 'admin',
-        isActive: true,
+        status: 'active',
       },
     });
     return;
@@ -199,6 +200,7 @@ async function seedAdmin(): Promise<void> {
       passwordHash,
       fullName,
       role: 'admin',
+      status: 'active',
     },
   });
 }

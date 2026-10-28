@@ -43,6 +43,58 @@ describe('API liveness, errors, and documentation', () => {
     expect(response.body.paths['/api/health']).toBeDefined();
   });
 
+  it('documents request bodies for Auth and Businesses mutations', async () => {
+    const response = await request(app.getHttpServer()).get('/api/docs-json');
+    const paths = response.body.paths as Record<
+      string,
+      Record<string, { requestBody?: unknown }>
+    >;
+    const operations = [
+      ['/api/auth/login', 'post'],
+      ['/api/auth/refresh', 'post'],
+      ['/api/auth/logout', 'post'],
+      ['/api/auth/activation', 'post'],
+      ['/api/auth/password-reset/request', 'post'],
+      ['/api/auth/password-reset', 'post'],
+      ['/api/businesses', 'post'],
+    ] as const;
+
+    for (const [path, method] of operations) {
+      expect(
+        paths[path]?.[method]?.requestBody,
+        `${method.toUpperCase()} ${path}`,
+      ).toBeDefined();
+    }
+  });
+
+  it('documents bearer security for session and protected business endpoints', async () => {
+    const response = await request(app.getHttpServer()).get('/api/docs-json');
+    const paths = response.body.paths as Record<
+      string,
+      Record<string, { security?: Array<Record<string, unknown>> }>
+    >;
+    const operations = [
+      ['/api/auth/logout', 'post'],
+      ['/api/auth/me', 'get'],
+      ['/api/businesses', 'post'],
+      ['/api/businesses/{id}/invitation', 'post'],
+    ] as const;
+
+    expect(response.body.components.securitySchemes.accessToken).toMatchObject({
+      type: 'http',
+      scheme: 'bearer',
+      bearerFormat: 'JWT',
+    });
+    for (const [path, method] of operations) {
+      expect(
+        paths[path]?.[method]?.security,
+        `${method.toUpperCase()} ${path}`,
+      ).toContainEqual({
+        accessToken: [],
+      });
+    }
+  });
+
   it('serves the Swagger UI', async () => {
     const response = await request(app.getHttpServer()).get('/api/docs');
 

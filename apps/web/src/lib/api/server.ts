@@ -6,7 +6,7 @@ import { getServerEnv } from '@/lib/config/env';
 import { ApiError, toApiError } from './errors';
 
 type ServerFetchOptions<T> = {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   token?: string;
   schema: ZodType<T>;

@@ -46,7 +46,9 @@ describe('LoginForm', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
 
-    expect(await screen.findByText('Email không hợp lệ.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('Mã số thuế không hợp lệ.'),
+    ).toBeInTheDocument();
     expect(loginMock).not.toHaveBeenCalled();
   });
 
@@ -57,15 +59,16 @@ describe('LoginForm', () => {
         email: 'admin@ecopark.local',
         fullName: 'Quản trị viên',
         role: 'admin',
+        status: 'active',
         businessId: null,
         zoneIds: [],
-        isActive: true,
+        onboardingRequired: false,
       },
     });
     renderForm();
 
-    fireEvent.change(screen.getByLabelText('Email'), {
-      target: { value: 'admin@ecopark.local' },
+    fireEvent.change(screen.getByLabelText('Mã số thuế'), {
+      target: { value: '0401234567' },
     });
     fireEvent.change(screen.getByLabelText('Mật khẩu'), {
       target: { value: 'Admin@12345' },
@@ -74,12 +77,41 @@ describe('LoginForm', () => {
 
     await waitFor(() => {
       expect(loginMock).toHaveBeenCalledWith({
-        email: 'admin@ecopark.local',
+        type: 'business',
+        taxCode: '0401234567',
         password: 'Admin@12345',
       });
     });
     await waitFor(() => {
-      expect(replace).toHaveBeenCalledWith('/tong-quan');
+      expect(replace).toHaveBeenCalledWith('/quan-tri');
     });
+  });
+
+  it('sends an activated business to onboarding before the portal', async () => {
+    loginMock.mockResolvedValue({
+      user: {
+        id: 8,
+        email: 'business@ecopark.local',
+        fullName: 'Công ty Example',
+        role: 'business',
+        status: 'active',
+        businessId: 21,
+        zoneIds: [1],
+        onboardingRequired: true,
+      },
+    });
+    renderForm();
+
+    fireEvent.change(screen.getByLabelText('Mã số thuế'), {
+      target: { value: '0401234567' },
+    });
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), {
+      target: { value: 'Business@12345' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith('/doanh-nghiep/xac-nhan-thong-tin'),
+    );
   });
 });

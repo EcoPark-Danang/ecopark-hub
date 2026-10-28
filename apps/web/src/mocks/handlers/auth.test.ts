@@ -8,6 +8,7 @@ describe('mock auth handlers', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        type: 'staff',
         email: 'admin@ecopark.local',
         password: 'Admin@12345',
       }),
@@ -27,6 +28,7 @@ describe('mock auth handlers', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        type: 'staff',
         email: 'admin@ecopark.local',
         password: 'wrong-password',
       }),
@@ -38,19 +40,6 @@ describe('mock auth handlers', () => {
         code: 'UNAUTHORIZED',
         message: 'Email hoặc mật khẩu không đúng.',
       },
-    });
-  });
-
-  it('registers a pending account', async () => {
-    const response = await fetch(`${BASE}/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ accountType: 'business' }),
-    });
-
-    expect(response.status).toBe(202);
-    await expect(response.json()).resolves.toEqual({
-      data: { status: 'pending' },
     });
   });
 });

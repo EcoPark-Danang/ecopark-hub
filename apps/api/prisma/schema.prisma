@@ -18,9 +18,25 @@ enum UserRole {
   admin
   officer
   viewer
+  data_entry
   business
 
   @@map("user_role")
+}
+
+enum UserStatus {
+  invited
+  active
+  disabled
+
+  @@map("user_status")
+}
+
+enum AccountTokenPurpose {
+  activation
+  password_reset
+
+  @@map("account_token_purpose")
 }
 
 enum OperatingStatus {
@@ -88,12 +104,16 @@ model Business {
   operatingStatus   OperatingStatus @map("operating_status")
   isFdi             Boolean         @default(false) @map("is_fdi")
   reportCycleTypeId Int?            @map("report_cycle_type_id")
+  createdById       Int?            @map("created_by_id")
+  updatedById       Int?            @map("updated_by_id")
   createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt         DateTime?       @map("deleted_at") @db.Timestamptz(3)
 
   zone            IndustrialZone   @relation(fields: [zoneId], references: [id], onDelete: Restrict)
   reportCycleType ReportCycleType? @relation(fields: [reportCycleTypeId], references: [id], onDelete: Restrict)
+  createdBy       User?            @relation("BusinessCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy       User?            @relation("BusinessUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
   user            User?
   reports         Report[]
 
@@ -101,33 +121,102 @@ model Business {
   @@index([reportCycleTypeId])
   @@index([operatingStatus])
   @@index([deletedAt])
+  @@index([createdById])
+  @@index([updatedById])
   @@map("businesses")
 }
 
 model User {
-  id           Int       @id @default(autoincrement())
-  email        String    @db.VarChar(255)
-  passwordHash String    @map("password_hash") @db.VarChar(255)
-  fullName     String    @map("full_name") @db.VarChar(200)
-  role         UserRole
-  businessId   Int?      @unique @map("business_id")
-  phone        String?   @db.VarChar(30)
-  isActive     Boolean   @default(true) @map("is_active")
-  lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz(3)
-  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(3)
+  id               Int        @id @default(autoincrement())
+  email            String     @db.VarChar(255)
+  passwordHash     String?    @map("password_hash") @db.VarChar(255)
+  fullName         String     @map("full_name") @db.VarChar(200)
+  role             UserRole
+  status           UserStatus @default(active)
+  businessId       Int?       @unique @map("business_id")
+  phone            String?    @db.VarChar(30)
+  onboardedAt      DateTime?  @map("onboarded_at") @db.Timestamptz(3)
+  failedLoginCount Int        @default(0) @map("failed_login_count")
+  lockedUntil      DateTime?  @map("locked_until") @db.Timestamptz(3)
+  lastLoginAt      DateTime?  @map("last_login_at") @db.Timestamptz(3)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt        DateTime?  @map("deleted_at") @db.Timestamptz(3)
 
   business            Business?               @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  createdBusinesses   Business[]              @relation("BusinessCreatedBy")
+  updatedBusinesses   Business[]              @relation("BusinessUpdatedBy")
   submittedReports    Report[]                @relation("ReportSubmittedBy")
   reviewedReports     Report[]                @relation("ReportReviewedBy")
   reportStatusChanges ReportStatusHistory[]   @relation("ReportStatusChangedBy")
   uploadedReportFiles ReportFile[]            @relation("ReportFileUploadedBy")
   officerAssignments  OfficerZoneAssignment[] @relation("OfficerZoneAssignments")
+  accountTokens       AccountToken[]          @relation("AccountTokenUser")
+  createdTokens       AccountToken[]          @relation("AccountTokenCreatedBy")
+  authSessions        AuthSession[]
+  auditLogs           AuditLog[]              @relation("AuditActor")
 
   @@index([role])
+  @@index([status])
   @@index([deletedAt])
   @@map("users")
+}
+
+model AccountToken {
+  id               Int                 @id @default(autoincrement())
+  userId           Int                 @map("user_id")
+  purpose          AccountTokenPurpose
+  tokenHash        String              @unique @map("token_hash") @db.Char(64)
+  expiresAt        DateTime            @map("expires_at") @db.Timestamptz(3)
+  consumedAt       DateTime?           @map("consumed_at") @db.Timestamptz(3)
+  revokedAt        DateTime?           @map("revoked_at") @db.Timestamptz(3)
+  sentAt           DateTime?           @map("sent_at") @db.Timestamptz(3)
+  deliveryFailedAt DateTime?           @map("delivery_failed_at") @db.Timestamptz(3)
+  createdById      Int?                @map("created_by_id")
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user      User  @relation("AccountTokenUser", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy User? @relation("AccountTokenCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("account_tokens")
+}
+
+model AuthSession {
+  id               Int       @id @default(autoincrement())
+  userId           Int       @map("user_id")
+  refreshTokenHash String    @unique @map("refresh_token_hash") @db.Char(64)
+  expiresAt        DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt        DateTime? @map("revoked_at") @db.Timestamptz(3)
+  replacedById     Int?      @unique @map("replaced_by_id")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  userAgent        String?   @map("user_agent") @db.VarChar(500)
+  ipHash           String?   @map("ip_hash") @db.Char(64)
+
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  replacedBy AuthSession?  @relation("SessionRotation", fields: [replacedById], references: [id], onDelete: SetNull)
+  replaces   AuthSession[] @relation("SessionRotation")
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("auth_sessions")
+}
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  actorId    Int?     @map("actor_id")
+  action     String   @db.VarChar(100)
+  entityType String   @map("entity_type") @db.VarChar(100)
+  entityId   Int      @map("entity_id")
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@map("audit_logs")
 }
 
 model ReportCycleType {
