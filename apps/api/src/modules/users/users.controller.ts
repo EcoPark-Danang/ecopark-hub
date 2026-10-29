@@ -1,0 +1,81 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Inject,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+
+import type { Request } from 'express';
+import { z } from 'zod';
+
+import { JwtAuthGuard } from '@shared/auth/jwt-auth.guard.js';
+import { Roles } from '@shared/auth/roles.decorator.js';
+import { RolesGuard } from '@shared/auth/roles.guard.js';
+import { envelope } from '@shared/dto/api-response.js';
+
+import { UsersService } from './users.service.js';
+
+const createUserSchema = z.object({
+  email: z.email(),
+  fullName: z.string().trim().min(2).max(200),
+  role: z.enum(['admin', 'officer', 'viewer', 'data_entry']),
+  phone: z.string().trim().min(8).max(30).optional(),
+});
+type AuthenticatedRequest = Request & { user?: { sub?: number } };
+
+@Controller('users')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('admin')
+@ApiTags('users')
+@ApiBearerAuth('accessToken')
+export class UsersController {
+  constructor(@Inject(UsersService) private readonly users: UsersService) {}
+
+  @Get()
+  findAll(@Req() request: Request) {
+    const url = new URL(
+      `${request.protocol}://${request.get('host')}${request.originalUrl}`,
+    );
+    const search = url.searchParams.get('search');
+    const role = url.searchParams.get('role');
+    const status = url.searchParams.get('status');
+    return this.users
+      .findAll({
+        ...(search ? { search } : {}),
+        ...(role ? { role } : {}),
+        ...(status ? { status } : {}),
+      })
+      .then(envelope);
+  }
+
+  @Post()
+  create(@Req() request: AuthenticatedRequest, @Body() input: unknown) {
+    const actorId = request.user?.sub;
+    if (!actorId) throw new Error('Authenticated user is missing.');
+    return this.users
+      .create(createUserSchema.parse(input), actorId)
+      .then(envelope);
+  }
+
+  @Post(':id/invitation')
+  resendInvitation(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    const actorId = request.user?.sub;
+    if (!actorId) throw new Error('Authenticated user is missing.');
+    return this.users.resendInvitation(id, actorId).then(envelope);
+  }
+
+  @Patch(':id/disable')
+  disable(@Param('id', ParseIntPipe) id: number) {
+    return this.users.disable(id).then(envelope);
+  }
+}

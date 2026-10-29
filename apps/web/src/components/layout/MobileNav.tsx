@@ -44,7 +44,7 @@ export function MobileNav({ role }: MobileNavProps) {
           </SheetDescription>
           <BrandMark />
         </SheetHeader>
-        <NavigationLinks onNavigate={() => setOpen(false)} role={role} />
+        <NavigationLinks onNavigateAction={() => setOpen(false)} role={role} />
       </SheetContent>
     </Sheet>
   );

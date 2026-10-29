@@ -33,17 +33,19 @@ export function UserMenu({ user }: UserMenuProps) {
       <DropdownMenuTrigger asChild>
         <Button
           aria-label="Mở menu người dùng"
-          className="h-auto gap-2 px-2 py-1.5"
+          className="h-auto gap-2.5 px-2 py-1.5 rounded-lg hover:bg-accent/60 transition-colors"
           variant="ghost"
         >
-          <Avatar className="size-8">
-            <AvatarFallback>{getInitials(user.fullName)}</AvatarFallback>
+          <Avatar className="size-8 ring-1 ring-border/50">
+            <AvatarFallback className="bg-primary/10 text-primary font-semibold text-xs">
+              {getInitials(user.fullName)}
+            </AvatarFallback>
           </Avatar>
           <span className="hidden text-left sm:block">
-            <span className="block max-w-40 truncate text-sm font-medium">
+            <span className="block max-w-40 truncate text-sm font-semibold leading-tight">
               {user.fullName}
             </span>
-            <span className="block text-xs font-normal text-muted-foreground">
+            <span className="block text-[11px] font-normal text-muted-foreground leading-tight">
               {ROLE_LABELS[user.role]}
             </span>
           </span>
