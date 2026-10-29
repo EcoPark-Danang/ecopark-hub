@@ -16,8 +16,8 @@ export function BrandMark({ compact = false, className }: BrandMarkProps) {
       href="/"
       className={cn('flex items-center gap-2 font-semibold', className)}
     >
-      <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-        <Leaf aria-hidden="true" className="size-5" />
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary/85 text-primary-foreground shadow-xs shadow-primary/25">
+        <Leaf aria-hidden="true" className="size-4.5" />
       </span>
       {compact ? null : (
         <span className="flex flex-col leading-tight">

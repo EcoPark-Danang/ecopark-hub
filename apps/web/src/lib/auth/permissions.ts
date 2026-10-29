@@ -57,6 +57,10 @@ export function hasPermission(role: Role, permission: Permission): boolean {
 }
 
 export function canAccessPath(role: Role, pathname: string): boolean {
+  if (pathname.startsWith('/quan-tri/nguoi-dung')) {
+    return hasPermission(role, 'users:manage');
+  }
+
   if (pathname.startsWith('/quan-tri')) {
     return hasPermission(role, 'dashboard:view');
   }

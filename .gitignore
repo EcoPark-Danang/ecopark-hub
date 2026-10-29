@@ -48,6 +48,7 @@ skills-lock.json
 # Web test output
 playwright-report
 test-results
+.playwright-cli
 
 # Next.js generated types
 next-env.d.ts

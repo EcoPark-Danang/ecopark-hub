@@ -1,10 +1,12 @@
 import {
   Body,
   Controller,
+  Get,
   Inject,
   Param,
   ParseIntPipe,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -54,6 +56,22 @@ export class BusinessesController {
     }
     return envelope(
       await this.businesses.create(businessSchema.parse(input), actorId),
+    );
+  }
+
+  @Get()
+  @Roles('admin', 'data_entry', 'officer', 'viewer')
+  async findAll(
+    @Query('search') search?: string,
+    @Query('zoneId') zoneId?: string,
+    @Query('status') status?: string,
+  ) {
+    return envelope(
+      await this.businesses.findAll({
+        search,
+        zoneId: zoneId ? Number(zoneId) : undefined,
+        status,
+      }),
     );
   }
 

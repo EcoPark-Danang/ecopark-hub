@@ -87,4 +87,112 @@ export class BusinessesService {
 
     return { status: 'sent' };
   }
+
+  async findAll(params?: {
+    search?: string | undefined;
+    zoneId?: number | undefined;
+    status?: string | undefined;
+  }) {
+    const where: Record<string, unknown> = { deletedAt: null };
+    if (params?.zoneId) {
+      where.zoneId = params.zoneId;
+    }
+    if (params?.search) {
+      where.OR = [
+        { name: { contains: params.search, mode: 'insensitive' } },
+        { taxCode: { contains: params.search } },
+        { email: { contains: params.search, mode: 'insensitive' } },
+      ];
+    }
+
+    const businesses = await this.prisma.business.findMany({
+      where,
+      include: {
+        zone: true,
+        user: {
+          include: {
+            accountTokens: {
+              where: {
+                purpose: 'activation',
+                consumedAt: null,
+                revokedAt: null,
+              },
+              orderBy: { createdAt: 'desc' },
+              take: 1,
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const now = new Date();
+
+    const items = businesses.map((b) => {
+      let invitationStatus:
+        | 'uninvited'
+        | 'invited'
+        | 'expired'
+        | 'active'
+        | 'onboarded'
+        | 'disabled' = 'uninvited';
+      const user = b.user;
+      if (!user) {
+        invitationStatus = 'uninvited';
+      } else if (user.status === 'disabled') {
+        invitationStatus = 'disabled';
+      } else if (user.status === 'active') {
+        invitationStatus = user.onboardedAt ? 'onboarded' : 'active';
+      } else if (user.status === 'invited') {
+        const activeToken = user.accountTokens[0];
+        if (activeToken && activeToken.expiresAt > now) {
+          invitationStatus = 'invited';
+        } else {
+          invitationStatus = 'expired';
+        }
+      }
+
+      return {
+        id: b.id,
+        name: b.name,
+        taxCode: b.taxCode,
+        email: b.email,
+        phone: b.phone,
+        address: b.address,
+        zoneId: b.zoneId,
+        zoneName: b.zone.name,
+        operatingStatus: b.operatingStatus,
+        isFdi: b.isFdi,
+        invitationStatus,
+        invitedAt: user?.createdAt?.toISOString() ?? null,
+        onboardedAt: user?.onboardedAt?.toISOString() ?? null,
+        createdAt: b.createdAt.toISOString(),
+      };
+    });
+
+    const filteredItems =
+      params?.status && params.status !== 'all'
+        ? items.filter((item) => item.invitationStatus === params.status)
+        : items;
+
+    return {
+      items: filteredItems,
+      total: filteredItems.length,
+      stats: {
+        total: items.length,
+        uninvited: items.filter((item) => item.invitationStatus === 'uninvited')
+          .length,
+        invited: items.filter(
+          (item) =>
+            item.invitationStatus === 'invited' ||
+            item.invitationStatus === 'expired',
+        ).length,
+        active: items.filter(
+          (item) =>
+            item.invitationStatus === 'active' ||
+            item.invitationStatus === 'onboarded',
+        ).length,
+      },
+    };
+  }
 }
