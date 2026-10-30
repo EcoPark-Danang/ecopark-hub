@@ -67,7 +67,7 @@ processing processing
 sent sent
 failed failed
         }
-
+    
   "industrial_zones" {
     Int id "🗝️"
     String code 
@@ -79,7 +79,7 @@ failed failed
     DateTime updated_at 
     DateTime deleted_at "❓"
     }
-
+  
 
   "businesses" {
     Int id "🗝️"
@@ -160,21 +160,22 @@ failed failed
 
   "email_outbox" {
     Int id "🗝️"
-    String idempotency_key
-    String recipient
-    String sender
-    String subject
-    String text_body
-    String html_body
-    EmailOutboxStatus status
-    Int attempts
-    DateTime available_at
+    String idempotency_key 
+    String recipient 
+    String sender 
+    String subject 
+    String text_body 
+    String html_body 
+    EmailOutboxStatus status 
+    Int attempts 
+    DateTime available_at 
     String provider_message_id "❓"
     String last_error "❓"
     DateTime sent_at "❓"
-    DateTime created_at
-    DateTime updated_at
+    DateTime created_at 
+    DateTime updated_at 
     }
+  
 
   "report_cycle_types" {
     Int id "🗝️"
