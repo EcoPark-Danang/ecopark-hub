@@ -4,10 +4,11 @@ import type { INestApplication } from '@nestjs/common';
 
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../src/app.js';
 import { PrismaService } from '../src/infrastructure/prisma/prisma.service.js';
+import { BusinessesRepository } from '../src/modules/businesses/businesses.repository.js';
 
 describe('API database readiness and seed', () => {
   let app: INestApplication<App>;
@@ -69,6 +70,57 @@ describe('API database readiness and seed', () => {
       refreshToken: expect.any(String),
       user: { email: email.toLowerCase(), role: 'admin', status: 'active' },
     });
+  });
+
+  it('serves protected endpoints after login without explicit pagination', async () => {
+    const email = process.env.SEED_ADMIN_EMAIL ?? 'admin@ecopark.local';
+    const password = process.env.SEED_ADMIN_PASSWORD ?? 'change-me-in-local';
+    const login = await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({ type: 'staff', email, password });
+    const accessToken = login.body.data.accessToken as string;
+
+    for (const path of [
+      '/api/auth/me',
+      '/api/profile',
+      '/api/businesses',
+      '/api/users',
+    ]) {
+      const response = await request(app.getHttpServer())
+        .get(path)
+        .set('Authorization', `Bearer ${accessToken}`);
+
+      expect(response.status, path).toBe(200);
+      expect(response.body.error, path).toBeUndefined();
+    }
+  });
+
+  it('returns the standard validation contract for invalid query and body input', async () => {
+    const invalidLogin = await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({ type: 'staff', email: 'not-an-email', password: '' });
+    expect(invalidLogin.status).toBe(400);
+    expect(invalidLogin.body).toMatchObject({
+      error: {
+        code: 'VALIDATION_ERROR',
+        details: { issues: expect.any(Array) },
+      },
+    });
+
+    const email = process.env.SEED_ADMIN_EMAIL ?? 'admin@ecopark.local';
+    const password = process.env.SEED_ADMIN_PASSWORD ?? 'change-me-in-local';
+    const login = await request(app.getHttpServer())
+      .post('/api/auth/login')
+      .send({ type: 'staff', email, password });
+    const accessToken = login.body.data.accessToken as string;
+
+    for (const path of ['/api/users?page=0', '/api/businesses?limit=101']) {
+      const response = await request(app.getHttpServer())
+        .get(path)
+        .set('Authorization', `Bearer ${accessToken}`);
+      expect(response.status, path).toBe(400);
+      expect(response.body.error.code, path).toBe('VALIDATION_ERROR');
+    }
   });
 
   it('rejects an active user without a password hash', async () => {
@@ -144,6 +196,90 @@ describe('API database readiness and seed', () => {
         DELETE FROM users WHERE email IN (${sharedEmail}, ${internalEmail})
       `;
     }
+  });
+
+  it('persists email outbox idempotency and delivery state transitions', async () => {
+    const idempotencyKey = `integration:${randomUUID()}`;
+    const created = await prisma().emailOutbox.create({
+      data: {
+        idempotencyKey,
+        recipient: 'integration@example.com',
+        sender: 'onboarding@resend.dev',
+        subject: 'Integration test',
+        textBody: 'Integration test',
+        htmlBody: '<p>Integration test</p>',
+      },
+    });
+
+    try {
+      await expect(
+        prisma().emailOutbox.create({
+          data: {
+            idempotencyKey,
+            recipient: 'integration@example.com',
+            sender: 'onboarding@resend.dev',
+            subject: 'Duplicate',
+            textBody: 'Duplicate',
+            htmlBody: '<p>Duplicate</p>',
+          },
+        }),
+      ).rejects.toBeDefined();
+
+      const claimed = await prisma().emailOutbox.updateMany({
+        where: { id: created.id, status: 'pending' },
+        data: { status: 'processing', attempts: { increment: 1 } },
+      });
+      expect(claimed.count).toBe(1);
+
+      await prisma().emailOutbox.update({
+        where: { id: created.id },
+        data: {
+          status: 'sent',
+          providerMessageId: 're_integration',
+          sentAt: new Date(),
+        },
+      });
+
+      await expect(
+        prisma().emailOutbox.findUnique({ where: { id: created.id } }),
+      ).resolves.toMatchObject({
+        status: 'sent',
+        attempts: 1,
+        providerMessageId: 're_integration',
+      });
+    } finally {
+      await prisma().emailOutbox.delete({ where: { id: created.id } });
+    }
+  });
+
+  it('rolls back a business when the audit write fails', async () => {
+    const taxCode = `9${randomUUID().replace(/\D/g, '').padEnd(9, '0').slice(0, 9)}`;
+    const audit = {
+      recordInTransaction: vi
+        .fn()
+        .mockRejectedValue(new Error('audit write failed')),
+    };
+    const repository = new BusinessesRepository(prisma(), audit as never);
+
+    await expect(
+      repository.createWithAudit(
+        {
+          name: 'Transaction Rollback Business',
+          taxCode,
+          zoneId: 1,
+          operatingStatus: 'active',
+        },
+        {
+          actorId: 1,
+          action: 'business.created',
+          entityType: 'business',
+        },
+      ),
+    ).rejects.toThrow('audit write failed');
+
+    await expect(prisma().business.count({ where: { taxCode } })).resolves.toBe(
+      0,
+    );
   });
 
   function prisma(): PrismaService {

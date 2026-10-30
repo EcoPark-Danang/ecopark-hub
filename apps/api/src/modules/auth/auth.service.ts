@@ -1,16 +1,19 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 
 import type { Prisma } from '@generated/prisma/client.js';
-import { Mailer } from '@infrastructure/mail/mailer.js';
-import { PrismaService } from '@infrastructure/prisma/prisma.service.js';
+import { EmailDeliveryService } from '@infrastructure/mail/email-delivery.service.js';
+import { MailTemplateService } from '@infrastructure/mail/mail-template.service.js';
+import { mailIdempotencyKey } from '@infrastructure/mail/mailer.js';
 import { AccountTokensService } from '@modules/account-tokens/index.js';
 import { AppError } from '@shared/errors/app-error.js';
 import { ErrorCode } from '@shared/errors/error-code.js';
 
+import { AuthMapper } from './auth.mapper.js';
+import { AuthRepository } from './auth.repository.js';
 import { PasswordService } from './password.service.js';
 
 export type LoginInput =
@@ -57,6 +60,17 @@ type UserRecord = {
   officerAssignments?: Array<{ zoneId: number }>;
 };
 
+type RotatedSessionRecord = {
+  id: number;
+  userId: number;
+  user: UserRecord;
+  revokedAt: Date | null;
+  replacedById: number | null;
+  replacedBy: { id: number; revokedAt: Date | null; expiresAt: Date } | null;
+};
+
+const REFRESH_REUSE_GRACE_MS = 30_000;
+
 function maskEmail(email: string): string {
   const [local, domain] = email.split('@');
   if (!local || !domain) {
@@ -69,13 +83,16 @@ function maskEmail(email: string): string {
 @Injectable()
 export class AuthService {
   constructor(
-    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(AuthRepository) private readonly repository: AuthRepository,
     @Inject(PasswordService) private readonly passwords: PasswordService,
     @Inject(JwtService) private readonly jwt: JwtService,
     @Inject(ConfigService) private readonly config: ConfigService,
     @Inject(AccountTokensService)
     private readonly accountTokens: AccountTokensService,
-    @Inject(Mailer) private readonly mailer: Mailer,
+    @Inject(EmailDeliveryService) private readonly mailer: EmailDeliveryService,
+    @Inject(MailTemplateService)
+    private readonly mailTemplates: MailTemplateService,
+    @Inject(AuthMapper) private readonly mapper: AuthMapper,
   ) {}
 
   async login(input: LoginInput): Promise<AuthResult> {
@@ -93,10 +110,7 @@ export class AuthService {
       throw this.invalidCredentials();
     }
 
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { failedLoginCount: 0, lockedUntil: null, lastLoginAt: new Date() },
-    });
+    await this.repository.updateLoginSuccess(user.id);
 
     return this.createSession(user);
   }
@@ -112,10 +126,7 @@ export class AuthService {
       return { status: 'invalid' };
     }
 
-    const user = await this.prisma.user.findUnique({
-      where: { id: preview.userId },
-      select: { email: true, role: true, status: true },
-    });
+    const user = await this.repository.findActivationUser(preview.userId);
 
     if (!user || user.status !== 'invited') {
       return { status: 'invalid' };
@@ -133,15 +144,8 @@ export class AuthService {
     const user = await this.accountTokens.consumeWith(
       token,
       'activation',
-      async (transaction, userId) =>
-        transaction.user.update({
-          where: { id: userId, status: 'invited' },
-          data: { passwordHash, status: 'active' },
-          include: {
-            business: { select: { taxCode: true, zoneId: true } },
-            officerAssignments: { select: { zoneId: true } },
-          },
-        }),
+      (transaction, userId) =>
+        this.repository.activateUser(transaction, userId, passwordHash),
     );
 
     if (!user) {
@@ -161,14 +165,8 @@ export class AuthService {
       token,
       'password_reset',
       async (transaction, userId) => {
-        await transaction.user.update({
-          where: { id: userId },
-          data: { passwordHash, failedLoginCount: 0, lockedUntil: null },
-        });
-        await transaction.authSession.updateMany({
-          where: { userId, revokedAt: null },
-          data: { revokedAt: new Date() },
-        });
+        await this.repository.resetPassword(transaction, userId, passwordHash);
+        await this.repository.revokeSessions(transaction, userId);
         return true;
       },
     );
@@ -202,11 +200,17 @@ export class AuthService {
     const webOrigin =
       this.config.get<string>('WEB_ORIGIN') ?? 'http://localhost:3001';
     const resetUrl = `${webOrigin}/dat-lai-mat-khau?token=${token}`;
+    const template = this.mailTemplates.renderPasswordReset({
+      name: user.fullName,
+      resetUrl,
+      expiresInMinutes: 60,
+    });
     await this.mailer.send({
       to: user.email,
+      idempotencyKey: mailIdempotencyKey('password-reset', resetUrl),
       subject: 'Đặt lại mật khẩu Ecopark Hub',
-      text: `Mở liên kết để đặt lại mật khẩu: ${resetUrl}`,
-      html: `<p>Chúng tôi đã nhận được yêu cầu đặt lại mật khẩu Ecopark Hub.</p><p><a href="${resetUrl}">Đặt lại mật khẩu</a></p><p>Liên kết có hiệu lực trong 60 phút.</p>`,
+      text: template.text,
+      html: template.html,
     });
   }
 
@@ -214,32 +218,40 @@ export class AuthService {
     const refreshTokenHash = createHash('sha256')
       .update(refreshToken)
       .digest('hex');
-    const session = await this.prisma.authSession.findUnique({
-      where: { refreshTokenHash },
-      include: {
-        user: {
-          include: {
-            business: { select: { taxCode: true, zoneId: true } },
-            officerAssignments: { select: { zoneId: true } },
-          },
-        },
-      },
-    });
+    const session = await this.repository.findSession(refreshTokenHash);
     if (!session || session.expiresAt <= new Date()) {
       throw this.invalidCredentials();
     }
+
     if (session.revokedAt) {
-      await this.prisma.authSession.updateMany({
-        where: { userId: session.userId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
+      if (this.isRecentRotation(session) && session.replacedBy) {
+        return this.reuseRotatedSession(session, refreshToken);
+      }
+
+      await this.repository.revokeUserSessions(session.userId);
       throw this.invalidCredentials();
     }
-    await this.prisma.authSession.update({
-      where: { id: session.id },
-      data: { revokedAt: new Date() },
-    });
-    return this.createSession(session.user as UserRecord);
+
+    const rotated = await this.rotateSession(
+      session.user as UserRecord,
+      session.id,
+      refreshToken,
+    );
+
+    if (rotated) {
+      return rotated;
+    }
+
+    const racedSession = await this.repository.findSession(refreshTokenHash);
+    if (
+      racedSession &&
+      this.isRecentRotation(racedSession) &&
+      racedSession.replacedBy
+    ) {
+      return this.reuseRotatedSession(racedSession, refreshToken);
+    }
+
+    throw this.invalidCredentials();
   }
 
   async logout(refreshToken: string | undefined): Promise<void> {
@@ -247,20 +259,13 @@ export class AuthService {
     const refreshTokenHash = createHash('sha256')
       .update(refreshToken)
       .digest('hex');
-    await this.prisma.authSession.updateMany({
-      where: { refreshTokenHash, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
+    await this.repository.revokeByRefreshHash(refreshTokenHash);
   }
 
   async me(userId: number): Promise<AuthenticatedUser> {
-    const user = (await this.prisma.user.findFirst({
-      where: { id: userId, deletedAt: null },
-      include: {
-        business: { select: { taxCode: true, zoneId: true } },
-        officerAssignments: { select: { zoneId: true } },
-      },
-    })) as UserRecord | null;
+    const user = (await this.repository.findActiveUser(
+      userId,
+    )) as UserRecord | null;
     if (!user || user.status !== 'active') {
       throw new AppError({
         code: ErrorCode.UNAUTHORIZED,
@@ -268,10 +273,25 @@ export class AuthService {
         status: 401,
       });
     }
-    return this.toAuthenticatedUser(user);
+    return this.mapper.toAuthenticatedUser(user);
   }
 
-  private async createSession(user: UserRecord): Promise<AuthResult> {
+  private isRecentRotation(session: {
+    revokedAt: Date | null;
+    replacedById: number | null;
+  }): boolean {
+    if (!session.revokedAt || session.replacedById === null) {
+      return false;
+    }
+
+    return Date.now() - session.revokedAt.getTime() <= REFRESH_REUSE_GRACE_MS;
+  }
+
+  private refreshTokenDetails(): {
+    refreshToken: string;
+    refreshTokenHash: string;
+    expiresAt: Date;
+  } {
     const refreshToken = randomBytes(32).toString('base64url');
     const refreshTokenHash = createHash('sha256')
       .update(refreshToken)
@@ -279,22 +299,106 @@ export class AuthService {
     const refreshLifetimeSeconds = Number(
       this.config.getOrThrow<string>('AUTH_REFRESH_TTL_SECONDS'),
     );
-    const expiresAt = new Date(Date.now() + refreshLifetimeSeconds * 1000);
 
-    await this.prisma.authSession.create({
-      data: { userId: user.id, refreshTokenHash, expiresAt },
-    });
+    return {
+      refreshToken,
+      refreshTokenHash,
+      expiresAt: new Date(Date.now() + refreshLifetimeSeconds * 1000),
+    };
+  }
 
-    const safeUser = this.toAuthenticatedUser(user);
+  private rotatedRefreshToken(refreshToken: string, sessionId: number): string {
+    return createHmac(
+      'sha256',
+      this.config.getOrThrow<string>('AUTH_REFRESH_SECRET'),
+    )
+      .update(`${sessionId}:${refreshToken}`)
+      .digest('base64url');
+  }
+
+  private async issueAccessToken(
+    user: UserRecord,
+    sessionId: number,
+  ): Promise<{ accessToken: string; user: AuthenticatedUser }> {
+    const safeUser = this.mapper.toAuthenticatedUser(user);
     const accessToken = await this.jwt.signAsync({
       sub: safeUser.id,
+      sid: sessionId,
       role: safeUser.role,
       status: safeUser.status,
       businessId: safeUser.businessId,
       onboardingRequired: safeUser.onboardingRequired,
     });
 
-    return { accessToken, refreshToken, user: safeUser };
+    return { accessToken, user: safeUser };
+  }
+
+  private async createSession(user: UserRecord): Promise<AuthResult> {
+    const { refreshToken, refreshTokenHash, expiresAt } =
+      this.refreshTokenDetails();
+    const session = await this.repository.createSession(
+      user.id,
+      refreshTokenHash,
+      expiresAt,
+    );
+    const issued = await this.issueAccessToken(user, session.id);
+
+    return { ...issued, refreshToken };
+  }
+
+  private async rotateSession(
+    user: UserRecord,
+    oldSessionId: number,
+    oldRefreshToken: string,
+  ): Promise<AuthResult | null> {
+    const refreshToken = this.rotatedRefreshToken(
+      oldRefreshToken,
+      oldSessionId,
+    );
+    const refreshTokenHash = createHash('sha256')
+      .update(refreshToken)
+      .digest('hex');
+    const { expiresAt } = this.refreshTokenDetails();
+    const session = await this.repository.rotateSession(
+      oldSessionId,
+      user.id,
+      refreshTokenHash,
+      expiresAt,
+    );
+
+    if (!session) {
+      return null;
+    }
+
+    const issued = await this.issueAccessToken(user, session.id);
+
+    return { ...issued, refreshToken };
+  }
+
+  private async reuseRotatedSession(
+    session: RotatedSessionRecord,
+    oldRefreshToken: string,
+  ): Promise<AuthResult> {
+    if (!session.replacedBy) {
+      await this.repository.revokeUserSessions(session.userId);
+      throw this.invalidCredentials();
+    }
+
+    if (
+      session.replacedBy.revokedAt ||
+      session.replacedBy.expiresAt <= new Date()
+    ) {
+      await this.repository.revokeUserSessions(session.userId);
+      throw this.invalidCredentials();
+    }
+
+    const refreshToken = this.rotatedRefreshToken(oldRefreshToken, session.id);
+    const issued = await this.issueAccessToken(
+      session.user as UserRecord,
+      session.replacedBy.id,
+    );
+
+    return { ...issued, refreshToken };
   }
 
   private async findLoginUser(input: LoginInput): Promise<UserRecord | null> {
@@ -311,13 +415,7 @@ export class AuthService {
             deletedAt: null,
           };
 
-    return this.prisma.user.findFirst({
-      where,
-      include: {
-        business: { select: { taxCode: true, zoneId: true } },
-        officerAssignments: { select: { zoneId: true } },
-      },
-    }) as Promise<UserRecord | null>;
+    return this.repository.findLoginUser(where) as Promise<UserRecord | null>;
   }
 
   private async recordFailedLogin(user: UserRecord): Promise<void> {
@@ -326,34 +424,13 @@ export class AuthService {
       this.config.getOrThrow<string>('AUTH_LOCKOUT_MINUTES'),
     );
 
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: {
-        failedLoginCount,
-        ...(failedLoginCount >= 5
-          ? {
-              lockedUntil: new Date(Date.now() + lockoutMinutes * 60 * 1000),
-            }
-          : {}),
-      },
-    });
-  }
-
-  private toAuthenticatedUser(user: UserRecord): AuthenticatedUser {
-    return {
-      id: user.id,
-      email: user.email,
-      fullName: user.fullName,
-      role: user.role,
-      status: user.status,
-      businessId: user.businessId,
-      onboardedAt: user.onboardedAt,
-      zoneIds:
-        user.role === 'business' && user.business
-          ? [user.business.zoneId]
-          : (user.officerAssignments?.map(({ zoneId }) => zoneId) ?? []),
-      onboardingRequired: user.role === 'business' && !user.onboardedAt,
-    };
+    await this.repository.recordFailedLogin(
+      user.id,
+      failedLoginCount,
+      failedLoginCount >= 5
+        ? new Date(Date.now() + lockoutMinutes * 60 * 1000)
+        : null,
+    );
   }
 
   private isLocked(lockedUntil: Date | null): boolean {

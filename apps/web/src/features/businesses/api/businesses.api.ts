@@ -1,4 +1,5 @@
-import { apiFetch } from '@/lib/api/client';
+import { apiFetch, apiFetchPaginated } from '@/lib/api/client';
+import type { OffsetPaginationMeta } from '@/types/pagination';
 
 import {
   type CreateBusinessInput,
@@ -18,28 +19,42 @@ export type FetchBusinessesParams = {
   search?: string | undefined;
   zoneId?: number | undefined;
   status?: string | undefined;
+  page?: number | undefined;
+  limit?: number | undefined;
 };
 
 export type BusinessListResult = {
   items: Business[];
   total: number;
   stats: BusinessStats;
+  pagination: OffsetPaginationMeta;
 };
 
-export function fetchBusinesses(
+export async function fetchBusinesses(
   params?: FetchBusinessesParams,
 ): Promise<BusinessListResult> {
   const query = new URLSearchParams();
   if (params?.search) query.set('search', params.search);
   if (params?.zoneId) query.set('zoneId', String(params.zoneId));
   if (params?.status) query.set('status', params.status);
+  if (params?.page) query.set('page', String(params.page));
+  if (params?.limit) query.set('limit', String(params.limit));
 
   const queryString = query.toString();
   const url = queryString
     ? `/api/businesses?${queryString}`
     : '/api/businesses';
 
-  return apiFetch(url, { method: 'GET' }, businessListResponseSchema);
+  const { data, pagination } = await apiFetchPaginated(
+    url,
+    { method: 'GET' },
+    businessListResponseSchema,
+  );
+
+  return {
+    ...data,
+    pagination,
+  };
 }
 
 export function createBusiness(input: CreateBusinessInput) {

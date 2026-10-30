@@ -74,6 +74,15 @@ enum WasteCategory {
   @@map("waste_category")
 }
 
+enum EmailOutboxStatus {
+  pending
+  processing
+  sent
+  failed
+
+  @@map("email_outbox_status")
+}
+
 model IndustrialZone {
   id        Int       @id @default(autoincrement())
   code      String    @unique @db.VarChar(30)
@@ -217,6 +226,27 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([actorId])
   @@map("audit_logs")
+}
+
+model EmailOutbox {
+  id                Int               @id @default(autoincrement())
+  idempotencyKey    String            @unique @map("idempotency_key") @db.VarChar(255)
+  recipient         String            @db.VarChar(255)
+  sender            String            @db.VarChar(255)
+  subject           String            @db.VarChar(500)
+  textBody          String            @map("text_body")
+  htmlBody          String            @map("html_body")
+  status            EmailOutboxStatus @default(pending)
+  attempts          Int               @default(0)
+  availableAt       DateTime          @default(now()) @map("available_at") @db.Timestamptz(3)
+  providerMessageId String?           @map("provider_message_id") @db.VarChar(255)
+  lastError         String?           @map("last_error") @db.VarChar(1000)
+  sentAt            DateTime?         @map("sent_at") @db.Timestamptz(3)
+  createdAt         DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status, availableAt])
+  @@map("email_outbox")
 }
 
 model ReportCycleType {

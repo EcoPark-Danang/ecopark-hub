@@ -2,9 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { ApiError } from './errors';
-import { serverFetch } from './server';
+import { serverFetch, serverFetchPaginated } from './server';
 
 const userSchema = z.object({ id: z.number(), email: z.email() });
+const usersListSchema = z.object({
+  items: z.array(userSchema),
+  total: z.number(),
+});
 
 describe('serverFetch', () => {
   afterEach(() => {
@@ -72,5 +76,63 @@ describe('serverFetch', () => {
     await expect(
       serverFetch('/profile', { schema: userSchema }),
     ).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('unwraps paginated envelope data and validates pagination meta', async () => {
+    const pagination = {
+      type: 'offset',
+      page: 2,
+      limit: 10,
+      total: 50,
+      totalPages: 5,
+    };
+    const mockEnvelope = {
+      data: {
+        items: [{ id: 1, email: 'user1@ecopark.local' }],
+        total: 50,
+      },
+      meta: { pagination },
+    };
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify(mockEnvelope), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      ),
+    );
+    vi.stubEnv('API_INTERNAL_URL', 'http://localhost:3000/api');
+
+    const result = await serverFetchPaginated('/users?page=2&limit=10', {
+      schema: usersListSchema,
+    });
+
+    expect(result.data).toEqual(mockEnvelope.data);
+    expect(result.pagination).toEqual(pagination);
+  });
+
+  it('throws ApiError when serverFetchPaginated receives invalid or missing pagination meta', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            data: { items: [], total: 0 },
+            // missing meta.pagination
+          }),
+          { status: 200 },
+        ),
+      ),
+    );
+    vi.stubEnv('API_INTERNAL_URL', 'http://localhost:3000/api');
+
+    await expect(
+      serverFetchPaginated('/users', { schema: usersListSchema }),
+    ).rejects.toMatchObject({
+      status: 502,
+      code: 'INVALID_RESPONSE',
+    });
   });
 });

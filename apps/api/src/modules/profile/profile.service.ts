@@ -1,29 +1,32 @@
 import { Inject, Injectable } from '@nestjs/common';
 
-import { PrismaService } from '@infrastructure/prisma/prisma.service.js';
 import { PasswordService } from '@modules/auth/index.js';
 import { AppError } from '@shared/errors/app-error.js';
 import { ErrorCode } from '@shared/errors/error-code.js';
 
+import { ProfileMapper } from './profile.mapper.js';
+import { ProfileRepository } from './profile.repository.js';
+
 @Injectable()
 export class ProfileService {
   constructor(
-    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(ProfileRepository) private readonly repository: ProfileRepository,
     @Inject(PasswordService) private readonly passwords: PasswordService,
+    @Inject(ProfileMapper) private readonly mapper: ProfileMapper,
   ) {}
 
   async getProfile(userId: number) {
     const user = await this.findUser(userId);
-    return { user: this.toProfile(user) };
+    return { user: this.mapper.toProfile(user) };
   }
 
   async updateProfile(
     userId: number,
     input: { fullName: string; phone: string | null },
   ) {
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { fullName: input.fullName, phone: input.phone },
+    await this.repository.updateProfile(userId, {
+      fullName: input.fullName,
+      phone: input.phone,
     });
     return this.getProfile(userId);
   }
@@ -45,32 +48,12 @@ export class ProfileService {
       });
     }
     const passwordHash = await this.passwords.hash(newPassword);
-    await this.prisma.user.update({
-      where: { id: userId },
-      data: { passwordHash },
-    });
-    await this.prisma.authSession.updateMany({
-      where: { userId, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
+    await this.repository.updatePassword(userId, passwordHash);
+    await this.repository.revokeSessions(userId);
   }
 
   private async findUser(userId: number) {
-    const user = await this.prisma.user.findFirst({
-      where: { id: userId, status: 'active', deletedAt: null },
-      include: {
-        business: {
-          select: {
-            name: true,
-            zoneId: true,
-            zone: { select: { name: true } },
-          },
-        },
-        officerAssignments: {
-          select: { zoneId: true, zone: { select: { name: true } } },
-        },
-      },
-    });
+    const user = await this.repository.findActiveUser(userId);
     if (!user) {
       throw new AppError({
         code: ErrorCode.NOT_FOUND,
@@ -79,32 +62,5 @@ export class ProfileService {
       });
     }
     return user;
-  }
-
-  private toProfile(user: Awaited<ReturnType<ProfileService['findUser']>>) {
-    const zoneIds =
-      user.role === 'business' && user.business
-        ? [user.business.zoneId]
-        : user.officerAssignments.map(({ zoneId }) => zoneId);
-    const zoneName =
-      user.role === 'business'
-        ? (user.business?.zone.name ?? null)
-        : user.officerAssignments.length === 1
-          ? (user.officerAssignments[0]?.zone.name ?? null)
-          : null;
-
-    return {
-      id: user.id,
-      email: user.email,
-      fullName: user.fullName,
-      role: user.role,
-      status: user.status,
-      businessId: user.businessId,
-      zoneIds,
-      onboardingRequired: user.role === 'business' && !user.onboardedAt,
-      phone: user.phone,
-      businessName: user.business?.name ?? null,
-      zoneName,
-    };
   }
 }

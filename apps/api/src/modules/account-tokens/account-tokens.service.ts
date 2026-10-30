@@ -3,7 +3,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 
 import type { Prisma } from '@generated/prisma/client.js';
-import { PrismaService } from '@infrastructure/prisma/prisma.service.js';
+
+import { AccountTokensRepository } from './account-tokens.repository.js';
 
 export type TokenPreview = {
   valid: boolean;
@@ -13,7 +14,10 @@ export type TokenPreview = {
 
 @Injectable()
 export class AccountTokensService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(AccountTokensRepository)
+    private readonly repository: AccountTokensRepository,
+  ) {}
 
   createRawToken(): { rawToken: string; tokenHash: string } {
     const rawToken = randomBytes(32).toString('base64url');
@@ -47,26 +51,13 @@ export class AccountTokensService {
   ): Promise<string> {
     const { rawToken, tokenHash } = this.createRawToken();
 
-    await this.prisma.$transaction(async (transaction) => {
-      await transaction.accountToken.updateMany({
-        where: {
-          userId,
-          purpose,
-          consumedAt: null,
-          revokedAt: null,
-        },
-        data: { revokedAt: new Date() },
-      });
-      await transaction.accountToken.create({
-        data: {
-          userId,
-          purpose,
-          tokenHash,
-          expiresAt,
-          ...(createdById === null ? {} : { createdById }),
-        },
-      });
-    });
+    await this.repository.issue(
+      userId,
+      purpose,
+      tokenHash,
+      expiresAt,
+      createdById,
+    );
 
     return rawToken;
   }
@@ -79,16 +70,10 @@ export class AccountTokensService {
       return { valid: false };
     }
 
-    const token = await this.prisma.accountToken.findFirst({
-      where: {
-        tokenHash: this.hashToken(rawToken),
-        purpose,
-        consumedAt: null,
-        revokedAt: null,
-        expiresAt: { gt: new Date() },
-      },
-      select: { userId: true, purpose: true },
-    });
+    const token = await this.repository.preview(
+      this.hashToken(rawToken),
+      purpose,
+    );
 
     return token
       ? { valid: true, userId: token.userId, purpose: token.purpose }
@@ -99,30 +84,7 @@ export class AccountTokensService {
     rawToken: string,
     purpose: 'activation' | 'password_reset',
   ): Promise<number | null> {
-    const tokenHash = this.hashToken(rawToken);
-    return this.prisma.$transaction(async (transaction) => {
-      const result = await transaction.accountToken.updateMany({
-        where: {
-          tokenHash,
-          purpose,
-          consumedAt: null,
-          revokedAt: null,
-          expiresAt: { gt: new Date() },
-        },
-        data: { consumedAt: new Date() },
-      });
-
-      if (result.count !== 1) {
-        return null;
-      }
-
-      const token = await transaction.accountToken.findUnique({
-        where: { tokenHash },
-        select: { userId: true },
-      });
-
-      return token?.userId ?? null;
-    });
+    return this.repository.consume(this.hashToken(rawToken), purpose);
   }
 
   async consumeWith<T>(
@@ -133,30 +95,10 @@ export class AccountTokensService {
       userId: number,
     ) => Promise<T>,
   ): Promise<T | null> {
-    const tokenHash = this.hashToken(rawToken);
-
-    return this.prisma.$transaction(async (transaction) => {
-      const result = await transaction.accountToken.updateMany({
-        where: {
-          tokenHash,
-          purpose,
-          consumedAt: null,
-          revokedAt: null,
-          expiresAt: { gt: new Date() },
-        },
-        data: { consumedAt: new Date() },
-      });
-
-      if (result.count !== 1) {
-        return null;
-      }
-
-      const token = await transaction.accountToken.findUnique({
-        where: { tokenHash },
-        select: { userId: true },
-      });
-
-      return token ? callback(transaction, token.userId) : null;
-    });
+    return this.repository.consumeWith(
+      this.hashToken(rawToken),
+      purpose,
+      callback,
+    );
   }
 }

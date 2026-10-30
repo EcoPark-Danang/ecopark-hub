@@ -1,3 +1,5 @@
+import type { PaginationMeta } from './pagination';
+
 export type ApiErrorCode =
   | 'VALIDATION_ERROR'
   | 'UNAUTHORIZED'
@@ -9,9 +11,14 @@ export type ApiErrorCode =
   | 'NETWORK_ERROR'
   | 'INVALID_RESPONSE';
 
-export type ApiEnvelope<T> = {
+export type ApiResponseMeta = {
+  pagination?: PaginationMeta;
+  [key: string]: unknown;
+};
+
+export type ApiEnvelope<T, M extends ApiResponseMeta = ApiResponseMeta> = {
   data: T;
-  meta?: Record<string, unknown>;
+  meta?: M;
 };
 
 export type ApiErrorEnvelope = {
@@ -21,3 +28,12 @@ export type ApiErrorEnvelope = {
     details?: Record<string, unknown>;
   };
 };
+
+export type {
+  CursorPaginationMeta,
+  OffsetPaginationMeta,
+  PaginatedResult,
+  PaginationMeta,
+  PaginationParams,
+  PaginationState,
+} from './pagination';

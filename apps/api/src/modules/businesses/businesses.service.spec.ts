@@ -4,11 +4,14 @@ import { BusinessesService } from './businesses.service.js';
 
 describe('BusinessesService', () => {
   it('creates a business with the actor audit fields', async () => {
-    const create = vi.fn().mockResolvedValue({ id: 11 });
+    const createWithAudit = vi.fn().mockResolvedValue({ id: 11 });
     const service = new BusinessesService(
-      { business: { create } } as never,
+      { createWithAudit } as never,
       {} as never,
       {} as never,
+      {} as never,
+      { get: vi.fn().mockReturnValue('https://hub.example.com') } as never,
+      { record: vi.fn().mockResolvedValue(undefined) } as never,
       {} as never,
     );
 
@@ -25,14 +28,15 @@ describe('BusinessesService', () => {
       7,
     );
 
-    expect(create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ createdById: 7, updatedById: 7 }),
-    });
+    expect(createWithAudit).toHaveBeenCalledWith(
+      expect.objectContaining({ createdById: 7, updatedById: 7 }),
+      expect.objectContaining({ action: 'business.created', actorId: 7 }),
+    );
   });
 
   it('creates an invited user, issues a token, and sends the activation mail', async () => {
     const user = { id: 12, email: 'contact@example.com' };
-    const findFirstOrThrow = vi.fn().mockResolvedValue({
+    const findForInvitation = vi.fn().mockResolvedValue({
       id: 11,
       name: 'Example Co',
       email: user.email,
@@ -42,16 +46,24 @@ describe('BusinessesService', () => {
     const issueActivationToken = vi.fn().mockResolvedValue('a'.repeat(43));
     const send = vi.fn().mockResolvedValue(undefined);
     const service = new BusinessesService(
-      { business: { findFirstOrThrow }, user: { create } } as never,
+      { findForInvitation, createBusinessUser: create } as never,
       { issueActivationToken } as never,
       { send } as never,
+      {
+        renderWelcome: vi.fn().mockReturnValue({
+          html: '<p>Welcome</p>',
+          text: 'https://hub.example.com/kich-hoat?token=activation-token',
+        }),
+      } as never,
       { get: vi.fn().mockReturnValue('https://hub.example.com') } as never,
+      { record: vi.fn().mockResolvedValue(undefined) } as never,
+      {} as never,
     );
 
     await expect(service.invite(11, 7)).resolves.toEqual({ status: 'sent' });
-    expect(create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ status: 'invited', businessId: 11 }),
-    });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'invited', businessId: 11 }),
+    );
     expect(issueActivationToken).toHaveBeenCalledWith(12, 7, expect.any(Date));
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({

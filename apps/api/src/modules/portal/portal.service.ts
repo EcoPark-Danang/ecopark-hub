@@ -1,8 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 
-import { PrismaService } from '@infrastructure/prisma/prisma.service.js';
 import { AppError } from '@shared/errors/app-error.js';
 import { ErrorCode } from '@shared/errors/error-code.js';
+
+import { PortalMapper } from './portal.mapper.js';
+import { PortalRepository } from './portal.repository.js';
 
 export type ConfirmBusinessOnboardingInput = {
   name: string;
@@ -16,33 +18,14 @@ export type ConfirmBusinessOnboardingInput = {
 
 @Injectable()
 export class PortalService {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PortalRepository) private readonly repository: PortalRepository,
+    @Inject(PortalMapper) private readonly mapper: PortalMapper,
+  ) {}
 
   async getBusiness(userId: number) {
-    const [account, reportCycleTypes] = await Promise.all([
-      this.prisma.user.findFirst({
-        where: {
-          id: userId,
-          role: 'business',
-          status: 'active',
-          deletedAt: null,
-          business: { is: { deletedAt: null } },
-        },
-        select: {
-          onboardedAt: true,
-          business: {
-            include: {
-              zone: { select: { id: true, name: true } },
-              reportCycleType: { select: { id: true, name: true } },
-            },
-          },
-        },
-      }),
-      this.prisma.reportCycleType.findMany({
-        orderBy: { monthCount: 'asc' },
-        select: { id: true, name: true },
-      }),
-    ]);
+    const [account, reportCycleTypes] =
+      await this.repository.findBusinessPortal(userId);
 
     if (!account?.business) {
       throw new AppError({
@@ -52,27 +35,14 @@ export class PortalService {
       });
     }
 
-    return {
-      ...account.business,
-      onboardedAt: account.onboardedAt,
-      reportCycleTypes,
-    };
+    return this.mapper.toBusinessPortal(account, reportCycleTypes);
   }
 
   async confirmOnboarding(
     userId: number,
     input: ConfirmBusinessOnboardingInput,
   ) {
-    const account = await this.prisma.user.findFirst({
-      where: {
-        id: userId,
-        role: 'business',
-        status: 'active',
-        deletedAt: null,
-        business: { is: { deletedAt: null } },
-      },
-      select: { businessId: true, business: { select: { id: true } } },
-    });
+    const account = await this.repository.findBusinessAccount(userId);
 
     if (!account?.businessId || !account.business) {
       throw new AppError({
@@ -84,46 +54,11 @@ export class PortalService {
 
     const businessId = account.businessId;
     const onboardedAt = new Date();
-    return this.prisma.$transaction(async (transaction) => {
-      const business = await transaction.business.update({
-        where: { id: businessId },
-        data: {
-          name: input.name,
-          email: input.email.toLowerCase(),
-          phone: input.phone,
-          address: input.address,
-          operatingStatus: input.operatingStatus,
-          isFdi: input.isFdi,
-          reportCycleType:
-            input.reportCycleTypeId === null
-              ? { disconnect: true }
-              : { connect: { id: input.reportCycleTypeId } },
-          updatedBy: { connect: { id: userId } },
-        },
-        include: {
-          zone: { select: { id: true, name: true } },
-          reportCycleType: { select: { id: true, name: true } },
-        },
-      });
-      await transaction.user.update({
-        where: { id: userId },
-        data: {
-          email: input.email.toLowerCase(),
-          fullName: input.name,
-          onboardedAt,
-        },
-      });
-      await transaction.auditLog.create({
-        data: {
-          actorId: userId,
-          action: 'business.onboarding_confirmed',
-          entityType: 'business',
-          entityId: businessId,
-          metadata: { changedFields: Object.keys(input) },
-        },
-      });
-
-      return { ...business, onboardedAt };
-    });
+    return this.repository.confirmOnboarding(
+      userId,
+      businessId,
+      input,
+      onboardedAt,
+    );
   }
 }

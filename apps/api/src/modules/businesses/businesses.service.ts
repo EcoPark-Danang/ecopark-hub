@@ -1,9 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-import { Mailer } from '@infrastructure/mail/mailer.js';
-import { PrismaService } from '@infrastructure/prisma/prisma.service.js';
+import type { Prisma } from '@generated/prisma/client.js';
+import { AuditLogService } from '@infrastructure/audit/audit-log.service.js';
+import { EmailDeliveryService } from '@infrastructure/mail/email-delivery.service.js';
+import { MailTemplateService } from '@infrastructure/mail/mail-template.service.js';
+import { mailIdempotencyKey } from '@infrastructure/mail/mailer.js';
 import { AccountTokensService } from '@modules/account-tokens/index.js';
+import { buildOffsetPaginationMeta } from '@shared/pagination/pagination.helpers.js';
+
+import { BusinessesMapper } from './businesses.mapper.js';
+import { BusinessesRepository } from './businesses.repository.js';
 
 export type CreateBusinessInput = {
   name: string;
@@ -20,14 +27,20 @@ export type CreateBusinessInput = {
 @Injectable()
 export class BusinessesService {
   constructor(
-    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(BusinessesRepository)
+    private readonly businessesRepository: BusinessesRepository,
     @Inject(AccountTokensService)
     private readonly accountTokens: AccountTokensService,
-    @Inject(Mailer) private readonly mailer: Mailer,
+    @Inject(EmailDeliveryService) private readonly mailer: EmailDeliveryService,
+    @Inject(MailTemplateService)
+    private readonly mailTemplates: MailTemplateService,
     @Inject(ConfigService) private readonly config: ConfigService,
+    @Inject(AuditLogService) private readonly audit: AuditLogService,
+    @Inject(BusinessesMapper)
+    private readonly businessesMapper: BusinessesMapper,
   ) {}
 
-  create(input: CreateBusinessInput, actorId: number) {
+  async create(input: CreateBusinessInput, actorId: number) {
     const data = {
       name: input.name,
       taxCode: input.taxCode,
@@ -44,8 +57,10 @@ export class BusinessesService {
       updatedById: actorId,
     };
 
-    return this.prisma.business.create({
-      data,
+    return this.businessesRepository.createWithAudit(data, {
+      actorId,
+      action: 'business.created',
+      entityType: 'business',
     });
   }
 
@@ -53,21 +68,17 @@ export class BusinessesService {
     businessId: number,
     actorId: number,
   ): Promise<{ status: 'sent' }> {
-    const business = await this.prisma.business.findFirstOrThrow({
-      where: { id: businessId, deletedAt: null },
-      include: { user: true },
-    });
+    const business =
+      await this.businessesRepository.findForInvitation(businessId);
 
     const user =
       business.user ??
-      (await this.prisma.user.create({
-        data: {
-          email: business.email ?? '',
-          fullName: business.name,
-          role: 'business',
-          status: 'invited',
-          businessId: business.id,
-        },
+      (await this.businessesRepository.createBusinessUser({
+        email: business.email ?? '',
+        fullName: business.name,
+        role: 'business',
+        status: 'invited',
+        businessId: business.id,
       }));
     const token = await this.accountTokens.issueActivationToken(
       user.id,
@@ -78,11 +89,24 @@ export class BusinessesService {
     const webOrigin =
       this.config.get<string>('WEB_ORIGIN') ?? 'http://localhost:3001';
     const activationUrl = `${webOrigin}/kich-hoat?token=${token}`;
+    const template = this.mailTemplates.renderWelcome({
+      name: business.name,
+      activationUrl,
+      expiresInHours: 72,
+    });
     await this.mailer.send({
       to: business.email ?? user.email,
+      idempotencyKey: mailIdempotencyKey('activation', activationUrl),
       subject: 'Kích hoạt tài khoản Ecopark Hub',
-      text: `Mở liên kết để kích hoạt tài khoản: ${activationUrl}`,
-      html: `<p>Mở liên kết để kích hoạt tài khoản Ecopark Hub.</p><p><a href="${activationUrl}">Kích hoạt tài khoản</a></p>`,
+      text: template.text,
+      html: template.html,
+    });
+    await this.audit.record({
+      actorId,
+      action: 'business.invitation_sent',
+      entityType: 'business',
+      entityId: business.id,
+      metadata: { userId: user.id },
     });
 
     return { status: 'sent' };
@@ -92,6 +116,8 @@ export class BusinessesService {
     search?: string | undefined;
     zoneId?: number | undefined;
     status?: string | undefined;
+    page?: number;
+    limit?: number;
   }) {
     const where: Record<string, unknown> = { deletedAt: null };
     if (params?.zoneId) {
@@ -105,94 +131,105 @@ export class BusinessesService {
       ];
     }
 
-    const businesses = await this.prisma.business.findMany({
-      where,
-      include: {
-        zone: true,
+    const businessWhere = where as Prisma.BusinessWhereInput;
+    const now = new Date();
+    const page = params?.page ?? 1;
+    const limit = params?.limit ?? 20;
+    const skip = (page - 1) * limit;
+    const statusWhere = (status: string): Prisma.BusinessWhereInput => {
+      if (status === 'uninvited') return { user: { is: null } };
+      if (status === 'disabled')
+        return { user: { is: { status: 'disabled' } } };
+      if (status === 'active') {
+        return { user: { is: { status: 'active', onboardedAt: null } } };
+      }
+      if (status === 'onboarded') {
+        return {
+          user: { is: { status: 'active', onboardedAt: { not: null } } },
+        };
+      }
+      if (status === 'invited') {
+        return {
+          user: {
+            is: {
+              status: 'invited',
+              accountTokens: {
+                some: {
+                  purpose: 'activation',
+                  consumedAt: null,
+                  revokedAt: null,
+                  expiresAt: { gt: now },
+                },
+              },
+            },
+          },
+        };
+      }
+      return {
         user: {
-          include: {
+          is: {
+            status: 'invited',
             accountTokens: {
-              where: {
+              none: {
                 purpose: 'activation',
                 consumedAt: null,
                 revokedAt: null,
+                expiresAt: { gt: now },
               },
-              orderBy: { createdAt: 'desc' },
-              take: 1,
             },
           },
         },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    const now = new Date();
-
-    const items = businesses.map((b) => {
-      let invitationStatus:
-        | 'uninvited'
-        | 'invited'
-        | 'expired'
-        | 'active'
-        | 'onboarded'
-        | 'disabled' = 'uninvited';
-      const user = b.user;
-      if (!user) {
-        invitationStatus = 'uninvited';
-      } else if (user.status === 'disabled') {
-        invitationStatus = 'disabled';
-      } else if (user.status === 'active') {
-        invitationStatus = user.onboardedAt ? 'onboarded' : 'active';
-      } else if (user.status === 'invited') {
-        const activeToken = user.accountTokens[0];
-        if (activeToken && activeToken.expiresAt > now) {
-          invitationStatus = 'invited';
-        } else {
-          invitationStatus = 'expired';
-        }
-      }
-
-      return {
-        id: b.id,
-        name: b.name,
-        taxCode: b.taxCode,
-        email: b.email,
-        phone: b.phone,
-        address: b.address,
-        zoneId: b.zoneId,
-        zoneName: b.zone.name,
-        operatingStatus: b.operatingStatus,
-        isFdi: b.isFdi,
-        invitationStatus,
-        invitedAt: user?.createdAt?.toISOString() ?? null,
-        onboardedAt: user?.onboardedAt?.toISOString() ?? null,
-        createdAt: b.createdAt.toISOString(),
       };
-    });
-
-    const filteredItems =
+    };
+    const filteredWhere =
       params?.status && params.status !== 'all'
-        ? items.filter((item) => item.invitationStatus === params.status)
-        : items;
+        ? { AND: [businessWhere, statusWhere(params.status)] }
+        : businessWhere;
+    const [
+      businesses,
+      total,
+      overallTotal,
+      uninvited,
+      invited,
+      active,
+      disabled,
+    ] = await Promise.all([
+      this.businessesRepository.findPage(filteredWhere, skip, limit),
+      this.businessesRepository.count(filteredWhere),
+      this.businessesRepository.count(businessWhere),
+      this.businessesRepository.count({ ...businessWhere, user: { is: null } }),
+      this.businessesRepository.count({
+        ...businessWhere,
+        user: { is: { status: 'invited' } },
+      }),
+      this.businessesRepository.count({
+        ...businessWhere,
+        user: { is: { status: 'active' } },
+      }),
+      this.businessesRepository.count({
+        ...businessWhere,
+        user: { is: { status: 'disabled' } },
+      }),
+    ]);
+
+    const items = businesses.map((business) =>
+      this.businessesMapper.toListItem(business, now),
+    );
 
     return {
-      items: filteredItems,
-      total: filteredItems.length,
+      items,
+      total,
       stats: {
-        total: items.length,
-        uninvited: items.filter((item) => item.invitationStatus === 'uninvited')
-          .length,
-        invited: items.filter(
-          (item) =>
-            item.invitationStatus === 'invited' ||
-            item.invitationStatus === 'expired',
-        ).length,
-        active: items.filter(
-          (item) =>
-            item.invitationStatus === 'active' ||
-            item.invitationStatus === 'onboarded',
-        ).length,
+        total: overallTotal,
+        uninvited,
+        invited,
+        active,
+        disabled,
       },
+      pagination: buildOffsetPaginationMeta(total, {
+        page,
+        limit,
+      }),
     };
   }
 }

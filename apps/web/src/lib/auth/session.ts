@@ -12,6 +12,25 @@ export type SessionState =
   | { status: 'anonymous' }
   | { status: 'expired' };
 
+export type AuthenticatedSession = Extract<
+  SessionState,
+  { status: 'authenticated' }
+>;
+
+export function requireAuthenticatedSession(
+  state: SessionState,
+): AuthenticatedSession {
+  if (state.status !== 'authenticated') {
+    throw new ApiError({
+      status: 401,
+      code: 'UNAUTHORIZED',
+      message: 'Bạn cần đăng nhập để tiếp tục.',
+    });
+  }
+
+  return state;
+}
+
 export async function getSession(): Promise<SessionState> {
   const [accessToken, refreshToken] = await Promise.all([
     readAccessToken(),

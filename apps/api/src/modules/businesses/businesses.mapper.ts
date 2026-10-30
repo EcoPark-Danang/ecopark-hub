@@ -1,0 +1,73 @@
+import { Injectable } from '@nestjs/common';
+
+type BusinessRecord = {
+  id: number;
+  name: string;
+  taxCode: string;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  zoneId: number;
+  zone: { name: string };
+  operatingStatus: string;
+  isFdi: boolean;
+  createdAt: Date;
+  user: {
+    status: string;
+    createdAt: Date;
+    onboardedAt: Date | null;
+    accountTokens: Array<{ expiresAt: Date }>;
+  } | null;
+};
+
+export type BusinessListItem = {
+  id: number;
+  name: string;
+  taxCode: string;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  zoneId: number;
+  zoneName: string;
+  operatingStatus: string;
+  isFdi: boolean;
+  invitationStatus:
+    'uninvited' | 'invited' | 'expired' | 'active' | 'onboarded' | 'disabled';
+  invitedAt: string | null;
+  onboardedAt: string | null;
+  createdAt: string;
+};
+
+@Injectable()
+export class BusinessesMapper {
+  toListItem(business: BusinessRecord, now: Date): BusinessListItem {
+    const user = business.user;
+    let invitationStatus: BusinessListItem['invitationStatus'] = 'uninvited';
+    if (user?.status === 'disabled') invitationStatus = 'disabled';
+    else if (user?.status === 'active') {
+      invitationStatus = user.onboardedAt ? 'onboarded' : 'active';
+    } else if (user?.status === 'invited') {
+      invitationStatus =
+        user.accountTokens[0] && user.accountTokens[0].expiresAt > now
+          ? 'invited'
+          : 'expired';
+    }
+
+    return {
+      id: business.id,
+      name: business.name,
+      taxCode: business.taxCode,
+      email: business.email,
+      phone: business.phone,
+      address: business.address,
+      zoneId: business.zoneId,
+      zoneName: business.zone.name,
+      operatingStatus: business.operatingStatus,
+      isFdi: business.isFdi,
+      invitationStatus,
+      invitedAt: user?.createdAt.toISOString() ?? null,
+      onboardedAt: user?.onboardedAt?.toISOString() ?? null,
+      createdAt: business.createdAt.toISOString(),
+    };
+  }
+}

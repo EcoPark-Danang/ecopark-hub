@@ -1,6 +1,7 @@
 import { HttpResponse, http } from 'msw';
 
 import type { ManagedUser } from '@/features/users/types';
+import { buildClientPaginationMeta } from '@/lib/api/pagination';
 
 import { mockUsers } from '../fixtures/users';
 
@@ -43,16 +44,29 @@ export const usersHandlers = [
         (!role || role === 'all' || user.role === role) &&
         (!status || status === 'all' || user.status === status),
     );
+    const total = items.length;
+    const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
+    const limit = Math.min(
+      100,
+      Math.max(1, Number(url.searchParams.get('limit')) || 20),
+    );
+    const skip = (page - 1) * limit;
+    const paginatedItems = items.slice(skip, skip + limit);
+    const pagination = buildClientPaginationMeta(total, { page, limit });
+
     return HttpResponse.json({
       data: {
-        items,
-        total: items.length,
+        items: paginatedItems,
+        total,
         stats: {
           total: users.length,
           invited: users.filter((user) => user.status === 'invited').length,
           active: users.filter((user) => user.status === 'active').length,
           disabled: users.filter((user) => user.status === 'disabled').length,
         },
+      },
+      meta: {
+        pagination,
       },
     });
   }),

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { ProfileMapper } from './profile.mapper.js';
 import { ProfileService } from './profile.service.js';
 
 const userRecord = {
@@ -23,8 +24,9 @@ const userRecord = {
 describe('ProfileService', () => {
   it('returns the real profile in the web contract', async () => {
     const service = new ProfileService(
-      { user: { findFirst: vi.fn().mockResolvedValue(userRecord) } } as never,
+      { findActiveUser: vi.fn().mockResolvedValue(userRecord) } as never,
       {} as never,
+      new ProfileMapper(),
     );
 
     await expect(service.getProfile(7)).resolves.toEqual({
@@ -48,13 +50,12 @@ describe('ProfileService', () => {
     };
     const service = new ProfileService(
       {
-        user: {
-          findFirst: vi.fn().mockResolvedValue(userRecord),
-          update,
-        },
-        authSession: { updateMany: vi.fn().mockResolvedValue({ count: 2 }) },
+        findActiveUser: vi.fn().mockResolvedValue(userRecord),
+        updatePassword: update,
+        revokeSessions: vi.fn().mockResolvedValue({ count: 2 }),
       } as never,
       passwords as never,
+      new ProfileMapper(),
     );
 
     await service.changePassword(7, 'Current-Password!', 'New-Password!');
@@ -63,9 +64,6 @@ describe('ProfileService', () => {
       'stored-hash',
       'Current-Password!',
     );
-    expect(update).toHaveBeenCalledWith({
-      where: { id: 7 },
-      data: { passwordHash: 'new-hash' },
-    });
+    expect(update).toHaveBeenCalledWith(7, 'new-hash');
   });
 });

@@ -1,0 +1,94 @@
+# Ecopark Hub REST API
+
+The API is served under the `/api` global prefix. Interactive documentation is
+available at `/api/docs`; the OpenAPI document is available at
+`/api/docs-json`.
+
+## Response contract
+
+Successful responses use:
+
+```json
+{ "data": {}, "meta": {} }
+```
+
+`meta.pagination` is present for paginated collection endpoints. Errors use:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Validation failed",
+    "details": { "issues": [] }
+  }
+}
+```
+
+The exception filter maps Zod, Nest HTTP, application, and Prisma errors to
+this contract. Clients should branch on `error.code`, not localized message
+text.
+
+## Authentication and authorization
+
+Login returns a short-lived access token and a refresh token. Protected routes
+require `Authorization: Bearer <accessToken>`. The access token is valid only
+while its database session exists, is not revoked, is not expired, and the user
+is active and not deleted.
+
+| Area            | Endpoint                          | Auth | Allowed roles                                |
+| :-------------- | :-------------------------------- | :--: | :------------------------------------------- |
+| Auth            | `POST /auth/login`                |  No  | Public                                       |
+| Auth            | `POST /auth/refresh`              |  No  | Public                                       |
+| Auth            | `POST /auth/logout`               | Yes  | Any active session                           |
+| Auth            | `GET /auth/me`                    | Yes  | Any active session                           |
+| Businesses      | `GET /businesses`                 | Yes  | `admin`, `data_entry`, `officer`, `viewer`   |
+| Businesses      | `POST /businesses`                | Yes  | `admin`, `data_entry`                        |
+| Businesses      | `POST /businesses/:id/invitation` | Yes  | `admin`                                      |
+| Users           | `GET /users`                      | Yes  | `admin`                                      |
+| Users           | `POST /users`                     | Yes  | `admin`                                      |
+| Users           | `POST /users/:id/invitation`      | Yes  | `admin`                                      |
+| Users           | `PATCH /users/:id/disable`        | Yes  | `admin`                                      |
+| Profile         | `GET /profile`                    | Yes  | Any active session                           |
+| Profile         | `PATCH /profile`                  | Yes  | `admin`, `officer`, `data_entry`, `business` |
+| Profile         | `POST /profile/change-password`   | Yes  | `admin`, `officer`, `data_entry`, `business` |
+| Business portal | `GET /portal/business`            | Yes  | `business`                                   |
+| Business portal | `PUT /portal/business/onboarding` | Yes  | `business`                                   |
+| Health          | `GET /health`                     |  No  | Public liveness                              |
+| Health          | `GET /health/ready`               |  No  | Public readiness                             |
+
+Officer zone scoping is intentionally not applied yet. Officers can read all
+zones until Product defines and approves the scoped policy.
+
+## Pagination
+
+`GET /businesses` and `GET /users` use offset pagination:
+
+```text
+?page=1&limit=20
+```
+
+Defaults are `page=1`, `limit=20`; `limit` is capped at 100. The response
+contains `meta.pagination` with `page`, `limit`, `total`, and `totalPages`.
+Filtering and counting are performed by the repository query layer. See
+[pagination.md](pagination.md) for the complete contract.
+
+## Endpoint implementation rules
+
+- Controllers own HTTP concerns, input validation, role decorators, and
+  response envelopes.
+- Services own business rules and never import Prisma.
+- Repositories own Prisma queries, pagination, and transaction boundaries.
+- Mappers convert persistence records to public response shapes.
+- Cross-module imports use each module's `index.ts`; deep imports are not
+  allowed.
+- Mutations requiring audit use the transaction contract in
+  [transactions-and-audit.md](transactions-and-audit.md).
+
+## Adding an endpoint
+
+1. Define the route and role policy in the feature controller.
+2. Define a Zod schema at the controller boundary and keep Swagger DTOs aligned.
+3. Add service behavior without importing infrastructure persistence classes.
+4. Add repository queries/transactions and mapper output types.
+5. Add unit, authorization, validation, and PostgreSQL integration coverage.
+6. Update this inventory and the feature documentation.

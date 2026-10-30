@@ -15,6 +15,7 @@ import {
   ApiExtraModels,
   ApiTags,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 
 import type { Request } from 'express';
 import { z } from 'zod';
@@ -62,6 +63,7 @@ export class AuthController {
   constructor(@Inject(AuthService) private readonly auth: AuthService) {}
 
   @Post('login')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiBody(LOGIN_REQUEST_BODY)
   async login(@Body() input: unknown) {
     return envelope(await this.auth.login(loginSchema.parse(input)));
@@ -99,6 +101,7 @@ export class AuthController {
   }
 
   @Post('activation')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @ApiBody({ type: TokenPasswordRequestDto })
   async activate(@Body() input: unknown) {
     const payload = activationSchema.parse(input);
@@ -111,6 +114,7 @@ export class AuthController {
   }
 
   @Post('password-reset/request')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @HttpCode(202)
   @ApiBody(PASSWORD_RESET_REQUEST_BODY)
   async requestPasswordReset(@Body() input: unknown) {
@@ -119,6 +123,7 @@ export class AuthController {
   }
 
   @Post('password-reset')
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @HttpCode(204)
   @ApiBody({ type: TokenPasswordRequestDto })
   async resetPassword(@Body() input: unknown) {

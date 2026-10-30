@@ -15,7 +15,7 @@ describe('AccountTokensService', () => {
 
   it('returns only a safe invalid result when a token cannot be found', async () => {
     const service = new AccountTokensService({
-      accountToken: { findFirst: vi.fn().mockResolvedValue(null) },
+      preview: vi.fn().mockResolvedValue(null),
     } as never);
 
     await expect(
@@ -27,19 +27,7 @@ describe('AccountTokensService', () => {
 
   it('consumes a token only when the conditional update changes one row', async () => {
     const service = new AccountTokensService({
-      accountToken: {
-        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-        findUnique: vi.fn().mockResolvedValue({ userId: 4 }),
-      },
-      $transaction: vi.fn(
-        async (callback: (transaction: unknown) => Promise<number | null>) =>
-          callback({
-            accountToken: {
-              updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-              findUnique: vi.fn().mockResolvedValue({ userId: 4 }),
-            },
-          }),
-      ),
+      consume: vi.fn().mockResolvedValue(4),
     } as never);
 
     await expect(service.consume('a'.repeat(43), 'activation')).resolves.toBe(
@@ -49,15 +37,7 @@ describe('AccountTokensService', () => {
 
   it('does not reveal or consume a replayed token', async () => {
     const service = new AccountTokensService({
-      accountToken: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
-      $transaction: vi.fn(
-        async (callback: (transaction: unknown) => Promise<number | null>) =>
-          callback({
-            accountToken: {
-              updateMany: vi.fn().mockResolvedValue({ count: 0 }),
-            },
-          }),
-      ),
+      consume: vi.fn().mockResolvedValue(null),
     } as never);
 
     await expect(
@@ -66,13 +46,9 @@ describe('AccountTokensService', () => {
   });
 
   it('persists password-reset tokens with the password_reset purpose', async () => {
-    const updateMany = vi.fn().mockResolvedValue({ count: 0 });
-    const create = vi.fn().mockResolvedValue({ id: 1 });
+    const issue = vi.fn().mockResolvedValue(undefined);
     const service = new AccountTokensService({
-      $transaction: vi.fn(
-        async (callback: (transaction: unknown) => Promise<unknown>) =>
-          callback({ accountToken: { updateMany, create } }),
-      ),
+      issue,
     } as never);
 
     await service.issuePasswordResetToken(
@@ -80,11 +56,12 @@ describe('AccountTokensService', () => {
       new Date('2026-10-28T10:00:00.000Z'),
     );
 
-    expect(create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        userId: 4,
-        purpose: 'password_reset',
-      }),
-    });
+    expect(issue).toHaveBeenCalledWith(
+      4,
+      'password_reset',
+      expect.any(String),
+      expect.any(Date),
+      null,
+    );
   });
 });

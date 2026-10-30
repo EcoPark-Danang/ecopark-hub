@@ -1,11 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-import { Mailer } from '@infrastructure/mail/mailer.js';
-import { PrismaService } from '@infrastructure/prisma/prisma.service.js';
+import { AuditLogService } from '@infrastructure/audit/audit-log.service.js';
+import { EmailDeliveryService } from '@infrastructure/mail/email-delivery.service.js';
+import { MailTemplateService } from '@infrastructure/mail/mail-template.service.js';
+import { mailIdempotencyKey } from '@infrastructure/mail/mailer.js';
 import { AccountTokensService } from '@modules/account-tokens/index.js';
 import { AppError } from '@shared/errors/app-error.js';
 import { ErrorCode } from '@shared/errors/error-code.js';
+import { buildOffsetPaginationMeta } from '@shared/pagination/pagination.helpers.js';
+
+import { UsersMapper } from './users.mapper.js';
+import { UsersRepository } from './users.repository.js';
 
 export type CreateUserInput = {
   email: string;
@@ -17,14 +23,24 @@ export type CreateUserInput = {
 @Injectable()
 export class UsersService {
   constructor(
-    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(UsersRepository) private readonly usersRepository: UsersRepository,
     @Inject(AccountTokensService)
     private readonly accountTokens: AccountTokensService,
-    @Inject(Mailer) private readonly mailer: Mailer,
+    @Inject(EmailDeliveryService) private readonly mailer: EmailDeliveryService,
+    @Inject(MailTemplateService)
+    private readonly mailTemplates: MailTemplateService,
     @Inject(ConfigService) private readonly config: ConfigService,
+    @Inject(AuditLogService) private readonly audit: AuditLogService,
+    @Inject(UsersMapper) private readonly usersMapper: UsersMapper,
   ) {}
 
-  async findAll(params?: { search?: string; status?: string; role?: string }) {
+  async findAll(params?: {
+    search?: string;
+    status?: string;
+    role?: string;
+    page?: number;
+    limit?: number;
+  }) {
     const where: Record<string, unknown> = {
       deletedAt: null,
       role: { not: 'business' },
@@ -39,18 +55,16 @@ export class UsersService {
       ];
     }
 
-    const users = await this.prisma.user.findMany({
-      where,
-      include: {
-        accountTokens: {
-          where: { purpose: 'activation', consumedAt: null, revokedAt: null },
-          orderBy: { createdAt: 'desc' },
-          take: 1,
-        },
-        officerAssignments: { select: { zoneId: true } },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+    const page = params?.page ?? 1;
+    const limit = params?.limit ?? 20;
+    const skip = (page - 1) * limit;
+    const [users, total, invited, active, disabled] = await Promise.all([
+      this.usersRepository.findPage(where, skip, limit),
+      this.usersRepository.count(where),
+      this.usersRepository.count({ ...where, status: 'invited' }),
+      this.usersRepository.count({ ...where, status: 'active' }),
+      this.usersRepository.count({ ...where, status: 'disabled' }),
+    ]);
     const now = new Date();
     const items = users.map((user) => ({
       id: user.id,
@@ -72,21 +86,19 @@ export class UsersService {
 
     return {
       items,
-      total: items.length,
+      total,
       stats: {
-        total: users.length,
-        invited: users.filter((user) => user.status === 'invited').length,
-        active: users.filter((user) => user.status === 'active').length,
-        disabled: users.filter((user) => user.status === 'disabled').length,
+        total,
+        invited,
+        active,
+        disabled,
       },
+      pagination: buildOffsetPaginationMeta(total, { page, limit }),
     };
   }
 
   async create(input: CreateUserInput, actorId: number) {
-    const existing = await this.prisma.user.findFirst({
-      where: { email: input.email, deletedAt: null },
-      select: { id: true },
-    });
+    const existing = await this.usersRepository.findByEmail(input.email);
     if (existing) {
       throw new AppError({
         code: ErrorCode.EMAIL_TAKEN,
@@ -95,23 +107,33 @@ export class UsersService {
       });
     }
 
-    const user = await this.prisma.user.create({
-      data: {
+    const user = await this.usersRepository.createWithAudit(
+      {
         email: input.email,
         fullName: input.fullName,
         role: input.role,
         phone: input.phone ?? null,
         status: 'invited',
       },
-    });
+      {
+        actorId,
+        action: 'user.created',
+        entityType: 'user',
+        metadata: { role: input.role },
+      },
+    );
     await this.sendInvitation(user.id, actorId);
-    return this.toItem(user);
+    await this.audit.record({
+      actorId,
+      action: 'user.invitation_sent',
+      entityType: 'user',
+      entityId: user.id,
+    });
+    return this.usersMapper.toItem(user);
   }
 
   async resendInvitation(userId: number, actorId: number) {
-    const user = await this.prisma.user.findFirstOrThrow({
-      where: { id: userId, deletedAt: null, role: { not: 'business' } },
-    });
+    const user = await this.usersRepository.findManagedUser(userId);
     if (user.status === 'disabled') {
       throw new AppError({
         code: ErrorCode.CONFLICT,
@@ -120,13 +142,17 @@ export class UsersService {
       });
     }
     await this.sendInvitation(user.id, actorId);
+    await this.audit.record({
+      actorId,
+      action: 'user.invitation_sent',
+      entityType: 'user',
+      entityId: user.id,
+    });
     return { status: 'sent' as const, userId };
   }
 
-  async disable(userId: number) {
-    const user = await this.prisma.user.findFirstOrThrow({
-      where: { id: userId, deletedAt: null, role: { not: 'business' } },
-    });
+  async disable(userId: number, actorId: number) {
+    const user = await this.usersRepository.findManagedUser(userId);
     if (user.role === 'admin') {
       throw new AppError({
         code: ErrorCode.CONFLICT,
@@ -134,27 +160,16 @@ export class UsersService {
         status: 409,
       });
     }
-    await this.prisma.accountToken.updateMany({
-      where: {
-        userId,
-        purpose: 'activation',
-        consumedAt: null,
-        revokedAt: null,
-      },
-      data: { revokedAt: new Date() },
+    const updated = await this.usersRepository.disableWithAudit(userId, {
+      actorId,
+      action: 'user.disabled',
+      entityType: 'user',
     });
-    return this.prisma.user
-      .update({
-        where: { id: userId },
-        data: { status: 'disabled' },
-      })
-      .then((updated) => this.toItem(updated));
+    return this.usersMapper.toItem(updated);
   }
 
   private async sendInvitation(userId: number, actorId: number) {
-    const user = await this.prisma.user.findUniqueOrThrow({
-      where: { id: userId },
-    });
+    const user = await this.usersRepository.findById(userId);
     const token = await this.accountTokens.issueActivationToken(
       user.id,
       actorId,
@@ -163,39 +178,17 @@ export class UsersService {
     const webOrigin =
       this.config.get<string>('WEB_ORIGIN') ?? 'http://localhost:3001';
     const activationUrl = `${webOrigin}/kich-hoat?token=${token}`;
+    const template = this.mailTemplates.renderWelcome({
+      name: user.fullName,
+      activationUrl,
+      expiresInHours: 72,
+    });
     await this.mailer.send({
       to: user.email,
+      idempotencyKey: mailIdempotencyKey('activation', activationUrl),
       subject: 'Kích hoạt tài khoản Ecopark Hub',
-      text: `Mở liên kết để kích hoạt tài khoản: ${activationUrl}`,
-      html: `<p>Mở liên kết để kích hoạt tài khoản Ecopark Hub.</p><p><a href="${activationUrl}">Kích hoạt tài khoản</a></p>`,
+      text: template.text,
+      html: template.html,
     });
-  }
-
-  private toItem(user: {
-    id: number;
-    email: string;
-    fullName: string;
-    role: string;
-    status: string;
-    phone: string | null;
-    onboardedAt: Date | null;
-    lastLoginAt: Date | null;
-    createdAt: Date;
-  }) {
-    return {
-      id: user.id,
-      email: user.email,
-      fullName: user.fullName,
-      role: user.role,
-      status: user.status,
-      phone: user.phone,
-      zoneIds: [],
-      invitedAt:
-        user.status === 'invited' ? user.createdAt.toISOString() : null,
-      onboardedAt: user.onboardedAt?.toISOString() ?? null,
-      lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
-      invitationExpired: false,
-      createdAt: user.createdAt.toISOString(),
-    };
   }
 }

@@ -1,32 +1,29 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { AuthMapper } from './auth.mapper.js';
 import { AuthService } from './auth.service.js';
 
 describe('AuthService', () => {
   it('logs in a business user by tax code and creates a refresh session', async () => {
-    const prisma = {
-      user: {
-        findFirst: vi.fn().mockResolvedValue({
-          id: 7,
-          email: 'contact@example.com',
-          passwordHash: 'stored-hash',
-          fullName: 'Example Company',
-          role: 'business',
-          status: 'active',
-          businessId: 12,
-          onboardedAt: null,
-          failedLoginCount: 0,
-          lockedUntil: null,
-          lastLoginAt: null,
-          deletedAt: null,
-          business: { taxCode: '0401234567', zoneId: 3 },
-          officerAssignments: [],
-        }),
-        update: vi.fn().mockResolvedValue(undefined),
-      },
-      authSession: {
-        create: vi.fn().mockResolvedValue({ id: 1 }),
-      },
+    const repository = {
+      findLoginUser: vi.fn().mockResolvedValue({
+        id: 7,
+        email: 'contact@example.com',
+        passwordHash: 'stored-hash',
+        fullName: 'Example Company',
+        role: 'business',
+        status: 'active',
+        businessId: 12,
+        onboardedAt: null,
+        failedLoginCount: 0,
+        lockedUntil: null,
+        lastLoginAt: null,
+        deletedAt: null,
+        business: { taxCode: '0401234567', zoneId: 3 },
+        officerAssignments: [],
+      }),
+      updateLoginSuccess: vi.fn().mockResolvedValue(undefined),
+      createSession: vi.fn().mockResolvedValue({ id: 1 }),
     };
     const passwords = { verify: vi.fn().mockResolvedValue(true) };
     const jwt = { signAsync: vi.fn().mockResolvedValue('access-token') };
@@ -34,12 +31,14 @@ describe('AuthService', () => {
       getOrThrow: vi.fn().mockReturnValue('3600'),
     };
     const service = new AuthService(
-      prisma as never,
+      repository as never,
       passwords as never,
       jwt as never,
       config as never,
       { preview: vi.fn(), consume: vi.fn() } as never,
       { send: vi.fn() } as never,
+      {} as never,
+      new AuthMapper(),
     );
 
     const result = await service.login({
@@ -56,20 +55,20 @@ describe('AuthService', () => {
       onboardingRequired: true,
     });
     expect(result.accessToken).toBe('access-token');
-    expect(prisma.authSession.create).toHaveBeenCalledOnce();
+    expect(repository.createSession).toHaveBeenCalledOnce();
   });
 
   it('uses the same invalid-credentials error for an unknown account', async () => {
-    const prisma = {
-      user: { findFirst: vi.fn().mockResolvedValue(null) },
-    };
+    const repository = { findLoginUser: vi.fn().mockResolvedValue(null) };
     const service = new AuthService(
-      prisma as never,
+      repository as never,
       { verify: vi.fn() } as never,
       { signAsync: vi.fn() } as never,
       { getOrThrow: vi.fn() } as never,
       { preview: vi.fn(), consume: vi.fn() } as never,
       { send: vi.fn() } as never,
+      {} as never,
+      new AuthMapper(),
     );
 
     await expect(
@@ -82,15 +81,13 @@ describe('AuthService', () => {
   });
 
   it('sends a password reset link without exposing the token in the response', async () => {
-    const prisma = {
-      user: {
-        findFirst: vi.fn().mockResolvedValue({
-          id: 9,
-          email: 'officer@ecopark.local',
-          role: 'officer',
-          status: 'active',
-        }),
-      },
+    const repository = {
+      findLoginUser: vi.fn().mockResolvedValue({
+        id: 9,
+        email: 'officer@ecopark.local',
+        role: 'officer',
+        status: 'active',
+      }),
     };
     const accountTokens = {
       issuePasswordResetToken: vi.fn().mockResolvedValue('reset-token'),
@@ -100,12 +97,19 @@ describe('AuthService', () => {
       get: vi.fn().mockReturnValue('http://localhost:3001'),
     };
     const service = new AuthService(
-      prisma as never,
+      repository as never,
       {} as never,
       {} as never,
       config as never,
       accountTokens as never,
       mailer as never,
+      {
+        renderPasswordReset: vi.fn().mockReturnValue({
+          html: '<p>Reset</p>',
+          text: 'http://localhost:3001/dat-lai-mat-khau?token=reset-token',
+        }),
+      } as never,
+      new AuthMapper(),
     );
 
     await service.requestPasswordReset({
@@ -121,5 +125,160 @@ describe('AuthService', () => {
         ),
       }),
     );
+  });
+});
+
+const officer = {
+  id: 7,
+  email: 'officer@ecopark.local',
+  passwordHash: null,
+  fullName: 'Cán bộ quản lý',
+  role: 'officer',
+  status: 'active',
+  businessId: null,
+  onboardedAt: null,
+  failedLoginCount: 0,
+  lockedUntil: null,
+  business: null,
+  officerAssignments: [],
+};
+
+function session(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 10,
+    userId: 7,
+    refreshTokenHash: 'hash',
+    expiresAt: new Date(Date.now() + 60_000),
+    revokedAt: null,
+    replacedById: null,
+    user: officer,
+    ...overrides,
+  };
+}
+
+function createService(repository: Record<string, unknown>) {
+  return new AuthService(
+    repository as never,
+    { verify: vi.fn() } as never,
+    { signAsync: vi.fn().mockResolvedValue('access-token') } as never,
+    { getOrThrow: vi.fn().mockReturnValue('3600') } as never,
+    { preview: vi.fn(), consume: vi.fn() } as never,
+    { send: vi.fn() } as never,
+    {} as never,
+    new AuthMapper(),
+  );
+}
+
+describe('AuthService.refresh', () => {
+  it('rotates the refresh token and links the replaced session', async () => {
+    const repository = {
+      findSession: vi.fn().mockResolvedValue(session()),
+      rotateSession: vi.fn().mockResolvedValue({ id: 11 }),
+      createSession: vi.fn(),
+      revokeUserSessions: vi.fn(),
+    };
+    const service = createService(repository);
+
+    const result = await service.refresh('refresh-token');
+
+    expect(repository.rotateSession).toHaveBeenCalledWith(
+      10,
+      7,
+      expect.any(String),
+      expect.any(Date),
+    );
+    expect(repository.createSession).not.toHaveBeenCalled();
+    expect(repository.revokeUserSessions).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      accessToken: 'access-token',
+      refreshToken: expect.any(String),
+    });
+  });
+
+  it('reuses the same replacement token when a rotated token is replayed within the grace window', async () => {
+    const repository = {
+      findSession: vi.fn().mockResolvedValue(
+        session({
+          revokedAt: new Date(Date.now() - 5_000),
+          replacedById: 11,
+          replacedBy: {
+            id: 11,
+            revokedAt: null,
+            expiresAt: new Date(Date.now() + 60_000),
+          },
+        }),
+      ),
+      rotateSession: vi.fn(),
+      createSession: vi.fn().mockResolvedValue({ id: 12 }),
+      revokeUserSessions: vi.fn(),
+    };
+    const service = createService(repository);
+
+    const firstResult = await service.refresh('refresh-token');
+    const secondResult = await service.refresh('refresh-token');
+
+    expect(repository.createSession).not.toHaveBeenCalled();
+    expect(repository.revokeUserSessions).not.toHaveBeenCalled();
+    expect(secondResult.refreshToken).toBe(firstResult.refreshToken);
+    expect(secondResult.accessToken).toBe('access-token');
+  });
+
+  it('revokes all sessions when a rotated token is replayed after the grace window', async () => {
+    const repository = {
+      findSession: vi.fn().mockResolvedValue(
+        session({
+          revokedAt: new Date(Date.now() - 60_000),
+          replacedById: 11,
+        }),
+      ),
+      rotateSession: vi.fn(),
+      createSession: vi.fn(),
+      revokeUserSessions: vi.fn().mockResolvedValue(undefined),
+    };
+    const service = createService(repository);
+
+    await expect(service.refresh('refresh-token')).rejects.toMatchObject({
+      code: 'INVALID_CREDENTIALS',
+      status: 401,
+    });
+    expect(repository.revokeUserSessions).toHaveBeenCalledWith(7);
+  });
+
+  it('revokes all sessions when a revoked token was not rotated', async () => {
+    const repository = {
+      findSession: vi
+        .fn()
+        .mockResolvedValue(
+          session({ revokedAt: new Date(), replacedById: null }),
+        ),
+      rotateSession: vi.fn(),
+      createSession: vi.fn(),
+      revokeUserSessions: vi.fn().mockResolvedValue(undefined),
+    };
+    const service = createService(repository);
+
+    await expect(service.refresh('refresh-token')).rejects.toMatchObject({
+      code: 'INVALID_CREDENTIALS',
+      status: 401,
+    });
+    expect(repository.revokeUserSessions).toHaveBeenCalledWith(7);
+  });
+
+  it('rejects a rotation race when the replacement session cannot be observed', async () => {
+    const repository = {
+      findSession: vi.fn().mockResolvedValue(session()),
+      rotateSession: vi.fn().mockResolvedValue(null),
+      createSession: vi.fn().mockResolvedValue({ id: 12 }),
+      revokeUserSessions: vi.fn(),
+    };
+    const service = createService(repository);
+
+    await expect(service.refresh('refresh-token')).rejects.toMatchObject({
+      code: 'INVALID_CREDENTIALS',
+      status: 401,
+    });
+
+    expect(repository.createSession).not.toHaveBeenCalled();
+    expect(repository.revokeUserSessions).not.toHaveBeenCalled();
   });
 });

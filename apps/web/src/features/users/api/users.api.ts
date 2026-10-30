@@ -1,4 +1,4 @@
-import { apiFetch } from '@/lib/api/client';
+import { apiFetch, apiFetchPaginated } from '@/lib/api/client';
 
 import {
   createUserInputSchema,
@@ -13,19 +13,29 @@ export type FetchUsersParams = {
   search?: string;
   status?: string;
   role?: string;
+  page?: number;
+  limit?: number;
 };
-export function fetchUsers(params?: FetchUsersParams): Promise<UserListResult> {
+
+export async function fetchUsers(
+  params?: FetchUsersParams,
+): Promise<UserListResult> {
   const query = new URLSearchParams();
   if (params?.search) query.set('search', params.search);
   if (params?.status && params.status !== 'all')
     query.set('status', params.status);
   if (params?.role && params.role !== 'all') query.set('role', params.role);
+  if (params?.page) query.set('page', String(params.page));
+  if (params?.limit) query.set('limit', String(params.limit));
   const suffix = query.toString() ? `?${query.toString()}` : '';
-  return apiFetch(
+
+  const { data, pagination } = await apiFetchPaginated(
     `/api/users${suffix}`,
     { method: 'GET' },
     userListResponseSchema,
   );
+
+  return { ...data, pagination };
 }
 export function createUser(input: CreateUserInput) {
   return apiFetch(
