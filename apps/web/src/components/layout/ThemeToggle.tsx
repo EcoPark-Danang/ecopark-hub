@@ -7,22 +7,16 @@ import { Button } from '@/components/ui/button';
 
 export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
-  const isDark = resolvedTheme === 'dark';
 
   return (
     <Button
-      aria-label={
-        isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'
-      }
-      onClick={() => setTheme(isDark ? 'light' : 'dark')}
+      aria-label="Chuyển chế độ sáng/tối"
+      onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
       size="icon"
       variant="ghost"
     >
-      {isDark ? (
-        <Sun aria-hidden="true" className="size-4" />
-      ) : (
-        <Moon aria-hidden="true" className="size-4" />
-      )}
+      <Sun aria-hidden="true" className="hidden size-4 dark:block" />
+      <Moon aria-hidden="true" className="size-4 dark:hidden" />
     </Button>
   );
 }
