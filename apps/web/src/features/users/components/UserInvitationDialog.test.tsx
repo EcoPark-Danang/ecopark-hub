@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { INVITATION_EXPIRY_HOURS } from '@/config/invitation';
+
 import type { ManagedUser } from '../types';
 import { UserInvitationDialog } from './UserInvitationDialog';
 
@@ -32,7 +34,11 @@ describe('UserInvitationDialog', () => {
 
     expect(screen.getByText(mockUser.fullName)).toBeInTheDocument();
     expect(screen.getAllByText(mockUser.email).length).toBeGreaterThan(0);
-    expect(screen.getByText(/hiệu lực trong 72 giờ/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        new RegExp(`hiệu lực trong ${INVITATION_EXPIRY_HOURS} giờ`, 'i'),
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByText(/liên kết kích hoạt cũ/i)).toBeInTheDocument();
   });
 

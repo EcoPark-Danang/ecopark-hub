@@ -10,6 +10,8 @@ import {
   UserCheck,
 } from 'lucide-react';
 
+import { INVITATION_EXPIRY_HOURS } from '@/config/invitation';
+
 import type {
   BusinessInvitationStatus,
   BusinessOperatingStatus,
@@ -86,7 +88,7 @@ export const BUSINESS_INVITATION_STATUS_CONFIG: Record<
     textClass: 'text-blue-700 dark:text-blue-300',
     borderClass: 'border-blue-500/20',
     dotClass: 'bg-blue-500 animate-pulse',
-    description: 'Đã gửi thư kích hoạt trong vòng 72 giờ',
+    description: `Đã gửi thư kích hoạt trong vòng ${INVITATION_EXPIRY_HOURS} giờ`,
   },
   expired: {
     value: 'expired',
@@ -97,7 +99,7 @@ export const BUSINESS_INVITATION_STATUS_CONFIG: Record<
     textClass: 'text-orange-700 dark:text-orange-300',
     borderClass: 'border-orange-500/20',
     dotClass: 'bg-orange-500',
-    description: 'Liên kết kích hoạt đã quá 72 giờ',
+    description: `Liên kết kích hoạt đã quá ${INVITATION_EXPIRY_HOURS} giờ`,
   },
   active: {
     value: 'active',
@@ -167,7 +169,7 @@ export const BUSINESS_KPI_CARD_CONFIGS = [
   {
     key: 'invited' as const,
     label: 'Đang chờ kích hoạt',
-    hint: 'Đã gửi link mời trong 72h',
+    hint: `Đã gửi link mời trong ${INVITATION_EXPIRY_HOURS}h`,
     icon: Clock,
     statusKey: 'invited',
     iconBg: 'bg-blue-500/10 text-blue-600 dark:text-blue-400',

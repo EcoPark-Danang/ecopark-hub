@@ -8,6 +8,8 @@ import {
 } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
+import { INVITATION_EXPIRY_HOURS } from '@/config/invitation';
+
 import {
   type FetchBusinessesParams,
   createBusiness,
@@ -58,7 +60,7 @@ export function useSendInvitation() {
       sendBusinessInvitation(business.id),
     onSuccess: (_, { business }) => {
       toast.success('Đã gửi email kích hoạt', {
-        description: `Liên kết kích hoạt 72 giờ đã được gửi tới ${business.email ?? business.name}.`,
+        description: `Liên kết kích hoạt ${INVITATION_EXPIRY_HOURS} giờ đã được gửi tới ${business.email ?? business.name}.`,
       });
       void queryClient.invalidateQueries({ queryKey: BUSINESSES_QUERY_KEY });
     },

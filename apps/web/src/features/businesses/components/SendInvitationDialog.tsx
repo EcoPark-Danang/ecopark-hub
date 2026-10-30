@@ -21,6 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { INVITATION_EXPIRY_HOURS } from '@/config/invitation';
 
 import type { Business } from '../types';
 import { BusinessStatusBadge } from './BusinessStatusBadge';
@@ -151,7 +152,7 @@ export function SendInvitationDialog({
           <Clock className="size-4.5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
           <div className="space-y-1 leading-relaxed">
             <p className="font-semibold text-amber-900 dark:text-amber-300">
-              Thời hạn hiệu lực của liên kết: 72 giờ
+              {`Thời hạn hiệu lực của liên kết: ${INVITATION_EXPIRY_HOURS} giờ`}
             </p>
             <p className="text-muted-foreground dark:text-amber-200/80">
               Doanh nghiệp sẽ mở email, nhấp vào liên kết bảo mật để thiết lập
@@ -171,7 +172,7 @@ export function SendInvitationDialog({
           </div>
         ) : null}
 
-        <DialogFooter className="gap-2 sm:gap-0 pt-2">
+        <DialogFooter className="gap-2 pt-2">
           <DialogClose asChild>
             <Button type="button" variant="outline" disabled={isPending}>
               Hủy bỏ

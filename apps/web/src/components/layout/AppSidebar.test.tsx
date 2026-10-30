@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppSidebar } from './AppSidebar';
+import { BrandMark } from './BrandMark';
 import { SidebarProvider } from './SidebarContext';
 
 vi.mock('next/navigation', () => ({
@@ -13,6 +14,15 @@ describe('AppSidebar', () => {
     localStorage.clear();
   });
 
+  it('gives the large brand variant an explicit responsive width', () => {
+    render(<BrandMark size="large" />);
+
+    expect(
+      document.querySelector('img[src*="ecopark-light-logo.png"]')
+        ?.parentElement,
+    ).toHaveClass('w-80', 'max-w-[calc(100vw-2rem)]');
+  });
+
   it('renders brand, navigation items and live status indicator', () => {
     render(
       <SidebarProvider>
@@ -21,6 +31,23 @@ describe('AppSidebar', () => {
     );
 
     expect(screen.getByText('Ecopark Hub')).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('img', { name: 'Ecopark Innovation Hub' }),
+    ).toHaveLength(2);
+    expect(
+      document.querySelector('img[src*="ecopark-light-logo.png"]'),
+    ).toBeInTheDocument();
+    expect(
+      document.querySelector('img[src*="ecopark-dark-logo.png"]'),
+    ).toBeInTheDocument();
+    expect(
+      document.querySelector('img[src*="ecopark-light-logo.png"]')
+        ?.parentElement,
+    ).not.toHaveClass('rounded-xl');
+    expect(
+      document.querySelector('img[src*="ecopark-light-logo.png"]')
+        ?.parentElement,
+    ).not.toHaveClass('bg-white', 'shadow-xs');
     expect(screen.getByText('Tổng Quan')).toBeInTheDocument();
     expect(screen.getByText('Doanh Nghiệp')).toBeInTheDocument();
     expect(screen.getByText('Người Dùng')).toBeInTheDocument();
@@ -54,5 +81,16 @@ describe('AppSidebar', () => {
     expect(
       screen.getByRole('button', { name: /Mở rộng thanh điều hướng/i }),
     ).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('img', { name: 'Ecopark Innovation Hub' }),
+    ).toHaveLength(2);
+    expect(
+      document.querySelector('img[src*="ecopark-light-logo.png"]')
+        ?.parentElement,
+    ).not.toHaveClass('rounded-xl');
+    expect(
+      document.querySelector('img[src*="ecopark-light-logo.png"]')
+        ?.parentElement,
+    ).not.toHaveClass('bg-white', 'shadow-xs');
   });
 });

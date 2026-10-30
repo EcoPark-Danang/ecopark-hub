@@ -152,13 +152,13 @@ describe('API database readiness and seed', () => {
     try {
       await prisma().$executeRaw`
         INSERT INTO account_tokens (user_id, purpose, token_hash, expires_at)
-        VALUES (${userId}, 'activation'::account_token_purpose, ${tokenHashOne}, NOW() + INTERVAL '72 hours')
+        VALUES (${userId}, 'activation'::account_token_purpose, ${tokenHashOne}, NOW() + INTERVAL '240 hours')
       `;
 
       await expect(
         prisma().$executeRaw`
           INSERT INTO account_tokens (user_id, purpose, token_hash, expires_at)
-          VALUES (${userId}, 'activation'::account_token_purpose, ${tokenHashTwo}, NOW() + INTERVAL '72 hours')
+          VALUES (${userId}, 'activation'::account_token_purpose, ${tokenHashTwo}, NOW() + INTERVAL '240 hours')
         `,
       ).rejects.toBeDefined();
     } finally {

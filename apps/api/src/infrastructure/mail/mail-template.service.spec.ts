@@ -9,19 +9,19 @@ describe('MailTemplateService', () => {
     const result = service.renderWelcome({
       name: '<Admin>',
       activationUrl: 'https://hub.ecopark.test/kich-hoat?token=a&next=1',
-      expiresInHours: 72,
+      expiresInHours: 240,
     });
 
     expect(result.html).toContain('&lt;Admin&gt;');
     expect(result.html).toContain('Kích hoạt tài khoản');
-    expect(result.html).toContain('72 giờ');
+    expect(result.html).toContain('240 giờ');
     expect(result.html).toContain(
       'https://hub.ecopark.test/kich-hoat?token=a&amp;next=1',
     );
     expect(result.text).toContain(
       'https://hub.ecopark.test/kich-hoat?token=a&next=1',
     );
-    expect(result.text).toContain('72 giờ');
+    expect(result.text).toContain('240 giờ');
     expect(result.text).not.toContain('<html>');
   });
 

@@ -37,6 +37,12 @@ describe('environmentSchema', () => {
     );
   });
 
+  it('defaults invitation links to 240 hours', () => {
+    expect(
+      environmentSchema.parse(baseEnvironment).INVITATION_EXPIRY_HOURS,
+    ).toBe(240);
+  });
+
   it('rejects live transport without a Resend API key or verified sender', () => {
     expect(() =>
       environmentSchema.parse({

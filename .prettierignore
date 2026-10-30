@@ -23,6 +23,7 @@ docs/database/erd.md
 pnpm-lock.yaml
 .agent
 .agents
+.superpowers
 .claude
 .codex
 .cursor

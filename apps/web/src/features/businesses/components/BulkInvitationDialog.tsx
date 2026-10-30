@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { INVITATION_EXPIRY_HOURS } from '@/config/invitation';
 
 import type { Business } from '../types';
 
@@ -44,8 +45,8 @@ export function BulkInvitationDialog({
             Gửi email kích hoạt hàng loạt
           </DialogTitle>
           <DialogDescription>
-            Hệ thống sẽ gửi email tự động kèm liên kết kích hoạt (72 giờ) tới
-            từng doanh nghiệp được chọn.
+            Hệ thống sẽ gửi email tự động kèm liên kết kích hoạt (
+            {INVITATION_EXPIRY_HOURS} giờ) tới từng doanh nghiệp được chọn.
           </DialogDescription>
         </DialogHeader>
 
@@ -98,12 +99,12 @@ export function BulkInvitationDialog({
         <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200">
           <Clock className="size-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
           <p>
-            Mỗi liên kết kích hoạt có hiệu lực trong 72 giờ. Doanh nghiệp mở
-            liên kết để tạo mật khẩu đăng nhập cổng portal.
+            Mỗi liên kết kích hoạt có hiệu lực trong {INVITATION_EXPIRY_HOURS}{' '}
+            giờ. Doanh nghiệp mở liên kết để tạo mật khẩu đăng nhập cổng portal.
           </p>
         </div>
 
-        <DialogFooter className="gap-2 sm:gap-0">
+        <DialogFooter className="gap-2">
           <DialogClose asChild>
             <Button type="button" variant="outline" disabled={isPending}>
               Hủy
