@@ -59,6 +59,15 @@ annual annual
 hazardous hazardous
         }
     
+
+
+        email_outbox_status {
+            pending pending
+processing processing
+sent sent
+failed failed
+        }
+    
   "industrial_zones" {
     Int id "🗝️"
     String code 
@@ -146,6 +155,25 @@ hazardous hazardous
     Int entity_id 
     Json metadata "❓"
     DateTime created_at 
+    }
+  
+
+  "email_outbox" {
+    Int id "🗝️"
+    String idempotency_key 
+    String recipient 
+    String sender 
+    String subject 
+    String text_body 
+    String html_body 
+    EmailOutboxStatus status 
+    Int attempts 
+    DateTime available_at 
+    String provider_message_id "❓"
+    String last_error "❓"
+    DateTime sent_at "❓"
+    DateTime created_at 
+    DateTime updated_at 
     }
   
 
@@ -519,6 +547,7 @@ hazardous hazardous
     "auth_sessions" }o--|| "users" : "user"
     "auth_sessions" |o--|o "auth_sessions" : "replacedBy"
     "audit_logs" }o--|o "users" : "actor"
+    "email_outbox" |o--|| "email_outbox_status" : "enum:status"
     "report_cycle_types" |o--|| "report_cycle_code" : "enum:code"
     "report_periods" }o--|| "report_cycle_types" : "cycleType"
     "officer_zone_assignments" }o--|| "users" : "officer"

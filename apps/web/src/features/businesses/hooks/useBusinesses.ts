@@ -1,6 +1,11 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 import {
@@ -19,6 +24,7 @@ export function useBusinesses(params?: FetchBusinessesParams) {
   return useQuery({
     queryKey: [...BUSINESSES_QUERY_KEY, params],
     queryFn: () => fetchBusinesses(params),
+    placeholderData: keepPreviousData,
   });
 }
 

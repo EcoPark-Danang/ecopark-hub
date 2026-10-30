@@ -6,7 +6,7 @@ import {
   createBusinessResponseSchema,
 } from '@/features/businesses/schemas';
 import { ApiError } from '@/lib/api/errors';
-import { serverFetch } from '@/lib/api/server';
+import { serverFetch, serverFetchPaginated } from '@/lib/api/server';
 import { errorResponse } from '@/lib/api/to-error-response';
 import { getSession } from '@/lib/auth/session';
 
@@ -28,13 +28,22 @@ export async function GET(request: Request): Promise<NextResponse> {
     const url = new URL(request.url);
     const queryString = url.search;
 
-    const data = await serverFetch(`/businesses${queryString}`, {
-      method: 'GET',
-      token: session.accessToken,
-      schema: businessListResponseSchema,
-    });
+    const { data, pagination, meta } = await serverFetchPaginated(
+      `/businesses${queryString}`,
+      {
+        method: 'GET',
+        token: session.accessToken,
+        schema: businessListResponseSchema,
+      },
+    );
 
-    return NextResponse.json({ data });
+    return NextResponse.json({
+      data,
+      meta: {
+        ...meta,
+        pagination,
+      },
+    });
   } catch (error) {
     return errorResponse(error);
   }

@@ -1,8 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 
 import { environmentSchema } from '@config/environment.schema.js';
+import { AuditLogModule } from '@infrastructure/audit/audit-log.module.js';
 import { MailModule } from '@infrastructure/mail/mail.module.js';
+import { PrismaSessionVerifierModule } from '@infrastructure/prisma/prisma-session-verifier.module.js';
 import { PrismaModule } from '@infrastructure/prisma/prisma.module.js';
 import { AccountTokensModule } from '@modules/account-tokens/index.js';
 import { AuthModule } from '@modules/auth/index.js';
@@ -19,7 +23,10 @@ import { SharedModule } from '@shared/shared.module.js';
       isGlobal: true,
       validationSchema: environmentSchema,
     }),
+    ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 100 }]),
     SharedModule,
+    AuditLogModule,
+    PrismaSessionVerifierModule,
     PrismaModule,
     AuthModule,
     AccountTokensModule,
@@ -30,5 +37,6 @@ import { SharedModule } from '@shared/shared.module.js';
     ProfileModule,
     UsersModule,
   ],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

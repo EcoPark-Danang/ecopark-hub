@@ -19,6 +19,7 @@ import { JwtAuthGuard } from '@shared/auth/jwt-auth.guard.js';
 import { Roles } from '@shared/auth/roles.decorator.js';
 import { RolesGuard } from '@shared/auth/roles.guard.js';
 import { envelope } from '@shared/dto/api-response.js';
+import { offsetPaginationQuerySchema } from '@shared/pagination/pagination-query.dto.js';
 
 import { BusinessesService } from './businesses.service.js';
 import { CreateBusinessRequestDto } from './businesses.swagger.js';
@@ -65,14 +66,17 @@ export class BusinessesController {
     @Query('search') search?: string,
     @Query('zoneId') zoneId?: string,
     @Query('status') status?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
   ) {
-    return envelope(
-      await this.businesses.findAll({
-        search,
-        zoneId: zoneId ? Number(zoneId) : undefined,
-        status,
-      }),
-    );
+    const result = await this.businesses.findAll({
+      search,
+      zoneId: zoneId ? Number(zoneId) : undefined,
+      status,
+      ...offsetPaginationQuerySchema.parse({ page, limit }),
+    });
+    const { pagination, ...data } = result;
+    return envelope(data, { pagination });
   }
 
   @Post(':id/invitation')

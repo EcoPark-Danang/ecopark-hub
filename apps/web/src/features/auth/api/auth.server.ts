@@ -116,9 +116,17 @@ export async function refreshAuthSession(): Promise<AuthResult> {
 
     return { user: result.user };
   } catch (error) {
-    await clearAuthCookies();
+    if (isDefinitiveRefreshFailure(error)) {
+      await clearAuthCookies();
+    }
     throw error;
   }
+}
+
+function isDefinitiveRefreshFailure(error: unknown): boolean {
+  return (
+    error instanceof ApiError && (error.status === 400 || error.status === 401)
+  );
 }
 
 export async function logoutAuthSession(

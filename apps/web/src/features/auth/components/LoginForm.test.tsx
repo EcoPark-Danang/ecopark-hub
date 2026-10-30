@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { login } from '../api/auth.api';
@@ -50,6 +51,16 @@ describe('LoginForm', () => {
       await screen.findByText('Mã số thuế không hợp lệ.'),
     ).toBeInTheDocument();
     expect(loginMock).not.toHaveBeenCalled();
+  });
+
+  it('switches to the staff email form when the staff tab is selected', async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.click(screen.getByRole('tab', { name: 'Cán bộ' }));
+
+    expect(await screen.findByLabelText('Email')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Mã số thuế')).not.toBeInTheDocument();
   });
 
   it('navigates to the role home after a successful login', async () => {

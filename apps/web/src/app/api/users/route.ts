@@ -6,35 +6,44 @@ import {
   userListResponseSchema,
 } from '@/features/users/schemas';
 import { ApiError } from '@/lib/api/errors';
-import { serverFetch } from '@/lib/api/server';
+import { serverFetch, serverFetchPaginated } from '@/lib/api/server';
 import { errorResponse } from '@/lib/api/to-error-response';
-import { getSession } from '@/lib/auth/session';
+import { getSession, requireAuthenticatedSession } from '@/lib/auth/session';
 
-async function session() {
-  const result = await getSession();
-  if (result.status !== 'authenticated' || result.user.role !== 'admin')
+async function adminSession() {
+  const current = requireAuthenticatedSession(await getSession());
+  if (current.user.role !== 'admin')
     throw new ApiError({
       status: 403,
       code: 'FORBIDDEN',
       message: 'Bạn không có quyền quản lý người dùng.',
     });
-  return result;
+  return current;
 }
 export async function GET(request: Request) {
   try {
-    const current = await session();
-    const data = await serverFetch(`/users${new URL(request.url).search}`, {
-      token: current.accessToken,
-      schema: userListResponseSchema,
+    const current = await adminSession();
+    const { data, pagination, meta } = await serverFetchPaginated(
+      `/users${new URL(request.url).search}`,
+      {
+        token: current.accessToken,
+        schema: userListResponseSchema,
+      },
+    );
+    return NextResponse.json({
+      data,
+      meta: {
+        ...meta,
+        pagination,
+      },
     });
-    return NextResponse.json({ data });
   } catch (error) {
     return errorResponse(error);
   }
 }
 export async function POST(request: Request) {
   try {
-    const current = await session();
+    const current = await adminSession();
     const body = createUserInputSchema.parse(
       await request.json().catch(() => null),
     );

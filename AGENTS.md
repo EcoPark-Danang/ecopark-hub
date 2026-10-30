@@ -6,6 +6,8 @@ This is a pnpm workspace orchestrated by Turborepo. Applications live in `apps/`
 
 Keep shared code in `packages/`, never import across package boundaries with relative paths, and use `@ecopark-hub/<name>` plus `workspace:*` for internal dependencies. Node.js 22, pnpm 12, TypeScript, Turborepo, ESLint, and Prettier are confirmed foundation choices. The API runtime is NestJS ESM; the dashboard is Next.js 16 App Router; PostgreSQL with Prisma 7 is confirmed for the API. See [docs/architecture.md](docs/architecture.md) for module boundaries.
 
+For API mutations, follow [docs/api/transactions-and-audit.md](docs/api/transactions-and-audit.md): repository-owned transactions must persist the domain mutation and its audit record atomically; external mail/provider side effects stay outside database transactions and use [docs/api/email-delivery.md](docs/api/email-delivery.md). Mail transport must be explicit; local/test uses in-memory and live uses Resend with an outbox idempotency key.
+
 ## Build, Test, and Development Commands
 
 Use Node.js 22+ and pnpm 12+ (`corepack enable`, then `pnpm install`). From the repository root:

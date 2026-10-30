@@ -1,6 +1,11 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 import {
@@ -16,10 +21,13 @@ export function useUsers(params?: {
   search?: string;
   status?: string;
   role?: string;
+  page?: number;
+  limit?: number;
 }) {
   return useQuery({
     queryKey: [...USERS_QUERY_KEY, params],
     queryFn: () => fetchUsers(params),
+    placeholderData: keepPreviousData,
   });
 }
 function invalidate(queryClient: ReturnType<typeof useQueryClient>) {

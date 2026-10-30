@@ -6,6 +6,8 @@ import { AccountTokensModule } from '@modules/account-tokens/index.js';
 import { JwtAuthGuard } from '@shared/auth/jwt-auth.guard.js';
 
 import { AuthController } from './auth.controller.js';
+import { AuthMapper } from './auth.mapper.js';
+import { AuthRepository } from './auth.repository.js';
 import { AuthService } from './auth.service.js';
 import { PasswordService } from './password.service.js';
 
@@ -24,7 +26,13 @@ import { PasswordService } from './password.service.js';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, PasswordService, JwtAuthGuard],
+  providers: [
+    AuthService,
+    PasswordService,
+    AuthRepository,
+    AuthMapper,
+    JwtAuthGuard,
+  ],
   exports: [AuthService, PasswordService, JwtModule, JwtAuthGuard],
 })
 export class AuthModule {}

@@ -19,6 +19,7 @@ import { JwtAuthGuard } from '@shared/auth/jwt-auth.guard.js';
 import { Roles } from '@shared/auth/roles.decorator.js';
 import { RolesGuard } from '@shared/auth/roles.guard.js';
 import { envelope } from '@shared/dto/api-response.js';
+import { offsetPaginationQuerySchema } from '@shared/pagination/pagination-query.dto.js';
 
 import { UsersService } from './users.service.js';
 
@@ -46,13 +47,20 @@ export class UsersController {
     const search = url.searchParams.get('search');
     const role = url.searchParams.get('role');
     const status = url.searchParams.get('status');
+    const pagination = offsetPaginationQuerySchema.parse({
+      page: url.searchParams.get('page') ?? undefined,
+      limit: url.searchParams.get('limit') ?? undefined,
+    });
     return this.users
       .findAll({
         ...(search ? { search } : {}),
         ...(role ? { role } : {}),
         ...(status ? { status } : {}),
+        ...pagination,
       })
-      .then(envelope);
+      .then(({ pagination: meta, ...data }) =>
+        envelope(data, { pagination: meta }),
+      );
   }
 
   @Post()
@@ -75,7 +83,12 @@ export class UsersController {
   }
 
   @Patch(':id/disable')
-  disable(@Param('id', ParseIntPipe) id: number) {
-    return this.users.disable(id).then(envelope);
+  disable(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    const actorId = request.user?.sub;
+    if (!actorId) throw new Error('Authenticated user is missing.');
+    return this.users.disable(id, actorId).then(envelope);
   }
 }

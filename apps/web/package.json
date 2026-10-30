@@ -52,6 +52,7 @@
     "eslint": "catalog:",
     "jsdom": "catalog:",
     "msw": "catalog:",
+    "postcss": "catalog:",
     "prettier": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",

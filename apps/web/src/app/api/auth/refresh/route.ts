@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 import { refreshAuthSession } from '@/features/auth/server';
+import { ApiError } from '@/lib/api/errors';
 import { errorResponse } from '@/lib/api/to-error-response';
 import { safeNext } from '@/lib/auth/safe-next';
 import { roleHome } from '@/types/role';
@@ -25,7 +26,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return NextResponse.redirect(new URL(destination, request.url), {
       status: 307,
     });
-  } catch {
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 401) {
+      return errorResponse(error);
+    }
+
     const loginUrl = new URL('/dang-nhap', request.url);
 
     if (next) {

@@ -1,6 +1,7 @@
 import { HttpResponse, http } from 'msw';
 
 import { getZoneName } from '@/config/zones';
+import { buildClientPaginationMeta } from '@/lib/api/pagination';
 
 import { mockBusinesses } from '../fixtures/businesses';
 
@@ -51,11 +52,23 @@ export const businessesHandlers = [
       ).length,
     };
 
+    const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
+    const limit = Math.min(
+      100,
+      Math.max(1, Number(url.searchParams.get('limit')) || 20),
+    );
+    const skip = (page - 1) * limit;
+    const paginatedItems = filtered.slice(skip, skip + limit);
+    const pagination = buildClientPaginationMeta(total, { page, limit });
+
     return HttpResponse.json({
       data: {
-        items: filtered,
+        items: paginatedItems,
         total,
         stats,
+      },
+      meta: {
+        pagination,
       },
     });
   }),

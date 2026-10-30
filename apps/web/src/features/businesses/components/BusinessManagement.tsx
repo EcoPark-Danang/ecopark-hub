@@ -7,6 +7,10 @@ import Link from 'next/link';
 import { Plus, RefreshCw, Send, X } from 'lucide-react';
 
 import { PageHeader } from '@/components/shared/PageHeader';
+import {
+  DataTablePagination,
+  useDataTablePagination,
+} from '@/components/shared/data-table';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
@@ -29,6 +33,11 @@ export function BusinessManagement() {
   const [zoneId, setZoneId] = useState('all');
   const [status, setStatus] = useState('all');
 
+  // Pagination state
+  const { page, limit, setPage, setLimit, resetPage } = useDataTablePagination({
+    defaultLimit: 20,
+  });
+
   // Selection state for bulk operations
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
 
@@ -45,6 +54,8 @@ export function BusinessManagement() {
     search: search || undefined,
     zoneId: zoneId !== 'all' ? Number(zoneId) : undefined,
     status: status !== 'all' ? status : undefined,
+    page,
+    limit,
   });
 
   const sendInvitationMutation = useSendInvitation();
@@ -61,6 +72,20 @@ export function BusinessManagement() {
       },
     [data?.stats],
   );
+
+  // Reset page when filters change
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+    resetPage();
+  };
+  const handleZoneIdChange = (value: string) => {
+    setZoneId(value);
+    resetPage();
+  };
+  const handleStatusChange = (value: string) => {
+    setStatus(value);
+    resetPage();
+  };
 
   // Toggle selection
   const handleToggleSelectAll = () => {
@@ -147,62 +172,46 @@ export function BusinessManagement() {
         <BusinessStatsCards
           stats={stats}
           selectedStatus={status}
-          onSelectStatusAction={(s) => setStatus(s)}
+          onSelectStatusAction={(s) => handleStatusChange(s)}
         />
       )}
 
       <BusinessFilters
         search={search}
-        onSearchChangeAction={setSearch}
+        onSearchChangeAction={handleSearchChange}
         zoneId={zoneId}
-        onZoneIdChangeAction={setZoneId}
+        onZoneIdChangeAction={handleZoneIdChange}
         status={status}
-        onStatusChangeAction={setStatus}
+        onStatusChangeAction={handleStatusChange}
         onResetAction={() => {
           setSearch('');
           setZoneId('all');
           setStatus('all');
+          resetPage();
         }}
       />
 
-      {isLoading ? (
-        <div className="space-y-2">
-          {Array.from({ length: 5 }).map((_, index) => (
-            <Skeleton
-              key={`row-skeleton-${index}`}
-              className="h-16 w-full rounded-lg"
-            />
-          ))}
-        </div>
-      ) : isError ? (
-        <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-8 text-center text-destructive">
-          <p className="font-semibold">
-            Không thể tải dữ liệu danh sách doanh nghiệp.
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => void refetch()}
-            className="mt-3"
-          >
-            Thử lại
-          </Button>
-        </div>
-      ) : (
-        <BusinessTable
-          businesses={businesses}
-          selectedIds={selectedIds}
-          onToggleSelectAllAction={handleToggleSelectAll}
-          onToggleSelectRowAction={handleToggleSelectRow}
-          onRowClickAction={(business) =>
-            setSelectedBusinessForDrawer(business)
-          }
-          onSendInvitationClickAction={(business) =>
-            setBusinessToInvite(business)
-          }
-        />
-      )}
+      <BusinessTable
+        businesses={businesses}
+        selectedIds={selectedIds}
+        isLoading={isLoading}
+        isFetching={isFetching}
+        isError={isError}
+        onRetryAction={() => void refetch()}
+        onToggleSelectAllAction={handleToggleSelectAll}
+        onToggleSelectRowAction={handleToggleSelectRow}
+        onRowClickAction={(business) => setSelectedBusinessForDrawer(business)}
+        onSendInvitationClickAction={(business) =>
+          setBusinessToInvite(business)
+        }
+      />
+
+      <DataTablePagination
+        pagination={data?.pagination}
+        onPageChange={setPage}
+        onLimitChange={setLimit}
+        isLoading={isFetching}
+      />
 
       {selectedIds.length > 0 ? (
         <div className="fixed bottom-6 left-1/2 z-40 -translate-x-1/2 flex items-center gap-3 rounded-full border bg-background/95 px-5 py-2.5 shadow-2xl backdrop-blur-md animate-in fade-in-0 slide-in-from-bottom-4">

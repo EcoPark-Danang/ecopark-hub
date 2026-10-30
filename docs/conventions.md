@@ -51,6 +51,9 @@ Always import internal monorepo packages using their workspace package name. Nev
   `@Body({ schema })`, `@Query({ schema })`, and `@Param({ schema })`.
 - All Prisma access goes through a module repository; services do not import
   `PrismaService`.
+- Mutations that require audit records must persist the mutation and audit in
+  the same repository-owned transaction. Follow
+  [api/transactions-and-audit.md](api/transactions-and-audit.md).
 - Import another module only through `@modules/<feature>/index.js`; never deep
   import.
 - Follow the mandatory pagination contract in

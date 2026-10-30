@@ -8,12 +8,20 @@ import { JwtAuthGuard } from '@shared/auth/jwt-auth.guard.js';
 import { RolesGuard } from '@shared/auth/roles.guard.js';
 
 import { BusinessesController } from './businesses.controller.js';
+import { BusinessesMapper } from './businesses.mapper.js';
+import { BusinessesRepository } from './businesses.repository.js';
 import { BusinessesService } from './businesses.service.js';
 
 @Module({
   imports: [AccountTokensModule, MailModule, AuthModule, ConfigModule],
   controllers: [BusinessesController],
-  providers: [BusinessesService, JwtAuthGuard, RolesGuard],
+  providers: [
+    BusinessesService,
+    BusinessesRepository,
+    BusinessesMapper,
+    JwtAuthGuard,
+    RolesGuard,
+  ],
   exports: [BusinessesService],
 })
 export class BusinessesModule {}
