@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { INVITATION_EXPIRY_HOURS } from '@/config/invitation';
+
 import type { Business } from '../types';
 import { SendInvitationDialog } from './SendInvitationDialog';
 
@@ -20,7 +22,7 @@ const mockBusiness: Business = {
 };
 
 describe('SendInvitationDialog', () => {
-  it('renders business information and 72h note', () => {
+  it('renders business information and the expiry note', () => {
     const onConfirm = vi.fn();
     const onOpenChange = vi.fn();
 
@@ -38,7 +40,12 @@ describe('SendInvitationDialog', () => {
     expect(screen.getByText('info@tanapackaging.com')).toBeInTheDocument();
     expect(screen.getByText('Khu công nghiệp Hòa Khánh')).toBeInTheDocument();
     expect(
-      screen.getByText(/Thời hạn hiệu lực của liên kết: 72 giờ/i),
+      screen.getByText(
+        new RegExp(
+          `Thời hạn hiệu lực của liên kết: ${INVITATION_EXPIRY_HOURS} giờ`,
+          'i',
+        ),
+      ),
     ).toBeInTheDocument();
   });
 

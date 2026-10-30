@@ -1,10 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { INVITATION_EXPIRY_HOURS } from '@/config/invitation';
+
 import { CreateUserDialog } from './CreateUserDialog';
 
 describe('CreateUserDialog', () => {
-  it('renders all fields and 72h notice', () => {
+  it('renders all fields and the expiry notice', () => {
     render(
       <CreateUserDialog
         open={true}
@@ -23,7 +25,12 @@ describe('CreateUserDialog', () => {
       screen.getByLabelText(/Vai trò trong hệ thống/i),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Thời hạn hiệu lực của liên kết: 72 giờ/i),
+      screen.getByText(
+        new RegExp(
+          `Thời hạn hiệu lực của liên kết: ${INVITATION_EXPIRY_HOURS} giờ`,
+          'i',
+        ),
+      ),
     ).toBeInTheDocument();
   });
 

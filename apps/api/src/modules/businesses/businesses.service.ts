@@ -7,6 +7,7 @@ import { EmailDeliveryService } from '@infrastructure/mail/email-delivery.servic
 import { MailTemplateService } from '@infrastructure/mail/mail-template.service.js';
 import { mailIdempotencyKey } from '@infrastructure/mail/mailer.js';
 import { AccountTokensService } from '@modules/account-tokens/index.js';
+import { getInvitationExpiryHours } from '@shared/invitation/invitation.config.js';
 import { buildOffsetPaginationMeta } from '@shared/pagination/pagination.helpers.js';
 
 import { BusinessesMapper } from './businesses.mapper.js';
@@ -80,10 +81,11 @@ export class BusinessesService {
         status: 'invited',
         businessId: business.id,
       }));
+    const expiresInHours = getInvitationExpiryHours(this.config);
     const token = await this.accountTokens.issueActivationToken(
       user.id,
       actorId,
-      new Date(Date.now() + 72 * 60 * 60 * 1000),
+      new Date(Date.now() + expiresInHours * 60 * 60 * 1000),
     );
 
     const webOrigin =
@@ -92,7 +94,7 @@ export class BusinessesService {
     const template = this.mailTemplates.renderWelcome({
       name: business.name,
       activationUrl,
-      expiresInHours: 72,
+      expiresInHours,
     });
     await this.mailer.send({
       to: business.email ?? user.email,

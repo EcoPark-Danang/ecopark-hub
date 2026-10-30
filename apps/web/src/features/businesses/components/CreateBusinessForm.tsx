@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { INVITATION_EXPIRY_HOURS } from '@/config/invitation';
 import { INDUSTRIAL_ZONES } from '@/config/zones';
 
 import {
@@ -336,7 +337,7 @@ export function CreateBusinessForm() {
                 ) : (
                   <p className="text-[11px] text-muted-foreground">
                     Dùng để nhận thư kích hoạt tài khoản Ecopark Hub (hiệu lực
-                    72 giờ).
+                    {INVITATION_EXPIRY_HOURS} giờ).
                   </p>
                 )}
               </div>

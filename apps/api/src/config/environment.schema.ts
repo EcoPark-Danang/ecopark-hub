@@ -22,6 +22,7 @@ export const environmentSchema = z
       .positive()
       .default(2_592_000),
     AUTH_LOCKOUT_MINUTES: z.coerce.number().int().positive().default(15),
+    INVITATION_EXPIRY_HOURS: z.coerce.number().int().positive().default(240),
     MAIL_TRANSPORT: z.enum(['in-memory', 'resend']).default('in-memory'),
     RESEND_API_KEY: z.string().min(1).optional(),
     RESEND_FROM: z.email().default('onboarding@resend.dev'),

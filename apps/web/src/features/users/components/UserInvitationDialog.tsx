@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { INVITATION_EXPIRY_HOURS } from '@/config/invitation';
 
 import type { ManagedUser } from '../types';
 
@@ -78,7 +79,7 @@ export function UserInvitationDialog({
           <Clock className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
           <div className="space-y-1 leading-relaxed">
             <p className="font-semibold text-amber-900 dark:text-amber-300">
-              Liên kết mới có hiệu lực trong 72 giờ
+              Liên kết mới có hiệu lực trong {INVITATION_EXPIRY_HOURS} giờ
             </p>
             <p className="text-muted-foreground dark:text-amber-200/80">
               Liên kết kích hoạt cũ sẽ tự động bị hủy hiệu lực sau khi gửi lại.
@@ -86,7 +87,7 @@ export function UserInvitationDialog({
           </div>
         </div>
 
-        <DialogFooter className="gap-2 pt-2 sm:gap-0">
+        <DialogFooter className="gap-2 pt-2">
           <DialogClose asChild>
             <Button type="button" variant="outline" disabled={isPending}>
               Hủy bỏ

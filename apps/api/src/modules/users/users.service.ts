@@ -8,6 +8,7 @@ import { mailIdempotencyKey } from '@infrastructure/mail/mailer.js';
 import { AccountTokensService } from '@modules/account-tokens/index.js';
 import { AppError } from '@shared/errors/app-error.js';
 import { ErrorCode } from '@shared/errors/error-code.js';
+import { getInvitationExpiryHours } from '@shared/invitation/invitation.config.js';
 import { buildOffsetPaginationMeta } from '@shared/pagination/pagination.helpers.js';
 
 import { UsersMapper } from './users.mapper.js';
@@ -170,10 +171,11 @@ export class UsersService {
 
   private async sendInvitation(userId: number, actorId: number) {
     const user = await this.usersRepository.findById(userId);
+    const expiresInHours = getInvitationExpiryHours(this.config);
     const token = await this.accountTokens.issueActivationToken(
       user.id,
       actorId,
-      new Date(Date.now() + 72 * 60 * 60 * 1000),
+      new Date(Date.now() + expiresInHours * 60 * 60 * 1000),
     );
     const webOrigin =
       this.config.get<string>('WEB_ORIGIN') ?? 'http://localhost:3001';
@@ -181,7 +183,7 @@ export class UsersService {
     const template = this.mailTemplates.renderWelcome({
       name: user.fullName,
       activationUrl,
-      expiresInHours: 72,
+      expiresInHours,
     });
     await this.mailer.send({
       to: user.email,

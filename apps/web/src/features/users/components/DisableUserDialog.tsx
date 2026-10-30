@@ -98,7 +98,7 @@ export function DisableUserDialog({
           </div>
         </div>
 
-        <DialogFooter className="gap-2 pt-2 sm:gap-0">
+        <DialogFooter className="gap-2 pt-2">
           <DialogClose asChild>
             <Button type="button" variant="outline" disabled={isPending}>
               Hủy bỏ

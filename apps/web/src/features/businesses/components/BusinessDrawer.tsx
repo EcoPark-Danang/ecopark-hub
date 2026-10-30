@@ -22,6 +22,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
+import { INVITATION_EXPIRY_HOURS } from '@/config/invitation';
 
 import type { Business } from '../types';
 import { BusinessStatusBadge } from './BusinessStatusBadge';
@@ -109,8 +110,8 @@ export function BusinessDrawer({
               <>
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   {business.invitationStatus === 'invited'
-                    ? 'Đã gửi email kích hoạt. Đang chờ doanh nghiệp thiết lập mật khẩu trong vòng 72 giờ.'
-                    : 'Liên kết kích hoạt đã hết hạn quá 72 giờ. Cần gửi lại liên kết mới cho doanh nghiệp.'}
+                    ? `Đã gửi email kích hoạt. Đang chờ doanh nghiệp thiết lập mật khẩu trong vòng ${INVITATION_EXPIRY_HOURS} giờ.`
+                    : `Liên kết kích hoạt đã hết hạn quá ${INVITATION_EXPIRY_HOURS} giờ. Cần gửi lại liên kết mới cho doanh nghiệp.`}
                 </p>
                 <Button
                   type="button"
