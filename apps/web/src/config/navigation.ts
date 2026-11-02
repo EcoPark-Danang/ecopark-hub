@@ -90,7 +90,7 @@ export function getPageTitle(pathname: string): string {
 
 export type BreadcrumbItem = {
   label: string;
-  href?: string;
+  href?: NavItem['href'];
 };
 
 export function getBreadcrumbs(pathname: string): BreadcrumbItem[] {

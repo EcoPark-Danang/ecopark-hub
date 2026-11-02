@@ -2,28 +2,20 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 import { ACCESS_COOKIE, REFRESH_COOKIE } from '@/lib/auth/cookie-names';
-
-const AUTH_PATHS = ['/dang-nhap', '/dang-ky'] as const;
-const PROTECTED_PATHS = ['/quan-tri', '/doanh-nghiep'] as const;
+import { resolveProxyAuth } from '@/lib/auth/proxy-auth';
 
 export function proxy(request: NextRequest): NextResponse {
   const { pathname, search } = request.nextUrl;
-  const accessCookie = request.cookies.get(ACCESS_COOKIE)?.value;
-  const refreshCookie = request.cookies.get(REFRESH_COOKIE)?.value;
-  const hasSessionCookie = Boolean(accessCookie || refreshCookie);
-  const isAuthPath = AUTH_PATHS.some((path) => pathname === path);
-  const isProtectedPath = PROTECTED_PATHS.some(
-    (path) => pathname === path || pathname.startsWith(`${path}/`),
-  );
 
-  if (isAuthPath && hasSessionCookie) {
-    return NextResponse.redirect(new URL('/', request.url));
-  }
+  const authResult = resolveProxyAuth({
+    pathname,
+    search,
+    accessToken: request.cookies.get(ACCESS_COOKIE)?.value,
+    refreshToken: request.cookies.get(REFRESH_COOKIE)?.value,
+  });
 
-  if (isProtectedPath && !hasSessionCookie) {
-    const loginUrl = new URL('/dang-nhap', request.url);
-    loginUrl.searchParams.set('next', `${pathname}${search}`);
-    return NextResponse.redirect(loginUrl);
+  if (authResult.type === 'redirect') {
+    return NextResponse.redirect(new URL(authResult.destination, request.url));
   }
 
   const requestHeaders = new Headers(request.headers);

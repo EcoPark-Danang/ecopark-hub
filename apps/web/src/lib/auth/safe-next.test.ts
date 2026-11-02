@@ -20,6 +20,5 @@ describe('safeNext', () => {
     expect(safeNext('')).toBeNull();
     expect(safeNext('/api/auth/logout')).toBeNull();
     expect(safeNext('/dang-nhap')).toBeNull();
-    expect(safeNext('/dang-ky')).toBeNull();
   });
 });

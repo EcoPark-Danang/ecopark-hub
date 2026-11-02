@@ -1,15 +1,15 @@
-import { redirect } from 'next/navigation';
-
+import { SessionUnavailable } from '@/components/shared/SessionUnavailable';
 import { Skeleton } from '@/components/ui/skeleton';
-import { getSession } from '@/lib/auth/session';
+import { getCurrentUser } from '@/lib/auth/current-user';
 
 import { getBusinessPortal } from '../api/business-profile.server';
 import { BusinessOnboardingForm } from './BusinessOnboardingForm';
 
 export async function BusinessOnboarding() {
-  const session = await getSession();
-  if (session.status !== 'authenticated') {
-    redirect('/dang-nhap');
+  const session = await getCurrentUser();
+
+  if (session.status === 'unavailable') {
+    return <SessionUnavailable />;
   }
 
   const business = await getBusinessPortal(session.accessToken);

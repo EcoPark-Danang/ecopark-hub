@@ -1,38 +1,14 @@
 import type { ReactNode } from 'react';
+import { Suspense } from 'react';
 
-import { redirect } from 'next/navigation';
+import { AuthenticatedAppShell } from '@/features/auth/components/AuthenticatedAppShell';
 
-import { AppShell } from '@/components/layout/AppShell';
-import { loginPath, routeRedirect } from '@/lib/auth/guards';
-import { getRequestPath } from '@/lib/auth/request-path';
-import { getSession } from '@/lib/auth/session';
+import ProtectedLoading from './loading';
 
-export default async function ProtectedLayout({
-  children,
-}: {
-  children: ReactNode;
-}) {
-  const path = await getRequestPath();
-  const pathname = path.split('?')[0] ?? path;
-  const session = await getSession();
-
-  if (session.status === 'anonymous') {
-    redirect(loginPath(path));
-  }
-
-  if (session.status === 'expired') {
-    redirect(`/api/auth/refresh?next=${encodeURIComponent(path)}`);
-  }
-
-  const redirectTo = routeRedirect(
-    session.user.role,
-    pathname,
-    session.user.onboardingRequired,
+export default function ProtectedLayout({ children }: { children: ReactNode }) {
+  return (
+    <Suspense fallback={<ProtectedLoading />}>
+      <AuthenticatedAppShell>{children}</AuthenticatedAppShell>
+    </Suspense>
   );
-
-  if (redirectTo) {
-    redirect(redirectTo);
-  }
-
-  return <AppShell user={session.user}>{children}</AppShell>;
 }

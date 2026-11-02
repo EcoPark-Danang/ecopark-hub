@@ -24,22 +24,22 @@ export function BrandMark({
       {compact ? (
         <span className="relative size-10 shrink-0 overflow-hidden">
           <Image
-            src="/ecopark-light-logo.png"
+            src="/logo-light.png"
             alt="Ecopark Innovation Hub"
-            width={229}
-            height={86}
+            width={291}
+            height={283}
             sizes="40px"
             loading="eager"
-            className="absolute left-0 top-1/2 max-w-none -translate-y-[35%] dark:hidden"
+            className="size-full object-contain dark:hidden"
           />
           <Image
-            src="/ecopark-dark-logo.png"
+            src="/logo-dark.png"
             alt="Ecopark Innovation Hub"
-            loading="eager"
-            width={229}
-            height={86}
+            width={289}
+            height={283}
             sizes="40px"
-            className="absolute left-0 top-1/2 hidden max-w-none -translate-y-[35%] dark:block"
+            loading="eager"
+            className="hidden size-full object-contain dark:block"
           />
         </span>
       ) : (

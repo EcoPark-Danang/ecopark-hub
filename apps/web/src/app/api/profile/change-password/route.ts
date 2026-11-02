@@ -3,21 +3,13 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { changePasswordSchema } from '@/features/profile/contracts';
-import { ApiError } from '@/lib/api/errors';
 import { serverFetch } from '@/lib/api/server';
 import { errorResponse } from '@/lib/api/to-error-response';
-import { getSession } from '@/lib/auth/session';
+import { getSession, requireAuthenticatedSession } from '@/lib/auth/session';
 
 export async function POST(request: Request): Promise<NextResponse> {
   try {
-    const session = await getSession();
-    if (session.status !== 'authenticated') {
-      throw new ApiError({
-        status: 401,
-        code: 'UNAUTHORIZED',
-        message: 'Bạn cần đăng nhập để tiếp tục.',
-      });
-    }
+    const session = requireAuthenticatedSession(await getSession());
     const body = changePasswordSchema.parse(
       await request.json().catch(() => null),
     );

@@ -100,6 +100,16 @@ export const authHandlers = [
   http.get(`${API}/auth/me`, ({ request }) => {
     const token = request.headers.get('Authorization')?.replace('Bearer ', '');
 
+    if (token === 'throttled-token') {
+      return HttpResponse.json(
+        {
+          statusCode: 429,
+          message: 'ThrottlerException: Too Many Requests',
+        },
+        { status: 429, headers: { 'Retry-After': '5' } },
+      );
+    }
+
     if (!token) {
       return unauthorized();
     }

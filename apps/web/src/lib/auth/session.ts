@@ -1,3 +1,5 @@
+import { cache } from 'react';
+
 import 'server-only';
 
 import { ApiError } from '@/lib/api/errors';
@@ -10,7 +12,8 @@ import { readAccessToken, readRefreshToken } from './cookies';
 export type SessionState =
   | { status: 'authenticated'; user: SessionUser; accessToken: string }
   | { status: 'anonymous' }
-  | { status: 'expired' };
+  | { status: 'expired' }
+  | { status: 'unavailable' };
 
 export type AuthenticatedSession = Extract<
   SessionState,
@@ -20,6 +23,15 @@ export type AuthenticatedSession = Extract<
 export function requireAuthenticatedSession(
   state: SessionState,
 ): AuthenticatedSession {
+  if (state.status === 'unavailable') {
+    throw new ApiError({
+      status: 503,
+      code: 'SERVICE_UNAVAILABLE',
+      message:
+        'Không thể xác thực phiên đăng nhập lúc này. Vui lòng thử lại sau.',
+    });
+  }
+
   if (state.status !== 'authenticated') {
     throw new ApiError({
       status: 401,
@@ -31,7 +43,7 @@ export function requireAuthenticatedSession(
   return state;
 }
 
-export async function getSession(): Promise<SessionState> {
+export const getSession = cache(async (): Promise<SessionState> => {
   const [accessToken, refreshToken] = await Promise.all([
     readAccessToken(),
     readRefreshToken(),
@@ -49,10 +61,16 @@ export async function getSession(): Promise<SessionState> {
 
     return { status: 'authenticated', user, accessToken };
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401) {
-      return { status: 'expired' };
+    if (error instanceof ApiError) {
+      if (error.status === 401) {
+        return { status: 'expired' };
+      }
+
+      if (error.status === 429 || error.status >= 500) {
+        return { status: 'unavailable' };
+      }
     }
 
     throw error;
   }
-}
+});

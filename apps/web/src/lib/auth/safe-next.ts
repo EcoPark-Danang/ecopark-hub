@@ -1,4 +1,4 @@
-const BLOCKED_PREFIXES = ['/api', '/dang-nhap', '/dang-ky'] as const;
+const BLOCKED_PREFIXES = ['/api', '/dang-nhap'] as const;
 
 export function safeNext(value: string | null | undefined): string | null {
   if (!value || !value.startsWith('/') || value.startsWith('//')) {
