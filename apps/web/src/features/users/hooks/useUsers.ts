@@ -11,10 +11,12 @@ import { toast } from 'sonner';
 import {
   createUser,
   disableUser,
+  enableUser,
   fetchUsers,
   resendUserInvitation,
+  updateUser,
 } from '../api/users.api';
-import type { CreateUserInput } from '../schemas';
+import type { CreateUserInput, UpdateUserInput } from '../schemas';
 
 export const USERS_QUERY_KEY = ['users'] as const;
 export function useUsers(params?: {
@@ -50,6 +52,22 @@ export function useCreateUser() {
       }),
   });
 }
+export function useUpdateUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: number; input: UpdateUserInput }) =>
+      updateUser(id, input),
+    onSuccess: () => {
+      toast.success('Đã cập nhật người dùng');
+      invalidate(queryClient);
+    },
+    onError: (error) =>
+      toast.error('Không thể cập nhật người dùng', {
+        description:
+          error instanceof Error ? error.message : 'Vui lòng thử lại.',
+      }),
+  });
+}
 export function useResendUserInvitation() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -75,6 +93,21 @@ export function useDisableUser() {
     },
     onError: (error) =>
       toast.error('Không thể vô hiệu hóa tài khoản', {
+        description:
+          error instanceof Error ? error.message : 'Vui lòng thử lại.',
+      }),
+  });
+}
+export function useEnableUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => enableUser(id),
+    onSuccess: () => {
+      toast.success('Đã kích hoạt lại tài khoản');
+      invalidate(queryClient);
+    },
+    onError: (error) =>
+      toast.error('Không thể kích hoạt lại tài khoản', {
         description:
           error instanceof Error ? error.message : 'Vui lòng thử lại.',
       }),

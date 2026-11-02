@@ -23,12 +23,18 @@ import {
 import {
   useCreateUser,
   useDisableUser,
+  useEnableUser,
   useResendUserInvitation,
+  useUpdateUser,
   useUsers,
 } from '../hooks/useUsers';
+import type { UpdateUserInput } from '../schemas';
 import type { ManagedUser } from '../types';
 import { CreateUserDialog } from './CreateUserDialog';
 import { DisableUserDialog } from './DisableUserDialog';
+import { EditUserDialog } from './EditUserDialog';
+import { EnableUserDialog } from './EnableUserDialog';
+import { UserDrawer } from './UserDrawer';
 import { UserInvitationDialog } from './UserInvitationDialog';
 
 export function UserManagement() {
@@ -36,8 +42,11 @@ export function UserManagement() {
   const [status, setStatus] = useState('all');
   const [role, setRole] = useState('all');
   const [open, setOpen] = useState(false);
+  const [selectedUserId, setSelectedUserId] = useState<number | null>(null);
+  const [userToEdit, setUserToEdit] = useState<ManagedUser | null>(null);
   const [userToInvite, setUserToInvite] = useState<ManagedUser | null>(null);
   const [userToDisable, setUserToDisable] = useState<ManagedUser | null>(null);
+  const [userToEnable, setUserToEnable] = useState<ManagedUser | null>(null);
 
   const { page, limit, setPage, setLimit, resetPage } = useDataTablePagination({
     defaultLimit: 20,
@@ -51,10 +60,13 @@ export function UserManagement() {
     limit,
   });
   const create = useCreateUser();
+  const update = useUpdateUser();
   const resend = useResendUserInvitation();
   const disable = useDisableUser();
+  const enable = useEnableUser();
 
   const users = query.data?.items ?? [];
+  const selectedUser = users.find((user) => user.id === selectedUserId) ?? null;
   const stats = query.data?.stats ?? {
     total: 0,
     invited: 0,
@@ -143,6 +155,7 @@ export function UserManagement() {
               <Button
                 size="sm"
                 variant="outline"
+                className="border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 hover:text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300 dark:hover:bg-amber-950/50 dark:hover:text-amber-200"
                 onClick={(e) => {
                   e.stopPropagation();
                   setUserToInvite(user);
@@ -156,6 +169,7 @@ export function UserManagement() {
               <Button
                 size="icon-sm"
                 variant="ghost"
+                className="text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950/40 dark:hover:text-red-300"
                 aria-label={`Vô hiệu hóa ${user.fullName}`}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -266,6 +280,7 @@ export function UserManagement() {
         emptyDescription="Thử thay đổi bộ lọc hoặc mời tài khoản mới."
         emptyIcon={Users}
         skeletonRowCount={5}
+        onRowClick={(user) => setSelectedUserId(user.id)}
       />
 
       <DataTablePagination
@@ -285,6 +300,46 @@ export function UserManagement() {
         }}
         isPending={create.isPending}
       />
+      <UserDrawer
+        user={selectedUser}
+        open={Boolean(selectedUser)}
+        onOpenChangeAction={(isOpen) => {
+          if (!isOpen) setSelectedUserId(null);
+        }}
+        onEditClickAction={(user) => {
+          setSelectedUserId(null);
+          setUserToEdit(user);
+        }}
+        onResendInvitationClickAction={(user) => {
+          setSelectedUserId(null);
+          setUserToInvite(user);
+        }}
+        onDisableClickAction={(user) => {
+          setSelectedUserId(null);
+          setUserToDisable(user);
+        }}
+        onEnableClickAction={(user) => {
+          setSelectedUserId(null);
+          setUserToEnable(user);
+        }}
+      />
+      {userToEdit ? (
+        <EditUserDialog
+          key={userToEdit.id}
+          user={userToEdit}
+          open={true}
+          onOpenChangeAction={(isOpen) => {
+            if (!isOpen) setUserToEdit(null);
+          }}
+          onSubmitAction={(data: UpdateUserInput) => {
+            update.mutate(
+              { id: userToEdit.id, input: data },
+              { onSuccess: () => setUserToEdit(null) },
+            );
+          }}
+          isPending={update.isPending}
+        />
+      ) : null}
       <UserInvitationDialog
         user={userToInvite}
         open={Boolean(userToInvite)}
@@ -310,6 +365,19 @@ export function UserManagement() {
           });
         }}
         isPending={disable.isPending}
+      />
+      <EnableUserDialog
+        user={userToEnable}
+        open={Boolean(userToEnable)}
+        onOpenChangeAction={(isOpen) => {
+          if (!isOpen) setUserToEnable(null);
+        }}
+        onConfirmAction={(user) => {
+          enable.mutate(user.id, {
+            onSuccess: () => setUserToEnable(null),
+          });
+        }}
+        isPending={enable.isPending}
       />
     </div>
   );

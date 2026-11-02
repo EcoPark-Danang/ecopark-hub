@@ -9,6 +9,8 @@ describe('UsersController API Contract', () => {
   const mockUsersService = {
     findAll: vi.fn(),
     create: vi.fn(),
+    update: vi.fn(),
+    enable: vi.fn(),
     resendInvitation: vi.fn(),
     disable: vi.fn(),
   } as unknown as UsersService;
@@ -117,5 +119,76 @@ describe('UsersController API Contract', () => {
     } as unknown as Parameters<typeof controller.findAll>[0];
 
     expect(() => controller.findAll(mockRequestInvalidLimit)).toThrow();
+  });
+
+  it('validates and envelopes an admin user update', async () => {
+    vi.mocked(mockUsersService.update).mockResolvedValueOnce({
+      id: 7,
+      email: 'officer@example.com',
+      fullName: 'Tên mới',
+      role: 'officer',
+      status: 'active',
+      phone: null,
+      zoneIds: [],
+      invitedAt: null,
+      onboardedAt: null,
+      lastLoginAt: null,
+      invitationExpired: false,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    });
+
+    const result = await controller.update({ user: { sub: 1 } } as never, 7, {
+      fullName: 'Tên mới',
+      phone: null,
+      role: 'officer',
+    });
+
+    expect(mockUsersService.update).toHaveBeenCalledWith(
+      7,
+      { fullName: 'Tên mới', phone: null, role: 'officer' },
+      1,
+    );
+    expect(isEnveloped(result)).toBe(true);
+  });
+
+  it('rejects email and admin role in the update body', () => {
+    const request = { user: { sub: 1 } } as never;
+
+    expect(() =>
+      controller.update(request, 7, {
+        fullName: 'Tên mới',
+        phone: null,
+        email: 'changed@example.com',
+      }),
+    ).toThrow();
+    expect(() =>
+      controller.update(request, 7, {
+        fullName: 'Tên mới',
+        phone: null,
+        role: 'admin',
+      }),
+    ).toThrow();
+  });
+
+  it('envelopes an admin account enablement', async () => {
+    vi.mocked(mockUsersService.enable).mockResolvedValueOnce({
+      id: 7,
+      email: 'officer@example.com',
+      fullName: 'Tên cũ',
+      role: 'officer',
+      status: 'active',
+      phone: null,
+      zoneIds: [],
+      invitedAt: null,
+      onboardedAt: null,
+      lastLoginAt: null,
+      invitationExpired: false,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    });
+
+    const result = await controller.enable({ user: { sub: 1 } } as never, 7);
+
+    expect(mockUsersService.enable).toHaveBeenCalledWith(7, 1);
+    expect(isEnveloped(result)).toBe(true);
   });
 });

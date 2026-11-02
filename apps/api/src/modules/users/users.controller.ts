@@ -29,6 +29,13 @@ const createUserSchema = z.object({
   role: z.enum(['admin', 'officer', 'viewer', 'data_entry']),
   phone: z.string().trim().min(8).max(30).optional(),
 });
+const updateUserSchema = z
+  .object({
+    fullName: z.string().trim().min(2).max(200),
+    phone: z.string().trim().min(8).max(30).nullable(),
+    role: z.enum(['officer', 'viewer', 'data_entry']).optional(),
+  })
+  .strict();
 type AuthenticatedRequest = Request & { user?: { sub?: number } };
 
 @Controller('users')
@@ -72,6 +79,19 @@ export class UsersController {
       .then(envelope);
   }
 
+  @Patch(':id')
+  update(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() input: unknown,
+  ) {
+    const actorId = request.user?.sub;
+    if (!actorId) throw new Error('Authenticated user is missing.');
+    return this.users
+      .update(id, updateUserSchema.parse(input), actorId)
+      .then(envelope);
+  }
+
   @Post(':id/invitation')
   resendInvitation(
     @Req() request: AuthenticatedRequest,
@@ -80,6 +100,16 @@ export class UsersController {
     const actorId = request.user?.sub;
     if (!actorId) throw new Error('Authenticated user is missing.');
     return this.users.resendInvitation(id, actorId).then(envelope);
+  }
+
+  @Patch(':id/enable')
+  enable(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    const actorId = request.user?.sub;
+    if (!actorId) throw new Error('Authenticated user is missing.');
+    return this.users.enable(id, actorId).then(envelope);
   }
 
   @Patch(':id/disable')

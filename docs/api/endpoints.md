@@ -46,7 +46,9 @@ is active and not deleted.
 | Businesses      | `POST /businesses/:id/invitation` | Yes  | `admin`                                      |
 | Users           | `GET /users`                      | Yes  | `admin`                                      |
 | Users           | `POST /users`                     | Yes  | `admin`                                      |
+| Users           | `PATCH /users/:id`                | Yes  | `admin`                                      |
 | Users           | `POST /users/:id/invitation`      | Yes  | `admin`                                      |
+| Users           | `PATCH /users/:id/enable`         | Yes  | `admin`                                      |
 | Users           | `PATCH /users/:id/disable`        | Yes  | `admin`                                      |
 | Profile         | `GET /profile`                    | Yes  | Any active session                           |
 | Profile         | `PATCH /profile`                  | Yes  | `admin`, `officer`, `data_entry`, `business` |
@@ -58,6 +60,16 @@ is active and not deleted.
 
 Officer zone scoping is intentionally not applied yet. Officers can read all
 zones until Product defines and approves the scoped policy.
+
+`PATCH /users/:id` edits `fullName`, nullable `phone`, and the non-admin roles
+`officer`, `viewer`, or `data_entry`. Email is the login identifier and is
+read-only. The generic edit flow cannot promote a user to `admin`, change an
+existing admin's role, or disable an admin; adding an admin uses the existing
+invitation flow.
+
+`PATCH /users/:id/enable` restores a disabled user. A previously activated user
+returns to `active`; a user who never activated returns to `invited` and receives
+a fresh activation link. Existing sessions are not restored.
 
 ## Pagination
 
