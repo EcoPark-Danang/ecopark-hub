@@ -15,7 +15,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet';
-import type { Role } from '@/types/role';
+import { type Role, roleHome } from '@/types/role';
 
 type MobileNavProps = {
   role: Role;
@@ -42,7 +42,7 @@ export function MobileNav({ role }: MobileNavProps) {
           <SheetDescription className="sr-only">
             Menu điều hướng chính
           </SheetDescription>
-          <BrandMark />
+          <BrandMark href={roleHome(role)} />
         </SheetHeader>
         <NavigationLinks onNavigateAction={() => setOpen(false)} role={role} />
       </SheetContent>

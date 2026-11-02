@@ -23,7 +23,7 @@ import {
 import { getNavigation } from '@/config/navigation';
 import type { NavIcon } from '@/config/navigation';
 import { cn } from '@/lib/utils';
-import type { Role } from '@/types/role';
+import { type Role, roleHome } from '@/types/role';
 
 const ICONS = {
   building: Building,
@@ -169,7 +169,7 @@ export function AppSidebar({ role, mockEnabled }: AppSidebarProps) {
           isCollapsed ? 'justify-center' : 'justify-between',
         )}
       >
-        <BrandMark compact={isCollapsed} />
+        <BrandMark compact={isCollapsed} href={roleHome(role)} />
         {!isCollapsed && (
           <Button
             size="icon"
