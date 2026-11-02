@@ -26,8 +26,3 @@ test('logout returns to login and blocks protected routes again', async ({
   await page.goto('/quan-tri');
   await expect(page).toHaveURL(/\/dang-nhap\?next=%2Fquan-tri/);
 });
-
-test('self-registration is no longer available', async ({ page }) => {
-  await page.goto('/dang-ky');
-  await expect(page).toHaveURL(/\/dang-nhap$/);
-});

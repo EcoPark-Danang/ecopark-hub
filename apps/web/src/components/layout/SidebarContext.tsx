@@ -6,12 +6,12 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
-  useSyncExternalStore,
 } from 'react';
 
-const SIDEBAR_STORAGE_KEY = 'ecopark_sidebar_collapsed';
+import { SIDEBAR_COOKIE_NAME, SIDEBAR_STORAGE_KEY } from '@/config/sidebar';
 
 type SidebarContextType = {
   isCollapsed: boolean;
@@ -23,64 +23,50 @@ type SidebarContextType = {
 
 const SidebarContext = createContext<SidebarContextType | null>(null);
 
-// External store pattern for synchronizing with localStorage without cascading renders
-let listeners: Array<() => void> = [];
-let cachedCollapsedState = false;
-let isInitialized = false;
-
-function subscribe(listener: () => void) {
-  listeners.push(listener);
-  return () => {
-    listeners = listeners.filter((l) => l !== listener);
-  };
-}
-
-function getSnapshot(): boolean {
-  if (typeof window === 'undefined') {
-    return false;
-  }
-
-  if (!isInitialized) {
-    try {
-      const stored = localStorage.getItem(SIDEBAR_STORAGE_KEY);
-      cachedCollapsedState = stored === 'true';
-    } catch {
-      cachedCollapsedState = false;
-    }
-    isInitialized = true;
-  }
-
-  return cachedCollapsedState;
-}
-
-function getServerSnapshot(): boolean {
-  return false;
-}
-
 function setStoredCollapsed(collapsed: boolean) {
-  cachedCollapsedState = collapsed;
   try {
     localStorage.setItem(SIDEBAR_STORAGE_KEY, String(collapsed));
+    document.cookie = `${SIDEBAR_COOKIE_NAME}=${String(collapsed)}; path=/; max-age=31536000; samesite=lax`;
   } catch {
-    // Ignore localStorage errors
+    // Ignore storage errors
   }
-  listeners.forEach((listener) => listener());
 }
 
-export function SidebarProvider({ children }: { children: ReactNode }) {
-  const isCollapsed = useSyncExternalStore(
-    subscribe,
-    getSnapshot,
-    getServerSnapshot,
-  );
+export function SidebarProvider({
+  children,
+  initialCollapsed = false,
+}: {
+  children: ReactNode;
+  initialCollapsed?: boolean;
+}) {
+  const [isCollapsed, setIsCollapsed] = useState(initialCollapsed);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
 
+  useLayoutEffect(() => {
+    if (initialCollapsed) return;
+
+    try {
+      if (localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true') {
+        // Migrate the legacy localStorage preference before the first paint.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setIsCollapsed(true);
+      }
+    } catch {
+      // Ignore localStorage errors
+    }
+  }, [initialCollapsed]);
+
   const setCollapsed = useCallback((collapsed: boolean) => {
+    setIsCollapsed(collapsed);
     setStoredCollapsed(collapsed);
   }, []);
 
   const toggleSidebar = useCallback(() => {
-    setStoredCollapsed(!cachedCollapsedState);
+    setIsCollapsed((collapsed) => {
+      const nextCollapsed = !collapsed;
+      setStoredCollapsed(nextCollapsed);
+      return nextCollapsed;
+    });
   }, []);
 
   // Keyboard shortcut: Cmd+B or Ctrl+B to toggle sidebar

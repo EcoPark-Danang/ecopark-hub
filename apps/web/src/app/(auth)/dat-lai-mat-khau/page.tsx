@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+
 import type { Metadata } from 'next';
 
 import { ResetPasswordForm } from '@/features/auth/components/ResetPasswordForm';
@@ -5,7 +7,19 @@ import { previewPasswordReset } from '@/features/auth/server';
 
 export const metadata: Metadata = { title: 'Tạo mật khẩu mới' };
 
-export default async function ResetPasswordPage({
+export default function ResetPasswordPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ token?: string | string[] }>;
+}) {
+  return (
+    <Suspense fallback={<ResetPasswordForm isValid={false} token="" />}>
+      <ResetPasswordContent searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function ResetPasswordContent({
   searchParams,
 }: {
   searchParams: Promise<{ token?: string | string[] }>;

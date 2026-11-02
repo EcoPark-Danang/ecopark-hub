@@ -1,5 +1,6 @@
 'use client';
 
+import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -19,9 +20,9 @@ export function useLogin(next: string | null) {
     onSuccess: ({ user }) => {
       queryClient.clear();
       router.replace(
-        user.role === 'business' && user.onboardingRequired
+        (user.role === 'business' && user.onboardingRequired
           ? '/doanh-nghiep/xac-nhan-thong-tin'
-          : (safeNext(next) ?? roleHome(user.role)),
+          : (safeNext(next) ?? roleHome(user.role))) as Route,
       );
       router.refresh();
     },

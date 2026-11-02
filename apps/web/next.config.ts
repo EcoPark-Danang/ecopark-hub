@@ -2,8 +2,17 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  cacheComponents: true,
+  partialPrefetching: true,
+  typedRoutes: true,
+  reactCompiler: true,
   reactStrictMode: true,
   serverExternalPackages: ['msw'],
+  experimental: {
+    useOffline: true,
+    inlineCss: true,
+    optimizePackageImports: ['lucide-react'],
+  },
   async headers() {
     return [
       {

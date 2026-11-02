@@ -13,6 +13,9 @@ export const metadata: Metadata = {
     template: `%s | ${siteConfig.name}`,
   },
   description: siteConfig.description,
+  icons: {
+    icon: '/logo-light.png',
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

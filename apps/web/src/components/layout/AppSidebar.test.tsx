@@ -85,12 +85,29 @@ describe('AppSidebar', () => {
       screen.getAllByRole('img', { name: 'Ecopark Innovation Hub' }),
     ).toHaveLength(2);
     expect(
-      document.querySelector('img[src*="ecopark-light-logo.png"]')
-        ?.parentElement,
-    ).not.toHaveClass('rounded-xl');
+      document.querySelector('img[src*="logo-light.png"]'),
+    ).toBeInTheDocument();
     expect(
-      document.querySelector('img[src*="ecopark-light-logo.png"]')
-        ?.parentElement,
-    ).not.toHaveClass('bg-white', 'shadow-xs');
+      document.querySelector('img[src*="logo-dark.png"]'),
+    ).toBeInTheDocument();
+    expect(
+      document.querySelector('img[src*="ecopark-light-logo.png"]'),
+    ).not.toBeInTheDocument();
+    expect(
+      document.querySelector('img[src*="ecopark-dark-logo.png"]'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('starts collapsed when the server restores the saved preference', () => {
+    render(
+      <SidebarProvider initialCollapsed>
+        <AppSidebar mockEnabled={false} role="admin" />
+      </SidebarProvider>,
+    );
+
+    expect(
+      screen.getByRole('button', { name: /Mở rộng thanh điều hướng/i }),
+    ).toBeInTheDocument();
+    expect(document.querySelector('aside')).toHaveClass('w-[72px]');
   });
 });

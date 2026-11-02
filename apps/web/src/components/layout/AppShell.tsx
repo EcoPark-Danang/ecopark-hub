@@ -14,6 +14,7 @@ import type { SessionUser } from '@/types/session';
 type AppShellProps = {
   user: SessionUser;
   children: ReactNode;
+  initialCollapsed?: boolean;
 };
 
 function AppShellInner({ user, children }: AppShellProps) {
@@ -39,9 +40,13 @@ function AppShellInner({ user, children }: AppShellProps) {
 }
 
 export function AppShell(props: AppShellProps) {
+  const { initialCollapsed, ...shellProps } = props;
+  const providerProps =
+    initialCollapsed === undefined ? {} : { initialCollapsed };
+
   return (
-    <SidebarProvider>
-      <AppShellInner {...props} />
+    <SidebarProvider {...providerProps}>
+      <AppShellInner {...shellProps} />
     </SidebarProvider>
   );
 }

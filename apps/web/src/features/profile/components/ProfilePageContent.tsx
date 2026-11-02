@@ -1,6 +1,5 @@
-import { redirect } from 'next/navigation';
-
 import { PageHeader } from '@/components/shared/PageHeader';
+import { SessionUnavailable } from '@/components/shared/SessionUnavailable';
 import { Badge } from '@/components/ui/badge';
 import {
   Card,
@@ -10,8 +9,8 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { serverFetch } from '@/lib/api/server';
+import { getCurrentUser } from '@/lib/auth/current-user';
 import { canEditProfile } from '@/lib/auth/permissions';
-import { getSession } from '@/lib/auth/session';
 
 import { profileResultSchema } from '../schemas';
 import { ChangePasswordForm } from './ChangePasswordForm';
@@ -19,8 +18,11 @@ import { ProfileCard } from './ProfileCard';
 import { ProfileEditForm } from './ProfileEditForm';
 
 export async function ProfilePageContent() {
-  const session = await getSession();
-  if (session.status !== 'authenticated') redirect('/dang-nhap');
+  const session = await getCurrentUser();
+
+  if (session.status === 'unavailable') {
+    return <SessionUnavailable />;
+  }
 
   const { user: profile } = await serverFetch('/profile', {
     token: session.accessToken,

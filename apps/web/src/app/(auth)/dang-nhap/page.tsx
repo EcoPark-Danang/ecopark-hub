@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+
 import type { Metadata } from 'next';
 
 import { LoginForm } from '@/features/auth';
@@ -11,7 +13,15 @@ type LoginPageProps = {
   searchParams: Promise<{ next?: string | string[] }>;
 };
 
-export default async function LoginPage({ searchParams }: LoginPageProps) {
+export default function LoginPage({ searchParams }: LoginPageProps) {
+  return (
+    <Suspense fallback={<LoginForm />}>
+      <LoginContent searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function LoginContent({ searchParams }: LoginPageProps) {
   const params = await searchParams;
   const next = typeof params.next === 'string' ? safeNext(params.next) : null;
 
