@@ -94,6 +94,40 @@ export const usersHandlers = [
     users = [user, ...users];
     return HttpResponse.json({ data: user }, { status: 201 });
   }),
+  http.patch(`${API}/users/:id`, async ({ params, request }) => {
+    const id = Number(params.id);
+    const body = (await request.json()) as {
+      fullName: string;
+      phone: string | null;
+      role?: 'officer' | 'viewer' | 'data_entry';
+    };
+    const existing = users.find((user) => user.id === id);
+    if (!existing) {
+      return HttpResponse.json(
+        { error: { code: 'NOT_FOUND', message: 'Không tìm thấy người dùng.' } },
+        { status: 404 },
+      );
+    }
+    if (existing.role === 'admin' && body.role !== undefined) {
+      return HttpResponse.json(
+        {
+          error: {
+            code: 'CONFLICT',
+            message: 'Không thể thay đổi vai trò của tài khoản quản trị viên.',
+          },
+        },
+        { status: 409 },
+      );
+    }
+    const updated = {
+      ...existing,
+      fullName: body.fullName,
+      phone: body.phone,
+      ...(body.role ? { role: body.role } : {}),
+    };
+    users = users.map((user) => (user.id === id ? updated : user));
+    return HttpResponse.json({ data: updated });
+  }),
   http.post(`${API}/users/:id/invitation`, ({ params }) =>
     HttpResponse.json({ data: { status: 'sent', userId: Number(params.id) } }),
   ),
@@ -101,6 +135,21 @@ export const usersHandlers = [
     const id = Number(params.id);
     users = users.map((user) =>
       user.id === id ? { ...user, status: 'disabled' as const } : user,
+    );
+    const user = users.find((item) => item.id === id);
+    return user
+      ? HttpResponse.json({ data: user })
+      : HttpResponse.json(
+          {
+            error: { code: 'NOT_FOUND', message: 'Không tìm thấy người dùng.' },
+          },
+          { status: 404 },
+        );
+  }),
+  http.patch(`${API}/users/:id/enable`, ({ params }) => {
+    const id = Number(params.id);
+    users = users.map((user) =>
+      user.id === id ? { ...user, status: 'active' as const } : user,
     );
     const user = users.find((item) => item.id === id);
     return user

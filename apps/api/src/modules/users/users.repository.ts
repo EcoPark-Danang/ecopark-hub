@@ -62,6 +62,24 @@ export class UsersRepository {
     });
   }
 
+  updateWithAudit(
+    id: number,
+    data: Prisma.UserUpdateInput,
+    event: AuditEventInput,
+  ) {
+    return this.prisma.$transaction(async (transaction) => {
+      const user = await transaction.user.update({
+        where: { id },
+        data,
+      });
+      await this.audit.recordInTransaction(transaction, {
+        ...event,
+        entityId: user.id,
+      });
+      return user;
+    });
+  }
+
   findById(id: number) {
     return this.prisma.user.findUniqueOrThrow({ where: { id } });
   }
@@ -92,6 +110,24 @@ export class UsersRepository {
       const user = await transaction.user.update({
         where: { id },
         data: { status: 'disabled' },
+      });
+      await this.audit.recordInTransaction(transaction, {
+        ...event,
+        entityId: user.id,
+      });
+      return user;
+    });
+  }
+
+  enableWithAudit(
+    id: number,
+    status: 'invited' | 'active',
+    event: AuditEventInput,
+  ) {
+    return this.prisma.$transaction(async (transaction) => {
+      const user = await transaction.user.update({
+        where: { id },
+        data: { status },
       });
       await this.audit.recordInTransaction(transaction, {
         ...event,

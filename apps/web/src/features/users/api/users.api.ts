@@ -3,10 +3,12 @@ import { apiFetch, apiFetchPaginated } from '@/lib/api/client';
 import {
   createUserInputSchema,
   createUserResponseSchema,
+  updateUserInputSchema,
+  updateUserResponseSchema,
   userInvitationResponseSchema,
   userListResponseSchema,
 } from '../schemas';
-import type { CreateUserInput } from '../schemas';
+import type { CreateUserInput, UpdateUserInput } from '../schemas';
 import type { UserListResult } from '../types';
 
 export type FetchUsersParams = {
@@ -44,6 +46,13 @@ export function createUser(input: CreateUserInput) {
     createUserResponseSchema,
   );
 }
+export function updateUser(id: number, input: UpdateUserInput) {
+  return apiFetch(
+    `/api/users/${id}`,
+    { method: 'PATCH', body: updateUserInputSchema.parse(input) },
+    updateUserResponseSchema,
+  );
+}
 export function resendUserInvitation(id: number) {
   return apiFetch(
     `/api/users/${id}/invitation`,
@@ -54,6 +63,13 @@ export function resendUserInvitation(id: number) {
 export function disableUser(id: number) {
   return apiFetch(
     `/api/users/${id}/disable`,
+    { method: 'PATCH' },
+    createUserResponseSchema,
+  );
+}
+export function enableUser(id: number) {
+  return apiFetch(
+    `/api/users/${id}/enable`,
     { method: 'PATCH' },
     createUserResponseSchema,
   );

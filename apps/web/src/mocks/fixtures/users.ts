@@ -70,6 +70,21 @@ export const mockUsers: MockUser[] = [
     businessName: 'Công ty TNHH Minh Phát',
     zoneName: 'Khu công nghiệp Hòa Khánh',
   },
+  {
+    id: 5,
+    email: 'disabled@ecopark.local',
+    fullName: 'Tài khoản đã vô hiệu hóa',
+    role: 'viewer',
+    status: 'disabled',
+    businessId: null,
+    zoneIds: [],
+    onboardingRequired: false,
+    password: 'Disabled@12345',
+    taxCode: null,
+    phone: '0905678901',
+    businessName: null,
+    zoneName: null,
+  },
 ];
 
 export function findMockUserByEmail(email: string): MockUser | undefined {

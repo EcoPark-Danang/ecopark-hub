@@ -21,6 +21,12 @@ export type CreateUserInput = {
   phone?: string | undefined;
 };
 
+export type UpdateUserInput = {
+  fullName: string;
+  phone: string | null;
+  role?: 'officer' | 'viewer' | 'data_entry' | undefined;
+};
+
 @Injectable()
 export class UsersService {
   constructor(
@@ -133,6 +139,52 @@ export class UsersService {
     return this.usersMapper.toItem(user);
   }
 
+  async update(userId: number, input: UpdateUserInput, actorId: number) {
+    const user = await this.usersRepository.findManagedUser(userId);
+    const requestedRole = input.role as string | undefined;
+    if (requestedRole === 'admin') {
+      throw new AppError({
+        code: ErrorCode.CONFLICT,
+        message: 'Không thể nâng tài khoản lên quản trị viên từ màn hình này.',
+        status: 409,
+      });
+    }
+    if (user.role === 'admin' && requestedRole !== undefined) {
+      throw new AppError({
+        code: ErrorCode.CONFLICT,
+        message: 'Không thể thay đổi vai trò của tài khoản quản trị viên.',
+        status: 409,
+      });
+    }
+
+    const changedFields = [
+      ...(user.fullName !== input.fullName ? ['fullName'] : []),
+      ...(user.phone !== input.phone ? ['phone'] : []),
+      ...(input.role !== undefined && user.role !== input.role ? ['role'] : []),
+    ];
+    const nextRole = input.role ?? user.role;
+    const updated = await this.usersRepository.updateWithAudit(
+      userId,
+      {
+        fullName: input.fullName,
+        phone: input.phone,
+        role: nextRole,
+      },
+      {
+        actorId,
+        action: 'user.updated',
+        entityType: 'user',
+        metadata: {
+          changedFields,
+          ...(user.role !== nextRole
+            ? { roleFrom: user.role, roleTo: nextRole }
+            : {}),
+        },
+      },
+    );
+    return this.usersMapper.toItem(updated);
+  }
+
   async resendInvitation(userId: number, actorId: number) {
     const user = await this.usersRepository.findManagedUser(userId);
     if (user.status === 'disabled') {
@@ -166,6 +218,37 @@ export class UsersService {
       action: 'user.disabled',
       entityType: 'user',
     });
+    return this.usersMapper.toItem(updated);
+  }
+
+  async enable(userId: number, actorId: number) {
+    const user = await this.usersRepository.findManagedUser(userId);
+    if (user.status !== 'disabled') {
+      throw new AppError({
+        code: ErrorCode.CONFLICT,
+        message: 'Tài khoản chưa bị vô hiệu hóa.',
+        status: 409,
+      });
+    }
+
+    const status = user.passwordHash ? 'active' : 'invited';
+    const updated = await this.usersRepository.enableWithAudit(userId, status, {
+      actorId,
+      action: 'user.enabled',
+      entityType: 'user',
+      metadata: { restoredStatus: status },
+    });
+
+    if (status === 'invited') {
+      await this.sendInvitation(updated.id, actorId);
+      await this.audit.record({
+        actorId,
+        action: 'user.invitation_sent',
+        entityType: 'user',
+        entityId: updated.id,
+      });
+    }
+
     return this.usersMapper.toItem(updated);
   }
 
