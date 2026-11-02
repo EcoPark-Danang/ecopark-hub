@@ -23,6 +23,15 @@ describe('AppSidebar', () => {
     ).toHaveClass('w-80', 'max-w-[calc(100vw-2rem)]');
   });
 
+  it('keeps the public brand link at the root by default', () => {
+    render(<BrandMark size="large" />);
+
+    expect(screen.getByRole('link', { name: 'Ecopark Hub' })).toHaveAttribute(
+      'href',
+      '/',
+    );
+  });
+
   it('renders brand, navigation items and live status indicator', () => {
     render(
       <SidebarProvider>
@@ -53,6 +62,23 @@ describe('AppSidebar', () => {
     expect(screen.getByText('Người Dùng')).toBeInTheDocument();
     expect(screen.getByText('Hồ sơ')).toBeInTheDocument();
     expect(screen.getByText(/Hệ thống: Trực tuyến/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ecopark Hub' })).toHaveAttribute(
+      'href',
+      '/quan-tri',
+    );
+  });
+
+  it('links business users directly to the business home', () => {
+    render(
+      <SidebarProvider>
+        <AppSidebar mockEnabled={false} role="business" />
+      </SidebarProvider>,
+    );
+
+    expect(screen.getByRole('link', { name: 'Ecopark Hub' })).toHaveAttribute(
+      'href',
+      '/doanh-nghiep',
+    );
   });
 
   it('shows mock badge when mockEnabled is true', () => {

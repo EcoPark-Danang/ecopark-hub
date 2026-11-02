@@ -3,21 +3,24 @@ import Link from 'next/link';
 
 import { siteConfig } from '@/config/site';
 import { cn } from '@/lib/utils';
+import type { HomeRoute } from '@/types/role';
 
 type BrandMarkProps = {
   compact?: boolean;
   className?: string;
+  href?: '/' | HomeRoute;
   size?: 'default' | 'large';
 };
 
 export function BrandMark({
   compact = false,
   className,
+  href = '/',
   size = 'default',
 }: BrandMarkProps) {
   return (
     <Link
-      href="/"
+      href={href}
       aria-label={siteConfig.name}
       className={cn('flex items-center font-semibold', className)}
     >
