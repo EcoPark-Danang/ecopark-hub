@@ -83,7 +83,7 @@ export function findMockUserByTaxCode(taxCode: string): MockUser | undefined {
 }
 
 export function findMockUserByToken(token: string): MockUser | undefined {
-  const match = /^mock-(?:access|refresh)-(\d+)$/.exec(token);
+  const match = /^mock-(?:access|refresh)-(\d+)(?:\..*)?$/.exec(token);
   const id = match?.[1];
 
   if (!id) {
@@ -119,8 +119,16 @@ export function createMockTokens(user: MockUser): {
   accessToken: string;
   refreshToken: string;
 } {
+  const claims = Buffer.from(
+    JSON.stringify({
+      exp: 4_102_444_800,
+      role: user.role,
+      onboardingRequired: user.onboardingRequired,
+    }),
+  ).toString('base64url');
+
   return {
-    accessToken: `mock-access-${user.id}`,
+    accessToken: `mock-access-${user.id}.${claims}.mock-signature`,
     refreshToken: `mock-refresh-${user.id}`,
   };
 }
