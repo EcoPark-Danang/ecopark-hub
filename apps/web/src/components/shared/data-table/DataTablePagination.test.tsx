@@ -116,7 +116,8 @@ describe('DataTablePagination', () => {
     const select = screen.getByRole('combobox', {
       name: 'Số dòng trên mỗi trang',
     });
-    await user.selectOptions(select, '50');
+    await user.click(select);
+    await user.click(screen.getByRole('option', { name: '50' }));
 
     expect(handleLimitChange).toHaveBeenCalledWith(50);
   });

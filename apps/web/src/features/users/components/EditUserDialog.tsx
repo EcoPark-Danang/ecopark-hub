@@ -16,6 +16,13 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 import { MANAGED_USER_ROLE_OPTIONS, USER_ROLE_LABELS } from '../constants';
 import { type UpdateUserInput, updateUserInputSchema } from '../schemas';
@@ -142,27 +149,32 @@ export function EditUserDialog({
 
           <div className="space-y-1.5">
             <Label htmlFor="edit-user-role">Vai trò</Label>
-            <select
-              id="edit-user-role"
+            <Select
               value={form.role}
               disabled={isAdmin || isPending}
-              onChange={(event) =>
-                setForm({ ...form, role: event.target.value as UserRole })
+              onValueChange={(value) =>
+                setForm({ ...form, role: value as UserRole })
               }
-              className="h-10 w-full rounded-md border bg-background px-3.5 text-sm disabled:cursor-not-allowed disabled:bg-muted/50"
             >
-              {isAdmin ? (
-                <option value="admin">{USER_ROLE_LABELS.admin}</option>
-              ) : (
-                MANAGED_USER_ROLE_OPTIONS.filter(
-                  (option) => option.value !== 'admin',
-                ).map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))
-              )}
-            </select>
+              <SelectTrigger id="edit-user-role">
+                <SelectValue placeholder="Chọn vai trò" />
+              </SelectTrigger>
+              <SelectContent>
+                {isAdmin ? (
+                  <SelectItem value="admin">
+                    {USER_ROLE_LABELS.admin}
+                  </SelectItem>
+                ) : (
+                  MANAGED_USER_ROLE_OPTIONS.filter(
+                    (option) => option.value !== 'admin',
+                  ).map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))
+                )}
+              </SelectContent>
+            </Select>
             {isAdmin ? (
               <p className="text-[11px] text-muted-foreground">
                 Vai trò admin chỉ thay đổi qua quy trình chuyển quyền riêng.

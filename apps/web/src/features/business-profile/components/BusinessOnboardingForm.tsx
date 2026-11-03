@@ -23,8 +23,14 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { ApiError } from '@/lib/api/errors';
-import { cn } from '@/lib/utils';
 
 import { useConfirmBusinessOnboarding } from '../hooks/useBusinessOnboarding';
 import {
@@ -32,12 +38,6 @@ import {
   type BusinessPortal,
   businessOnboardingFormSchema,
 } from '../schemas';
-
-const selectClassName = cn(
-  'h-10 w-full rounded-md border border-input bg-background px-3.5 text-sm shadow-xs',
-  'focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-  'aria-invalid:border-destructive aria-invalid:ring-destructive/20',
-);
 
 export function BusinessOnboardingForm({
   business,
@@ -180,16 +180,23 @@ export function BusinessOnboardingForm({
           <FormField
             control={form.control}
             name="operatingStatus"
-            render={({ field }) => (
+            render={({ field, fieldState }) => (
               <FormItem>
                 <FormLabel>Trạng thái hoạt động</FormLabel>
-                <FormControl>
-                  <select className={selectClassName} {...field}>
-                    <option value="active">Đang hoạt động</option>
-                    <option value="temporarily_closed">Tạm ngừng</option>
-                    <option value="closed">Đã đóng cửa</option>
-                  </select>
-                </FormControl>
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <FormControl>
+                    <SelectTrigger aria-invalid={Boolean(fieldState.error)}>
+                      <SelectValue placeholder="Chọn trạng thái" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    <SelectItem value="active">Đang hoạt động</SelectItem>
+                    <SelectItem value="temporarily_closed">
+                      Tạm ngừng
+                    </SelectItem>
+                    <SelectItem value="closed">Đã đóng cửa</SelectItem>
+                  </SelectContent>
+                </Select>
                 <FormMessage />
               </FormItem>
             )}
@@ -197,19 +204,29 @@ export function BusinessOnboardingForm({
           <FormField
             control={form.control}
             name="reportCycleTypeId"
-            render={({ field }) => (
+            render={({ field, fieldState }) => (
               <FormItem>
                 <FormLabel>Chu kỳ báo cáo</FormLabel>
-                <FormControl>
-                  <select className={selectClassName} {...field}>
-                    <option value="">Chưa chọn</option>
+                <Select
+                  value={field.value || 'none'}
+                  onValueChange={(value) =>
+                    field.onChange(value === 'none' ? '' : value)
+                  }
+                >
+                  <FormControl>
+                    <SelectTrigger aria-invalid={Boolean(fieldState.error)}>
+                      <SelectValue placeholder="Chưa chọn" />
+                    </SelectTrigger>
+                  </FormControl>
+                  <SelectContent>
+                    <SelectItem value="none">Chưa chọn</SelectItem>
                     {business.reportCycleTypes.map((cycle) => (
-                      <option key={cycle.id} value={cycle.id.toString()}>
+                      <SelectItem key={cycle.id} value={cycle.id.toString()}>
                         {cycle.name}
-                      </option>
+                      </SelectItem>
                     ))}
-                  </select>
-                </FormControl>
+                  </SelectContent>
+                </Select>
                 <FormMessage />
               </FormItem>
             )}

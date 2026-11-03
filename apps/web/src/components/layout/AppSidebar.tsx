@@ -5,9 +5,9 @@ import { usePathname } from 'next/navigation';
 
 import {
   Building,
+  ChevronLeft,
+  ChevronRight,
   LayoutDashboard,
-  PanelLeftClose,
-  PanelLeftOpen,
   UserRound,
   Users,
 } from 'lucide-react';
@@ -159,10 +159,38 @@ export function AppSidebar({ role, mockEnabled }: AppSidebarProps) {
   return (
     <aside
       className={cn(
-        'fixed inset-y-0 left-0 z-30 hidden flex-col border-r bg-card/95 backdrop-blur-xs transition-[width] duration-300 ease-in-out lg:flex',
+        'relative fixed inset-y-0 left-0 z-30 hidden flex-col overflow-visible border-r bg-card/95 backdrop-blur-xs transition-[width] duration-300 ease-in-out lg:flex',
         isCollapsed ? 'w-[72px]' : 'w-64',
       )}
     >
+      <Tooltip delayDuration={50}>
+        <TooltipTrigger asChild>
+          <Button
+            size="icon"
+            variant="outline"
+            onClick={toggleSidebar}
+            aria-label={
+              isCollapsed
+                ? 'Mở rộng thanh điều hướng (Cmd+B)'
+                : 'Thu gọn thanh điều hướng (Cmd+B)'
+            }
+            title={isCollapsed ? 'Mở rộng (Cmd+B)' : 'Thu gọn (Cmd+B)'}
+            className="absolute right-0 top-13 z-50 size-6 translate-x-1/2 rounded-full border-border bg-card text-muted-foreground shadow-md transition-colors hover:border-primary hover:bg-card hover:text-primary"
+          >
+            {isCollapsed ? (
+              <ChevronRight aria-hidden="true" className="size-4" />
+            ) : (
+              <ChevronLeft aria-hidden="true" className="size-4" />
+            )}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="right" sideOffset={8}>
+          {isCollapsed
+            ? 'Mở rộng thanh điều hướng'
+            : 'Thu gọn thanh điều hướng'}
+        </TooltipContent>
+      </Tooltip>
+
       <div
         className={cn(
           'flex h-16 items-center border-b px-3.5 transition-all',
@@ -170,18 +198,6 @@ export function AppSidebar({ role, mockEnabled }: AppSidebarProps) {
         )}
       >
         <BrandMark compact={isCollapsed} href={roleHome(role)} />
-        {!isCollapsed && (
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={toggleSidebar}
-            aria-label="Thu gọn thanh điều hướng (Cmd+B)"
-            title="Thu gọn (Cmd+B)"
-            className="size-8 text-muted-foreground hover:bg-accent hover:text-foreground"
-          >
-            <PanelLeftClose aria-hidden="true" className="size-4" />
-          </Button>
-        )}
       </div>
 
       <div className="flex-1 overflow-y-auto py-2">
@@ -245,27 +261,6 @@ export function AppSidebar({ role, mockEnabled }: AppSidebarProps) {
             </>
           )}
         </div>
-
-        {isCollapsed && (
-          <div className="flex justify-center pt-1">
-            <Tooltip delayDuration={50}>
-              <TooltipTrigger asChild>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  onClick={toggleSidebar}
-                  aria-label="Mở rộng thanh điều hướng (Cmd+B)"
-                  className="size-10 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
-                >
-                  <PanelLeftOpen aria-hidden="true" className="size-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="right">
-                Mở rộng thanh điều hướng (Cmd+B)
-              </TooltipContent>
-            </Tooltip>
-          </div>
-        )}
       </div>
     </aside>
   );

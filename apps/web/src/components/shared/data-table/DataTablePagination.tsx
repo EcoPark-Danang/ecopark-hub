@@ -8,6 +8,13 @@ import {
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 import type { DataTablePaginationProps } from './types';
 
@@ -99,22 +106,25 @@ export function DataTablePagination({
             <span className="text-sm text-muted-foreground">
               Số dòng / trang:
             </span>
-            <select
-              aria-label="Số dòng trên mỗi trang"
-              value={currentLimit}
+            <Select
+              value={String(currentLimit)}
               disabled={isLoading}
-              onChange={(e) => {
-                const newLimit = Number(e.target.value);
-                onLimitChange(newLimit);
-              }}
-              className="h-8 rounded-md border border-input bg-background px-2.5 text-xs font-medium focus:ring-1 focus:ring-primary focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50"
+              onValueChange={(value) => onLimitChange(Number(value))}
             >
-              {pageSizeOptions.map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger
+                aria-label="Số dòng trên mỗi trang"
+                className="h-8 w-auto min-w-16 px-2.5 pr-8 text-xs font-medium focus:ring-1 focus:ring-primary [&>svg]:!right-2"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {pageSizeOptions.map((size) => (
+                  <SelectItem key={size} value={String(size)}>
+                    {size}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         ) : null}
 

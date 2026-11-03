@@ -6,6 +6,12 @@ import { server } from './src/mocks/server';
 
 beforeAll(() => {
   server.listen({ onUnhandledFrame: 'error' });
+  Object.assign(HTMLElement.prototype, {
+    hasPointerCapture: () => false,
+    releasePointerCapture: () => undefined,
+    scrollIntoView: () => undefined,
+    setPointerCapture: () => undefined,
+  });
 });
 
 afterEach(() => {

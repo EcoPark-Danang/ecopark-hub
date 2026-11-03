@@ -13,7 +13,8 @@ test('admin can inspect and edit a managed user from the table', async ({
 
   await page.getByLabel('Họ và tên').fill('Nguyễn Văn Kiểm đã sửa');
   await page.getByLabel('Số điện thoại').fill('0909999999');
-  await page.getByLabel('Vai trò', { exact: true }).selectOption('viewer');
+  await page.getByRole('combobox', { name: 'Vai trò', exact: true }).click();
+  await page.getByRole('option', { name: 'Người xem', exact: true }).click();
   await page.getByRole('button', { name: 'Lưu thay đổi' }).click();
 
   await expect(
