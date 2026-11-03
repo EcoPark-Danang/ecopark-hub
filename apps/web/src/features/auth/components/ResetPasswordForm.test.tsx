@@ -50,16 +50,16 @@ describe('ResetPasswordForm', () => {
     renderForm();
 
     expect(
-      screen.getByRole('heading', { name: 'Tạo mật khẩu mới' }),
+      screen.getByRole('heading', { name: 'Đặt lại mật khẩu' }),
     ).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Mật khẩu mới'), {
+    fireEvent.change(screen.getByLabelText(/Mật khẩu mới/), {
       target: { value: 'NewPassword-2026!' },
     });
-    fireEvent.change(screen.getByLabelText('Xác nhận mật khẩu mới'), {
+    fireEvent.change(screen.getByLabelText(/Xác nhận mật khẩu mới/), {
       target: { value: 'NewPassword-2026!' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Cập nhật mật khẩu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đặt lại mật khẩu' }));
 
     await waitFor(() => {
       expect(confirmResetMock).toHaveBeenCalledWith(
