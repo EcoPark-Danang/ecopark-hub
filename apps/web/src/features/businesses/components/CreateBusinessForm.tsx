@@ -26,6 +26,13 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { INVITATION_EXPIRY_HOURS } from '@/config/invitation';
 import { INDUSTRIAL_ZONES } from '@/config/zones';
 
@@ -238,20 +245,26 @@ export function CreateBusinessForm() {
                 <Label htmlFor="zone-id" className="text-xs font-semibold">
                   Khu công nghiệp <span className="text-destructive">*</span>
                 </Label>
-                <select
-                  id="zone-id"
-                  value={formData.zoneId}
-                  onChange={(e) =>
-                    handleFieldChange('zoneId', Number(e.target.value))
+                <Select
+                  value={String(formData.zoneId)}
+                  onValueChange={(value) =>
+                    handleFieldChange('zoneId', Number(value))
                   }
-                  className="h-10 w-full rounded-md border border-input bg-background px-3.5 py-2 text-sm shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
                 >
-                  {INDUSTRIAL_ZONES.map((zone) => (
-                    <option key={zone.id} value={zone.id}>
-                      {zone.name}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger
+                    id="zone-id"
+                    aria-invalid={Boolean(fieldErrors.zoneId)}
+                  >
+                    <SelectValue placeholder="Chọn khu công nghiệp" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {INDUSTRIAL_ZONES.map((zone) => (
+                      <SelectItem key={zone.id} value={String(zone.id)}>
+                        {zone.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 {fieldErrors.zoneId ? (
                   <p className="text-xs text-destructive">
                     {fieldErrors.zoneId}
@@ -267,46 +280,49 @@ export function CreateBusinessForm() {
                   Trạng thái sản xuất{' '}
                   <span className="text-destructive">*</span>
                 </Label>
-                <select
-                  id="operating-status"
+                <Select
                   value={formData.operatingStatus}
-                  onChange={(e) =>
+                  onValueChange={(value) =>
                     handleFieldChange(
                       'operatingStatus',
-                      e.target.value as CreateBusinessInput['operatingStatus'],
+                      value as CreateBusinessInput['operatingStatus'],
                     )
                   }
-                  className="h-10 w-full rounded-md border border-input bg-background px-3.5 py-2 text-sm shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
                 >
-                  {BUSINESS_OPERATING_STATUSES.map((status) => (
-                    <option key={status.value} value={status.value}>
-                      {status.label}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="operating-status">
+                    <SelectValue placeholder="Chọn trạng thái" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {BUSINESS_OPERATING_STATUSES.map((status) => (
+                      <SelectItem key={status.value} value={status.value}>
+                        {status.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5 sm:col-span-1">
                 <Label htmlFor="report-cycle" className="text-xs font-semibold">
                   Chu kỳ báo cáo
                 </Label>
-                <select
-                  id="report-cycle"
-                  value={formData.reportCycleTypeId ?? 2}
-                  onChange={(e) =>
-                    handleFieldChange(
-                      'reportCycleTypeId',
-                      Number(e.target.value),
-                    )
+                <Select
+                  value={String(formData.reportCycleTypeId ?? 2)}
+                  onValueChange={(value) =>
+                    handleFieldChange('reportCycleTypeId', Number(value))
                   }
-                  className="h-10 w-full rounded-md border border-input bg-background px-3.5 py-2 text-sm shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
                 >
-                  {REPORT_CYCLE_OPTIONS.map((cycle) => (
-                    <option key={cycle.id} value={cycle.id}>
-                      {cycle.name} - {cycle.description}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="report-cycle">
+                    <SelectValue placeholder="Chọn chu kỳ báo cáo" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {REPORT_CYCLE_OPTIONS.map((cycle) => (
+                      <SelectItem key={cycle.id} value={String(cycle.id)}>
+                        {cycle.name} - {cycle.description}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
           </CardContent>

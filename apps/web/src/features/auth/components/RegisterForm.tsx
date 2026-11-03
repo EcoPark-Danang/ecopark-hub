@@ -19,6 +19,13 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { ApiError } from '@/lib/api/errors';
 
 import { INDUSTRIAL_ZONES } from '../constants';
@@ -30,9 +37,6 @@ import {
   staffRegisterSchema,
 } from '../schemas';
 import { PendingNotice } from './PendingNotice';
-
-const selectClassName =
-  'flex h-10 w-full rounded-md border border-input bg-transparent px-3.5 py-2 text-sm shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50';
 
 function FormError({ error }: { error: unknown }) {
   if (!error) {
@@ -129,14 +133,24 @@ function BusinessRegisterForm() {
               <FormItem>
                 <FormLabel>Khu công nghiệp</FormLabel>
                 <FormControl>
-                  <select className={selectClassName} {...field}>
-                    <option value="">Chọn khu công nghiệp</option>
-                    {INDUSTRIAL_ZONES.map((zone) => (
-                      <option key={zone.id} value={zone.id}>
-                        {zone.name}
-                      </option>
-                    ))}
-                  </select>
+                  <Select
+                    value={field.value || 'none'}
+                    onValueChange={(value) =>
+                      field.onChange(value === 'none' ? '' : value)
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Chọn khu công nghiệp" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Chọn khu công nghiệp</SelectItem>
+                      {INDUSTRIAL_ZONES.map((zone) => (
+                        <SelectItem key={zone.id} value={String(zone.id)}>
+                          {zone.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -333,10 +347,15 @@ function StaffRegisterForm() {
               <FormItem>
                 <FormLabel>Vai trò đề nghị</FormLabel>
                 <FormControl>
-                  <select className={selectClassName} {...field}>
-                    <option value="officer">Cán bộ quản lý</option>
-                    <option value="viewer">Người xem</option>
-                  </select>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Chọn vai trò" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="officer">Cán bộ quản lý</SelectItem>
+                      <SelectItem value="viewer">Người xem</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -349,18 +368,25 @@ function StaffRegisterForm() {
               <FormItem>
                 <FormLabel>Khu công nghiệp</FormLabel>
                 <FormControl>
-                  <select
-                    className={selectClassName}
+                  <Select
+                    value={field.value || 'none'}
                     disabled={requestedRole === 'viewer'}
-                    {...field}
+                    onValueChange={(value) =>
+                      field.onChange(value === 'none' ? '' : value)
+                    }
                   >
-                    <option value="">Chọn khu công nghiệp</option>
-                    {INDUSTRIAL_ZONES.map((zone) => (
-                      <option key={zone.id} value={zone.id}>
-                        {zone.name}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Chọn khu công nghiệp" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Chọn khu công nghiệp</SelectItem>
+                      {INDUSTRIAL_ZONES.map((zone) => (
+                        <SelectItem key={zone.id} value={String(zone.id)}>
+                          {zone.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </FormControl>
                 <FormMessage />
               </FormItem>

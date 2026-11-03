@@ -24,6 +24,13 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { INVITATION_EXPIRY_HOURS } from '@/config/invitation';
 
 import { MANAGED_USER_ROLE_OPTIONS, ROLE_DESCRIPTIONS } from '../constants';
@@ -226,21 +233,24 @@ export function CreateUserDialog({
                 </Label>
                 <div className="relative">
                   <Shield className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground pointer-events-none" />
-                  <select
-                    id="user-role"
+                  <Select
                     value={form.role}
-                    onChange={(e) =>
-                      handleFieldChange('role', e.target.value as UserRole)
-                    }
-                    className="h-10 w-full cursor-pointer rounded-md border border-input bg-background pl-10 pr-8 text-sm shadow-xs transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
                     disabled={isPending}
+                    onValueChange={(value) =>
+                      handleFieldChange('role', value as UserRole)
+                    }
                   >
-                    {MANAGED_USER_ROLE_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger id="user-role" className="pl-10">
+                      <SelectValue placeholder="Chọn vai trò" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {MANAGED_USER_ROLE_OPTIONS.map((opt) => (
+                        <SelectItem key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
             </div>

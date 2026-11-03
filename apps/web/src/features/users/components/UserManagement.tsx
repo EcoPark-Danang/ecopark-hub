@@ -13,6 +13,13 @@ import {
 import type { DataTableColumn } from '@/components/shared/data-table';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 import {
   MANAGED_USER_ROLE_OPTIONS,
@@ -240,31 +247,31 @@ export function UserManagement() {
           className="sm:max-w-md"
           startIcon={<Search />}
         />
-        <select
-          value={role}
-          onChange={(e) => handleRoleChange(e.target.value)}
-          className="h-10 rounded-md border bg-background px-3.5 text-sm"
-          aria-label="Lọc theo vai trò"
-        >
-          <option value="all">Tất cả vai trò</option>
-          {MANAGED_USER_ROLE_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
-        <select
-          value={status}
-          onChange={(e) => handleStatusChange(e.target.value)}
-          className="h-10 rounded-md border bg-background px-3.5 text-sm"
-          aria-label="Lọc theo trạng thái"
-        >
-          {USER_FILTER_STATUS_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
-          ))}
-        </select>
+        <Select value={role} onValueChange={handleRoleChange}>
+          <SelectTrigger aria-label="Lọc theo vai trò">
+            <SelectValue placeholder="Tất cả vai trò" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tất cả vai trò</SelectItem>
+            {MANAGED_USER_ROLE_OPTIONS.map((opt) => (
+              <SelectItem key={opt.value} value={opt.value}>
+                {opt.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={status} onValueChange={handleStatusChange}>
+          <SelectTrigger aria-label="Lọc theo trạng thái">
+            <SelectValue placeholder="Tất cả trạng thái" />
+          </SelectTrigger>
+          <SelectContent>
+            {USER_FILTER_STATUS_OPTIONS.map((opt) => (
+              <SelectItem key={opt.value} value={opt.value}>
+                {opt.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Data table */}

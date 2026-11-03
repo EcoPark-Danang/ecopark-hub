@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ManagedUser } from '../types';
@@ -20,8 +21,9 @@ const user: ManagedUser = {
 };
 
 describe('EditUserDialog', () => {
-  it('keeps email read-only and submits editable fields', () => {
+  it('keeps email read-only and submits editable fields', async () => {
     const onSubmit = vi.fn();
+    const userActions = userEvent.setup();
     render(
       <EditUserDialog
         user={user}
@@ -39,9 +41,8 @@ describe('EditUserDialog', () => {
     fireEvent.change(screen.getByLabelText(/Số điện thoại/i), {
       target: { value: '' },
     });
-    fireEvent.change(screen.getByLabelText(/Vai trò/i), {
-      target: { value: 'viewer' },
-    });
+    await userActions.click(screen.getByLabelText(/Vai trò/i));
+    await userActions.click(screen.getByRole('option', { name: /Người xem/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
 
     expect(onSubmit).toHaveBeenCalledWith({
@@ -82,8 +83,6 @@ describe('EditUserDialog', () => {
     );
 
     expect(screen.getByLabelText(/Vai trò/i)).toBeDisabled();
-    expect(
-      screen.getByRole('option', { name: /Quản trị viên/i }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('combobox')).toHaveTextContent('Quản trị viên');
   });
 });

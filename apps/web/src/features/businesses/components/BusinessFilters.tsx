@@ -4,6 +4,13 @@ import { RotateCcw, Search } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { INDUSTRIAL_ZONES, type IndustrialZone } from '@/config/zones';
 
 import { BUSINESS_FILTER_STATUS_OPTIONS } from '../constants';
@@ -47,34 +54,34 @@ export function BusinessFilters({
         </div>
 
         <div className="w-full sm:w-56">
-          <select
-            value={zoneId}
-            onChange={(e) => onZoneIdChangeAction(e.target.value)}
-            className="h-10 w-full rounded-md border border-input bg-background px-3.5 py-2 text-sm shadow-xs transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
-            aria-label="Chọn Khu công nghiệp"
-          >
-            <option value="all">Tất cả Khu công nghiệp</option>
-            {zones.map((zone) => (
-              <option key={zone.id} value={String(zone.id)}>
-                {zone.name}
-              </option>
-            ))}
-          </select>
+          <Select value={zoneId} onValueChange={onZoneIdChangeAction}>
+            <SelectTrigger aria-label="Chọn Khu công nghiệp">
+              <SelectValue placeholder="Tất cả Khu công nghiệp" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Tất cả Khu công nghiệp</SelectItem>
+              {zones.map((zone) => (
+                <SelectItem key={zone.id} value={String(zone.id)}>
+                  {zone.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
 
         <div className="w-full sm:w-52">
-          <select
-            value={status}
-            onChange={(e) => onStatusChangeAction(e.target.value)}
-            className="h-10 w-full rounded-md border border-input bg-background px-3.5 py-2 text-sm shadow-xs transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
-            aria-label="Chọn Trạng thái kích hoạt"
-          >
-            {BUSINESS_FILTER_STATUS_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+          <Select value={status} onValueChange={onStatusChangeAction}>
+            <SelectTrigger aria-label="Chọn Trạng thái kích hoạt">
+              <SelectValue placeholder="Tất cả trạng thái" />
+            </SelectTrigger>
+            <SelectContent>
+              {BUSINESS_FILTER_STATUS_OPTIONS.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
 
