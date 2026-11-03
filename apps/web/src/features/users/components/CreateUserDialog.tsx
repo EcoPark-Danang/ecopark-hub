@@ -144,20 +144,16 @@ export function CreateUserDialog({
                   Tên hiển thị trên hệ thống
                 </span>
               </Label>
-              <div className="relative">
-                <UserRound className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="user-fullname"
-                  value={form.fullName}
-                  onChange={(e) =>
-                    handleFieldChange('fullName', e.target.value)
-                  }
-                  placeholder="Ví dụ: Nguyễn Văn An"
-                  className={`pl-9 h-9.5 text-sm ${fieldErrors.fullName ? 'border-destructive' : ''}`}
-                  disabled={isPending}
-                  autoFocus
-                />
-              </div>
+              <Input
+                id="user-fullname"
+                value={form.fullName}
+                onChange={(e) => handleFieldChange('fullName', e.target.value)}
+                placeholder="Ví dụ: Nguyễn Văn An"
+                className={`text-sm ${fieldErrors.fullName ? 'border-destructive' : ''}`}
+                disabled={isPending}
+                autoFocus
+                startIcon={<UserRound />}
+              />
               {fieldErrors.fullName ? (
                 <p className="text-xs text-destructive">
                   {fieldErrors.fullName}
@@ -178,18 +174,16 @@ export function CreateUserDialog({
                   Email công vụ / liên hệ
                 </span>
               </Label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="user-email"
-                  type="email"
-                  value={form.email}
-                  onChange={(e) => handleFieldChange('email', e.target.value)}
-                  placeholder="canbo.ecopark@danang.gov.vn"
-                  className={`pl-9 h-9.5 text-sm ${fieldErrors.email ? 'border-destructive' : ''}`}
-                  disabled={isPending}
-                />
-              </div>
+              <Input
+                id="user-email"
+                type="email"
+                value={form.email}
+                onChange={(e) => handleFieldChange('email', e.target.value)}
+                placeholder="canbo.ecopark@danang.gov.vn"
+                className={`text-sm ${fieldErrors.email ? 'border-destructive' : ''}`}
+                disabled={isPending}
+                startIcon={<Mail />}
+              />
               {fieldErrors.email ? (
                 <p className="text-xs text-destructive">{fieldErrors.email}</p>
               ) : null}
@@ -206,17 +200,15 @@ export function CreateUserDialog({
                     (Tùy chọn)
                   </span>
                 </Label>
-                <div className="relative">
-                  <Phone className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    id="user-phone"
-                    value={form.phone}
-                    onChange={(e) => handleFieldChange('phone', e.target.value)}
-                    placeholder="0905 123 456"
-                    className={`pl-9 h-9.5 text-sm ${fieldErrors.phone ? 'border-destructive' : ''}`}
-                    disabled={isPending}
-                  />
-                </div>
+                <Input
+                  id="user-phone"
+                  value={form.phone}
+                  onChange={(e) => handleFieldChange('phone', e.target.value)}
+                  placeholder="0905 123 456"
+                  className={`text-sm ${fieldErrors.phone ? 'border-destructive' : ''}`}
+                  disabled={isPending}
+                  startIcon={<Phone />}
+                />
                 {fieldErrors.phone ? (
                   <p className="text-xs text-destructive">
                     {fieldErrors.phone}
@@ -240,7 +232,7 @@ export function CreateUserDialog({
                     onChange={(e) =>
                       handleFieldChange('role', e.target.value as UserRole)
                     }
-                    className="h-9.5 w-full rounded-md border border-input bg-background pl-9 pr-8 text-sm shadow-xs transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring cursor-pointer"
+                    className="h-10 w-full cursor-pointer rounded-md border border-input bg-background pl-10 pr-8 text-sm shadow-xs transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
                     disabled={isPending}
                   >
                     {MANAGED_USER_ROLE_OPTIONS.map((opt) => (

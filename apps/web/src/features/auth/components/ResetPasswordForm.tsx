@@ -23,7 +23,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { ApiError } from '@/lib/api/errors';
 
 import { useConfirmPasswordReset } from '../hooks/useResetPassword';
@@ -116,11 +116,7 @@ export function ResetPasswordForm({
                 <FormItem>
                   <FormLabel>Mật khẩu mới</FormLabel>
                   <FormControl>
-                    <Input
-                      autoComplete="new-password"
-                      type="password"
-                      {...field}
-                    />
+                    <PasswordInput autoComplete="new-password" {...field} />
                   </FormControl>
                   <FormDescription>Tối thiểu 8 ký tự.</FormDescription>
                   <FormMessage />
@@ -134,11 +130,7 @@ export function ResetPasswordForm({
                 <FormItem>
                   <FormLabel>Xác nhận mật khẩu mới</FormLabel>
                   <FormControl>
-                    <Input
-                      autoComplete="new-password"
-                      type="password"
-                      {...field}
-                    />
+                    <PasswordInput autoComplete="new-password" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

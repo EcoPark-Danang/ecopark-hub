@@ -3,7 +3,7 @@
 import Link from 'next/link';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CircleAlert, CircleCheck } from 'lucide-react';
+import { Building2, CircleAlert, CircleCheck, Mail } from 'lucide-react';
 import { useForm, useWatch } from 'react-hook-form';
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -105,6 +105,7 @@ export function ForgotPasswordForm() {
                         autoComplete="username"
                         inputMode="numeric"
                         placeholder="Ví dụ: 0401234567"
+                        startIcon={<Building2 />}
                         {...field}
                       />
                     </FormControl>
@@ -123,6 +124,7 @@ export function ForgotPasswordForm() {
                       <Input
                         autoComplete="email"
                         spellCheck={false}
+                        startIcon={<Mail />}
                         type="email"
                         {...field}
                       />

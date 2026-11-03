@@ -36,13 +36,13 @@ export function BusinessFilters({
   return (
     <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <div className="flex-1 max-w-sm">
           <Input
             value={search}
             onChange={(e) => onSearchChangeAction(e.target.value)}
             placeholder="Tìm theo tên DN, mã số thuế..."
-            className="pl-9 h-9 text-sm"
+            className="text-sm"
+            startIcon={<Search />}
           />
         </div>
 
@@ -50,7 +50,7 @@ export function BusinessFilters({
           <select
             value={zoneId}
             onChange={(e) => onZoneIdChangeAction(e.target.value)}
-            className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+            className="h-10 w-full rounded-md border border-input bg-background px-3.5 py-2 text-sm shadow-xs transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
             aria-label="Chọn Khu công nghiệp"
           >
             <option value="all">Tất cả Khu công nghiệp</option>
@@ -66,7 +66,7 @@ export function BusinessFilters({
           <select
             value={status}
             onChange={(e) => onStatusChangeAction(e.target.value)}
-            className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+            className="h-10 w-full rounded-md border border-input bg-background px-3.5 py-2 text-sm shadow-xs transition-colors focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
             aria-label="Chọn Trạng thái kích hoạt"
           >
             {BUSINESS_FILTER_STATUS_OPTIONS.map((opt) => (

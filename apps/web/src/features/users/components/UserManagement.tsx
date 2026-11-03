@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 
-import { Mail, Plus, RefreshCw, ShieldOff, Users } from 'lucide-react';
+import { Mail, Plus, RefreshCw, Search, ShieldOff, Users } from 'lucide-react';
 
 import { PageHeader } from '@/components/shared/PageHeader';
 import {
@@ -238,11 +238,12 @@ export function UserManagement() {
           onChange={(e) => handleSearchChange(e.target.value)}
           placeholder="Tìm theo họ tên, email, số điện thoại..."
           className="sm:max-w-md"
+          startIcon={<Search />}
         />
         <select
           value={role}
           onChange={(e) => handleRoleChange(e.target.value)}
-          className="h-9 rounded-md border bg-background px-3 text-sm"
+          className="h-10 rounded-md border bg-background px-3.5 text-sm"
           aria-label="Lọc theo vai trò"
         >
           <option value="all">Tất cả vai trò</option>
@@ -255,7 +256,7 @@ export function UserManagement() {
         <select
           value={status}
           onChange={(e) => handleStatusChange(e.target.value)}
-          className="h-9 rounded-md border bg-background px-3 text-sm"
+          className="h-10 rounded-md border bg-background px-3.5 text-sm"
           aria-label="Lọc theo trạng thái"
         >
           {USER_FILTER_STATUS_OPTIONS.map((opt) => (

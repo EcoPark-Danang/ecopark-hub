@@ -26,11 +26,11 @@ export function BusinessOnboardingSkeleton() {
             className={index === 0 || index === 5 ? 'sm:col-span-2' : ''}
           >
             <Skeleton className="mb-2 h-4 w-28" />
-            <Skeleton className="h-9 w-full" />
+            <Skeleton className="h-10 w-full" />
           </div>
         ))}
       </div>
-      <Skeleton className="ml-auto h-9 w-full sm:w-44" />
+      <Skeleton className="ml-auto h-10 w-full sm:w-44" />
     </div>
   );
 }

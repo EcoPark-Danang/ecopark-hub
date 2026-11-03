@@ -5,7 +5,16 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
-import { ArrowLeft, Building2, FileText, Mail, Plus, Save } from 'lucide-react';
+import {
+  ArrowLeft,
+  Building2,
+  FileText,
+  Mail,
+  MapPin,
+  Phone,
+  Plus,
+  Save,
+} from 'lucide-react';
 
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Button } from '@/components/ui/button';
@@ -158,6 +167,7 @@ export function CreateBusinessForm() {
                   value={formData.name}
                   onChange={(e) => handleFieldChange('name', e.target.value)}
                   className={fieldErrors.name ? 'border-destructive' : ''}
+                  startIcon={<Building2 />}
                 />
                 {fieldErrors.name ? (
                   <p className="text-xs text-destructive">{fieldErrors.name}</p>
@@ -174,6 +184,7 @@ export function CreateBusinessForm() {
                   value={formData.taxCode}
                   onChange={(e) => handleFieldChange('taxCode', e.target.value)}
                   className={`font-mono ${fieldErrors.taxCode ? 'border-destructive' : ''}`}
+                  startIcon={<Building2 />}
                 />
                 {fieldErrors.taxCode ? (
                   <p className="text-xs text-destructive">
@@ -233,7 +244,7 @@ export function CreateBusinessForm() {
                   onChange={(e) =>
                     handleFieldChange('zoneId', Number(e.target.value))
                   }
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+                  className="h-10 w-full rounded-md border border-input bg-background px-3.5 py-2 text-sm shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
                 >
                   {INDUSTRIAL_ZONES.map((zone) => (
                     <option key={zone.id} value={zone.id}>
@@ -265,7 +276,7 @@ export function CreateBusinessForm() {
                       e.target.value as CreateBusinessInput['operatingStatus'],
                     )
                   }
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+                  className="h-10 w-full rounded-md border border-input bg-background px-3.5 py-2 text-sm shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
                 >
                   {BUSINESS_OPERATING_STATUSES.map((status) => (
                     <option key={status.value} value={status.value}>
@@ -288,7 +299,7 @@ export function CreateBusinessForm() {
                       Number(e.target.value),
                     )
                   }
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
+                  className="h-10 w-full rounded-md border border-input bg-background px-3.5 py-2 text-sm shadow-xs focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-ring"
                 >
                   {REPORT_CYCLE_OPTIONS.map((cycle) => (
                     <option key={cycle.id} value={cycle.id}>
@@ -329,6 +340,7 @@ export function CreateBusinessForm() {
                   value={formData.email}
                   onChange={(e) => handleFieldChange('email', e.target.value)}
                   className={fieldErrors.email ? 'border-destructive' : ''}
+                  startIcon={<Mail />}
                 />
                 {fieldErrors.email ? (
                   <p className="text-xs text-destructive">
@@ -356,6 +368,7 @@ export function CreateBusinessForm() {
                   value={formData.phone}
                   onChange={(e) => handleFieldChange('phone', e.target.value)}
                   className={fieldErrors.phone ? 'border-destructive' : ''}
+                  startIcon={<Phone />}
                 />
                 {fieldErrors.phone ? (
                   <p className="text-xs text-destructive">
@@ -378,6 +391,7 @@ export function CreateBusinessForm() {
                   value={formData.address}
                   onChange={(e) => handleFieldChange('address', e.target.value)}
                   className={fieldErrors.address ? 'border-destructive' : ''}
+                  startIcon={<MapPin />}
                 />
                 {fieldErrors.address ? (
                   <p className="text-xs text-destructive">

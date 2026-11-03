@@ -3,7 +3,7 @@
 import { useState } from 'react';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CircleAlert } from 'lucide-react';
+import { Building2, CircleAlert, Mail, Phone, UserRound } from 'lucide-react';
 import { useForm, useWatch } from 'react-hook-form';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -18,6 +18,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { ApiError } from '@/lib/api/errors';
 
 import { INDUSTRIAL_ZONES } from '../constants';
@@ -31,7 +32,7 @@ import {
 import { PendingNotice } from './PendingNotice';
 
 const selectClassName =
-  'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50';
+  'flex h-10 w-full rounded-md border border-input bg-transparent px-3.5 py-2 text-sm shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50';
 
 function FormError({ error }: { error: unknown }) {
   if (!error) {
@@ -92,7 +93,11 @@ function BusinessRegisterForm() {
             <FormItem>
               <FormLabel>Tên doanh nghiệp</FormLabel>
               <FormControl>
-                <Input placeholder="Công ty TNHH Minh Phát" {...field} />
+                <Input
+                  placeholder="Công ty TNHH Minh Phát"
+                  startIcon={<Building2 />}
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -109,6 +114,7 @@ function BusinessRegisterForm() {
                   <Input
                     inputMode="numeric"
                     placeholder="0401234567"
+                    startIcon={<Building2 />}
                     {...field}
                   />
                 </FormControl>
@@ -144,7 +150,11 @@ function BusinessRegisterForm() {
             <FormItem>
               <FormLabel>Người liên hệ</FormLabel>
               <FormControl>
-                <Input placeholder="Nguyễn Minh" {...field} />
+                <Input
+                  placeholder="Nguyễn Minh"
+                  startIcon={<UserRound />}
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -161,6 +171,7 @@ function BusinessRegisterForm() {
                   <Input
                     autoComplete="email"
                     placeholder="contact@minhphat.vn"
+                    startIcon={<Mail />}
                     type="email"
                     {...field}
                   />
@@ -180,6 +191,7 @@ function BusinessRegisterForm() {
                     autoComplete="tel"
                     inputMode="tel"
                     placeholder="0901234567"
+                    startIcon={<Phone />}
                     {...field}
                   />
                 </FormControl>
@@ -195,7 +207,7 @@ function BusinessRegisterForm() {
             <FormItem>
               <FormLabel>Mật khẩu</FormLabel>
               <FormControl>
-                <Input autoComplete="new-password" type="password" {...field} />
+                <PasswordInput autoComplete="new-password" {...field} />
               </FormControl>
               <FormDescription>Tối thiểu 8 ký tự.</FormDescription>
               <FormMessage />
@@ -263,7 +275,11 @@ function StaffRegisterForm() {
             <FormItem>
               <FormLabel>Họ và tên</FormLabel>
               <FormControl>
-                <Input placeholder="Nguyễn Văn Kiểm" {...field} />
+                <Input
+                  placeholder="Nguyễn Văn Kiểm"
+                  startIcon={<UserRound />}
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -280,6 +296,7 @@ function StaffRegisterForm() {
                   <Input
                     autoComplete="email"
                     placeholder="canbo@ecopark.vn"
+                    startIcon={<Mail />}
                     type="email"
                     {...field}
                   />
@@ -299,6 +316,7 @@ function StaffRegisterForm() {
                     autoComplete="tel"
                     inputMode="tel"
                     placeholder="0902345678"
+                    startIcon={<Phone />}
                     {...field}
                   />
                 </FormControl>
@@ -356,7 +374,7 @@ function StaffRegisterForm() {
             <FormItem>
               <FormLabel>Mật khẩu</FormLabel>
               <FormControl>
-                <Input autoComplete="new-password" type="password" {...field} />
+                <PasswordInput autoComplete="new-password" {...field} />
               </FormControl>
               <FormDescription>Tối thiểu 8 ký tự.</FormDescription>
               <FormMessage />
