@@ -9,7 +9,6 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   serverExternalPackages: ['msw'],
   experimental: {
-    useOffline: true,
     inlineCss: true,
     optimizePackageImports: ['lucide-react'],
   },

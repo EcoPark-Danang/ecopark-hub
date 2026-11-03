@@ -40,12 +40,25 @@ export async function login(
   );
   await page.waitForTimeout(5_000);
   if (role === 'business') {
-    await page.getByLabel('Mã số thuế').fill(user.taxCode ?? '');
+    await page.getByLabel(/^Mã số thuế/).fill(user.taxCode ?? '');
   } else {
-    await page.getByRole('tab', { name: 'Cán bộ' }).click();
-    await page.getByLabel('Email').fill(user.email);
+    const staffTab = page.getByRole('tab', {
+      name: 'Cán bộ quản lý',
+      exact: true,
+    });
+    const emailInput = page.getByLabel(/^Email/);
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      await staffTab.click();
+      if (await emailInput.isVisible()) {
+        break;
+      }
+      await page.waitForTimeout(500);
+    }
+
+    await emailInput.fill(user.email);
   }
-  await page.getByLabel('Mật khẩu').fill(user.password);
+  await page.getByLabel(/^Mật khẩu truy cập/).fill(user.password);
   await page.getByRole('button', { name: 'Đăng nhập' }).click();
   await page.waitForURL((url) => url.pathname === (next ?? user.home));
 }

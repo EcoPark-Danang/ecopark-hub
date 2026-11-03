@@ -96,18 +96,15 @@ export function EditUserDialog({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="edit-user-fullname">Họ và tên</Label>
-            <div className="relative">
-              <UserRound className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id="edit-user-fullname"
-                value={form.fullName}
-                onChange={(event) =>
-                  setForm({ ...form, fullName: event.target.value })
-                }
-                className="h-9.5 pl-9"
-                disabled={isPending}
-              />
-            </div>
+            <Input
+              id="edit-user-fullname"
+              value={form.fullName}
+              onChange={(event) =>
+                setForm({ ...form, fullName: event.target.value })
+              }
+              disabled={isPending}
+              startIcon={<UserRound />}
+            />
             {fieldErrors.fullName ? (
               <p className="text-xs text-destructive">{fieldErrors.fullName}</p>
             ) : null}
@@ -115,15 +112,13 @@ export function EditUserDialog({
 
           <div className="space-y-1.5">
             <Label htmlFor="edit-user-email">Email đăng nhập</Label>
-            <div className="relative">
-              <Mail className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id="edit-user-email"
-                value={user.email}
-                readOnly
-                className="h-9.5 bg-muted/50 pl-9"
-              />
-            </div>
+            <Input
+              id="edit-user-email"
+              value={user.email}
+              readOnly
+              className="bg-muted/50"
+              startIcon={<Mail />}
+            />
             <p className="text-[11px] text-muted-foreground">
               Email là định danh đăng nhập và không thể chỉnh sửa.
             </p>
@@ -131,18 +126,15 @@ export function EditUserDialog({
 
           <div className="space-y-1.5">
             <Label htmlFor="edit-user-phone">Số điện thoại</Label>
-            <div className="relative">
-              <Phone className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id="edit-user-phone"
-                value={form.phone}
-                onChange={(event) =>
-                  setForm({ ...form, phone: event.target.value })
-                }
-                className="h-9.5 pl-9"
-                disabled={isPending}
-              />
-            </div>
+            <Input
+              id="edit-user-phone"
+              value={form.phone}
+              onChange={(event) =>
+                setForm({ ...form, phone: event.target.value })
+              }
+              disabled={isPending}
+              startIcon={<Phone />}
+            />
             {fieldErrors.phone ? (
               <p className="text-xs text-destructive">{fieldErrors.phone}</p>
             ) : null}
@@ -157,7 +149,7 @@ export function EditUserDialog({
               onChange={(event) =>
                 setForm({ ...form, role: event.target.value as UserRole })
               }
-              className="h-9.5 w-full rounded-md border bg-background px-3 text-sm disabled:cursor-not-allowed disabled:bg-muted/50"
+              className="h-10 w-full rounded-md border bg-background px-3.5 text-sm disabled:cursor-not-allowed disabled:bg-muted/50"
             >
               {isAdmin ? (
                 <option value="admin">{USER_ROLE_LABELS.admin}</option>

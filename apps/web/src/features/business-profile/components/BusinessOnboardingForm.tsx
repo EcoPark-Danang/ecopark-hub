@@ -1,7 +1,14 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CircleAlert, LockKeyhole } from 'lucide-react';
+import {
+  Building2,
+  CircleAlert,
+  LockKeyhole,
+  Mail,
+  MapPin,
+  Phone,
+} from 'lucide-react';
 import { useForm } from 'react-hook-form';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -27,7 +34,7 @@ import {
 } from '../schemas';
 
 const selectClassName = cn(
-  'h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-xs',
+  'h-10 w-full rounded-md border border-input bg-background px-3.5 text-sm shadow-xs',
   'focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
   'aria-invalid:border-destructive aria-invalid:ring-destructive/20',
 );
@@ -81,7 +88,11 @@ export function BusinessOnboardingForm({
               <FormItem className="sm:col-span-2">
                 <FormLabel>Tên doanh nghiệp</FormLabel>
                 <FormControl>
-                  <Input autoComplete="organization" {...field} />
+                  <Input
+                    autoComplete="organization"
+                    startIcon={<Building2 />}
+                    {...field}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -89,34 +100,24 @@ export function BusinessOnboardingForm({
           />
           <FormItem>
             <FormLabel htmlFor="onboarding-tax-code">Mã số thuế</FormLabel>
-            <div className="relative">
-              <Input
-                readOnly
-                id="onboarding-tax-code"
-                className="bg-muted pr-9"
-                value={business.taxCode}
-              />
-              <LockKeyhole
-                aria-hidden="true"
-                className="absolute right-3 top-2.5 size-4 text-muted-foreground"
-              />
-            </div>
+            <Input
+              readOnly
+              id="onboarding-tax-code"
+              className="bg-muted"
+              endIcon={<LockKeyhole aria-hidden="true" />}
+              value={business.taxCode}
+            />
             <FormDescription>Thông tin do Ecopark Hub quản lý.</FormDescription>
           </FormItem>
           <FormItem>
             <FormLabel htmlFor="onboarding-zone">Khu công nghiệp</FormLabel>
-            <div className="relative">
-              <Input
-                readOnly
-                id="onboarding-zone"
-                className="bg-muted pr-9"
-                value={business.zone.name}
-              />
-              <LockKeyhole
-                aria-hidden="true"
-                className="absolute right-3 top-2.5 size-4 text-muted-foreground"
-              />
-            </div>
+            <Input
+              readOnly
+              id="onboarding-zone"
+              className="bg-muted"
+              endIcon={<LockKeyhole aria-hidden="true" />}
+              value={business.zone.name}
+            />
             <FormDescription>
               Liên hệ quản trị viên nếu cần sửa.
             </FormDescription>
@@ -131,6 +132,7 @@ export function BusinessOnboardingForm({
                   <Input
                     autoComplete="email"
                     spellCheck={false}
+                    startIcon={<Mail />}
                     type="email"
                     {...field}
                   />
@@ -149,6 +151,7 @@ export function BusinessOnboardingForm({
                   <Input
                     autoComplete="tel"
                     inputMode="tel"
+                    startIcon={<Phone />}
                     type="tel"
                     {...field}
                   />
@@ -164,7 +167,11 @@ export function BusinessOnboardingForm({
               <FormItem className="sm:col-span-2">
                 <FormLabel>Địa chỉ</FormLabel>
                 <FormControl>
-                  <Input autoComplete="street-address" {...field} />
+                  <Input
+                    autoComplete="street-address"
+                    startIcon={<MapPin />}
+                    {...field}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>

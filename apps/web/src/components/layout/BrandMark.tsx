@@ -29,7 +29,7 @@ export function BrandMark({
           <Image
             src="/logo-light.png"
             alt="Ecopark Innovation Hub"
-            width={291}
+            width={290}
             height={283}
             sizes="40px"
             loading="eager"
@@ -38,7 +38,7 @@ export function BrandMark({
           <Image
             src="/logo-dark.png"
             alt="Ecopark Innovation Hub"
-            width={289}
+            width={290}
             height={283}
             sizes="40px"
             loading="eager"

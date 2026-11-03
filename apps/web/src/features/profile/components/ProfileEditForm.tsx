@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CircleAlert } from 'lucide-react';
+import { CircleAlert, Phone, UserRound } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -63,7 +63,11 @@ export function ProfileEditForm({ profile }: { profile: ProfileUser }) {
                   <FormItem>
                     <FormLabel>Họ và tên</FormLabel>
                     <FormControl>
-                      <Input autoComplete="name" {...field} />
+                      <Input
+                        autoComplete="name"
+                        startIcon={<UserRound />}
+                        {...field}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -80,6 +84,7 @@ export function ProfileEditForm({ profile }: { profile: ProfileUser }) {
                         autoComplete="tel"
                         inputMode="tel"
                         placeholder="0901234567"
+                        startIcon={<Phone />}
                         {...field}
                       />
                     </FormControl>

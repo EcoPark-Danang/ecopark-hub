@@ -57,10 +57,10 @@ describe('LoginForm', () => {
     const user = userEvent.setup();
     renderForm();
 
-    await user.click(screen.getByRole('tab', { name: 'Cán bộ' }));
+    await user.click(screen.getByRole('tab', { name: 'Cán bộ quản lý' }));
 
-    expect(await screen.findByLabelText('Email')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Mã số thuế')).not.toBeInTheDocument();
+    expect(await screen.findByLabelText(/^Email/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Mã số thuế/)).not.toBeInTheDocument();
   });
 
   it('navigates to the role home after a successful login', async () => {
@@ -78,10 +78,10 @@ describe('LoginForm', () => {
     });
     renderForm();
 
-    fireEvent.change(screen.getByLabelText('Mã số thuế'), {
+    fireEvent.change(screen.getByLabelText(/^Mã số thuế/), {
       target: { value: '0401234567' },
     });
-    fireEvent.change(screen.getByLabelText('Mật khẩu'), {
+    fireEvent.change(screen.getByLabelText(/^Mật khẩu truy cập/), {
       target: { value: 'Admin@12345' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
@@ -113,10 +113,10 @@ describe('LoginForm', () => {
     });
     renderForm();
 
-    fireEvent.change(screen.getByLabelText('Mã số thuế'), {
+    fireEvent.change(screen.getByLabelText(/^Mã số thuế/), {
       target: { value: '0401234567' },
     });
-    fireEvent.change(screen.getByLabelText('Mật khẩu'), {
+    fireEvent.change(screen.getByLabelText(/^Mật khẩu truy cập/), {
       target: { value: 'Business@12345' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
