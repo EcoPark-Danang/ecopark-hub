@@ -65,7 +65,16 @@ export default [
             },
             {
               from: { element: { type: 'shared' } },
-              allow: { to: { element: { type: 'shared' } } },
+              allow: {
+                to: [
+                  { element: { type: 'shared' } },
+                  {
+                    module: {
+                      origin: 'local',
+                    },
+                  },
+                ],
+              },
             },
             {
               from: { element: { type: 'module' } },
@@ -85,6 +94,11 @@ export default [
                     element: {
                       type: 'module',
                       fileInternalPath: 'index.ts',
+                    },
+                  },
+                  {
+                    module: {
+                      origin: 'local',
                     },
                   },
                 ],

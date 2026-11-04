@@ -28,6 +28,11 @@ The exception filter maps Zod, Nest HTTP, application, and Prisma errors to
 this contract. Clients should branch on `error.code`, not localized message
 text.
 
+The canonical error catalog, login/session 401 boundary, retry semantics, UI
+presentation rules, and change checklist are maintained in
+[error-contract.md](error-contract.md). Every new endpoint or feature must
+follow that governance document.
+
 ## Authentication and authorization
 
 Login returns a short-lived access token and a refresh token. Protected routes

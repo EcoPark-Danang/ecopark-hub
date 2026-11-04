@@ -26,7 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { ApiError } from '@/lib/api/errors';
+import { toUserError } from '@/lib/api/error-presentation';
 
 import { INDUSTRIAL_ZONES } from '../constants';
 import { useRegister } from '../hooks/useRegister';
@@ -46,11 +46,7 @@ function FormError({ error }: { error: unknown }) {
   return (
     <Alert variant="destructive">
       <CircleAlert aria-hidden="true" className="size-4" />
-      <AlertDescription>
-        {error instanceof ApiError
-          ? error.message
-          : 'Không thể gửi đăng ký. Vui lòng thử lại.'}
-      </AlertDescription>
+      <AlertDescription>{toUserError(error, 'form').message}</AlertDescription>
     </Alert>
   );
 }

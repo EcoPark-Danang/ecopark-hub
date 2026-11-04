@@ -14,6 +14,7 @@ describe('serverFetch', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
+    vi.useRealTimers();
   });
 
   it('requests the API with a bearer token and unwraps data', async () => {
@@ -76,6 +77,61 @@ describe('serverFetch', () => {
     await expect(
       serverFetch('/profile', { schema: userSchema }),
     ).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('maps an upstream network failure to NETWORK_ERROR', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')));
+    vi.stubEnv('API_INTERNAL_URL', 'http://localhost:3000/api');
+
+    await expect(
+      serverFetch('/profile', { schema: userSchema }),
+    ).rejects.toMatchObject({ status: 503, code: 'NETWORK_ERROR' });
+  });
+
+  it('maps an upstream abort to TIMEOUT', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, init?: RequestInit) =>
+          new Promise<Response>((_, reject) => {
+            init?.signal?.addEventListener('abort', () => {
+              reject(new DOMException('timed out', 'AbortError'));
+            });
+          }),
+      ),
+    );
+    vi.stubEnv('API_INTERNAL_URL', 'http://localhost:3000/api');
+
+    await expect(
+      serverFetch('/profile', { schema: userSchema, timeoutMs: 1 }),
+    ).rejects.toMatchObject({ status: 504, code: 'TIMEOUT' });
+  });
+
+  it('uses the default timeout when timeoutMs is omitted', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, init?: RequestInit) =>
+          new Promise<Response>((_, reject) => {
+            init?.signal?.addEventListener('abort', () => {
+              reject(new DOMException('timed out', 'AbortError'));
+            });
+          }),
+      ),
+    );
+    vi.stubEnv('API_INTERNAL_URL', 'http://localhost:3000/api');
+
+    const result = expect(
+      serverFetch('/profile', { schema: userSchema }),
+    ).rejects.toMatchObject({
+      status: 504,
+      code: 'TIMEOUT',
+      details: { timeoutMs: 10_000 },
+    });
+    await vi.advanceTimersByTimeAsync(10_000);
+    await result;
+    vi.useRealTimers();
   });
 
   it('unwraps paginated envelope data and validates pagination meta', async () => {

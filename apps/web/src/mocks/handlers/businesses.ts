@@ -137,7 +137,7 @@ export const businessesHandlers = [
       return HttpResponse.json(
         {
           error: {
-            code: 'BAD_REQUEST',
+            code: 'VALIDATION_ERROR',
             message:
               'Doanh nghiệp chưa có email liên hệ để nhận thư kích hoạt.',
           },

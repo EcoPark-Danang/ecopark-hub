@@ -22,7 +22,8 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { PasswordInput } from '@/components/ui/password-input';
-import { ApiError } from '@/lib/api/errors';
+import { toUserError } from '@/lib/api/error-presentation';
+import { applyFieldIssues } from '@/lib/api/form-errors';
 
 import { useChangePassword } from '../hooks/useProfile';
 import { type ChangePasswordInput, changePasswordSchema } from '../schemas';
@@ -37,9 +38,21 @@ export function ChangePasswordForm() {
       confirmPassword: '',
     },
   });
-  const onSubmit = form.handleSubmit((values) =>
-    changePassword.mutate(values, { onSuccess: () => form.reset() }),
-  );
+  const onSubmit = form.handleSubmit(async (values) => {
+    try {
+      await changePassword.mutateAsync(values);
+      form.reset();
+    } catch (error) {
+      const userError = toUserError(error, 'form');
+      applyFieldIssues(form, userError.fieldIssues);
+      if (userError.fieldIssues.length === 0) {
+        form.setError('root', { message: userError.message });
+      }
+    }
+  });
+  const userError = changePassword.isError
+    ? toUserError(changePassword.error, 'form')
+    : undefined;
   return (
     <Card>
       <CardHeader>
@@ -92,14 +105,12 @@ export function ChangePasswordForm() {
                 )}
               />
             </div>
-            {changePassword.isError ? (
+            {userError &&
+            (userError.fieldIssues.length === 0 ||
+              form.formState.errors.root?.message) ? (
               <Alert variant="destructive">
                 <CircleAlert aria-hidden="true" className="size-4" />
-                <AlertDescription>
-                  {changePassword.error instanceof ApiError
-                    ? changePassword.error.message
-                    : 'Không thể đổi mật khẩu. Vui lòng thử lại.'}
-                </AlertDescription>
+                <AlertDescription>{userError.message}</AlertDescription>
               </Alert>
             ) : null}
             <Button disabled={changePassword.isPending} type="submit">

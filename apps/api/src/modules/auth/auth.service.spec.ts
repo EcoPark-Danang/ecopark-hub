@@ -80,6 +80,42 @@ describe('AuthService', () => {
     ).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS', status: 401 });
   });
 
+  it('returns a structured lock response for a locked active account', async () => {
+    const repository = {
+      findLoginUser: vi.fn().mockResolvedValue({
+        id: 7,
+        email: 'contact@example.com',
+        passwordHash: 'stored-hash',
+        role: 'staff',
+        status: 'active',
+        failedLoginCount: 5,
+        lockedUntil: new Date(Date.now() + 60_000),
+      }),
+    };
+    const service = new AuthService(
+      repository as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      new AuthMapper(),
+    );
+
+    await expect(
+      service.login({
+        type: 'staff',
+        email: 'contact@example.com',
+        password: 'wrong-password',
+      }),
+    ).rejects.toMatchObject({
+      code: 'ACCOUNT_LOCKED',
+      status: 423,
+      details: { retryAfterSeconds: expect.any(Number) },
+    });
+  });
+
   it('sends a password reset link without exposing the token in the response', async () => {
     const repository = {
       findLoginUser: vi.fn().mockResolvedValue({
@@ -238,7 +274,7 @@ describe('AuthService.refresh', () => {
     const service = createService(repository);
 
     await expect(service.refresh('refresh-token')).rejects.toMatchObject({
-      code: 'INVALID_CREDENTIALS',
+      code: 'UNAUTHORIZED',
       status: 401,
     });
     expect(repository.revokeUserSessions).toHaveBeenCalledWith(7);
@@ -258,7 +294,7 @@ describe('AuthService.refresh', () => {
     const service = createService(repository);
 
     await expect(service.refresh('refresh-token')).rejects.toMatchObject({
-      code: 'INVALID_CREDENTIALS',
+      code: 'UNAUTHORIZED',
       status: 401,
     });
     expect(repository.revokeUserSessions).toHaveBeenCalledWith(7);
@@ -274,11 +310,55 @@ describe('AuthService.refresh', () => {
     const service = createService(repository);
 
     await expect(service.refresh('refresh-token')).rejects.toMatchObject({
-      code: 'INVALID_CREDENTIALS',
+      code: 'UNAUTHORIZED',
       status: 401,
     });
 
     expect(repository.createSession).not.toHaveBeenCalled();
     expect(repository.revokeUserSessions).not.toHaveBeenCalled();
+  });
+
+  it('returns UNAUTHORIZED when a rotated session has no replacement', async () => {
+    const repository = {
+      findSession: vi
+        .fn()
+        .mockResolvedValue(
+          session({ revokedAt: new Date(Date.now() - 5_000) }),
+        ),
+      rotateSession: vi.fn(),
+      createSession: vi.fn(),
+      revokeUserSessions: vi.fn().mockResolvedValue(undefined),
+    };
+    const service = createService(repository);
+
+    await expect(service.refresh('refresh-token')).rejects.toMatchObject({
+      code: 'UNAUTHORIZED',
+      status: 401,
+    });
+  });
+
+  it('returns UNAUTHORIZED when a rotated replacement is expired', async () => {
+    const repository = {
+      findSession: vi.fn().mockResolvedValue(
+        session({
+          revokedAt: new Date(Date.now() - 5_000),
+          replacedById: 11,
+          replacedBy: {
+            id: 11,
+            revokedAt: null,
+            expiresAt: new Date(Date.now() - 1_000),
+          },
+        }),
+      ),
+      rotateSession: vi.fn(),
+      createSession: vi.fn(),
+      revokeUserSessions: vi.fn().mockResolvedValue(undefined),
+    };
+    const service = createService(repository);
+
+    await expect(service.refresh('refresh-token')).rejects.toMatchObject({
+      code: 'UNAUTHORIZED',
+      status: 401,
+    });
   });
 });

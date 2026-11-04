@@ -30,7 +30,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { ApiError } from '@/lib/api/errors';
+import { toUserError } from '@/lib/api/error-presentation';
+import { applyFieldIssues } from '@/lib/api/form-errors';
 
 import { useConfirmBusinessOnboarding } from '../hooks/useBusinessOnboarding';
 import {
@@ -68,12 +69,11 @@ export function BusinessOnboardingForm({
             : null,
       });
     } catch (error) {
-      form.setError('root', {
-        message:
-          error instanceof ApiError
-            ? error.message
-            : 'Không thể xác nhận thông tin. Vui lòng thử lại.',
-      });
+      const userError = toUserError(error, 'form');
+      applyFieldIssues(form, userError.fieldIssues);
+      if (userError.fieldIssues.length === 0) {
+        form.setError('root', { message: userError.message });
+      }
     }
   });
 

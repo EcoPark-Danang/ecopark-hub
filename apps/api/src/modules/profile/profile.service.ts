@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import { ERROR_CATALOG } from '@ecopark-hub/api-contract';
+
 import { PasswordService } from '@modules/auth/index.js';
 import { AppError } from '@shared/errors/app-error.js';
 import { ErrorCode } from '@shared/errors/error-code.js';
@@ -42,9 +44,17 @@ export class ProfileService {
       !(await this.passwords.verify(user.passwordHash, currentPassword))
     ) {
       throw new AppError({
-        code: ErrorCode.INVALID_CREDENTIALS,
-        message: 'Mật khẩu hiện tại không đúng.',
+        code: ErrorCode.VALIDATION_ERROR,
+        message: ERROR_CATALOG.VALIDATION_ERROR.message,
         status: 400,
+        details: {
+          issues: [
+            {
+              path: 'currentPassword',
+              message: 'Mật khẩu hiện tại không đúng.',
+            },
+          ],
+        },
       });
     }
     const passwordHash = await this.passwords.hash(newPassword);

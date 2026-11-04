@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { ERROR_CODES } from '@ecopark-hub/api-contract';
+
 import { isValidMockActivationToken } from './auth';
 
 const BASE = 'http://localhost:3000/api';
@@ -46,7 +48,7 @@ describe('mock auth handlers', () => {
     expect(response.status).toBe(401);
     await expect(response.json()).resolves.toEqual({
       error: {
-        code: 'UNAUTHORIZED',
+        code: 'INVALID_CREDENTIALS',
         message: 'Email hoặc mật khẩu không đúng.',
       },
     });
@@ -89,5 +91,87 @@ describe('mock auth handlers', () => {
     const response = await fetch(`${BASE}/auth/activation/unknown-token`);
 
     expect(response.status).toBe(404);
+  });
+
+  it('uses the canonical token error for an invalid activation submission', async () => {
+    const response = await fetch(`${BASE}/auth/activation`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        token: 'invalid-token',
+        password: 'NewPassword@123',
+      }),
+    });
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: ERROR_CODES.TOKEN_INVALID },
+    });
+  });
+
+  it('matches live login behavior for an inactive account', async () => {
+    const response = await fetch(`${BASE}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        type: 'staff',
+        email: 'disabled@ecopark.local',
+        password: 'Disabled@12345',
+      }),
+    });
+
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: 'INVALID_CREDENTIALS' },
+    });
+  });
+
+  it('returns the canonical error for an invalid password reset token', async () => {
+    const response = await fetch(`${BASE}/auth/password-reset`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        token: 'invalid-reset-token',
+        password: 'NewPassword@123',
+      }),
+    });
+
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: 'TOKEN_INVALID' },
+    });
+  });
+
+  it('returns retry metadata for a throttled session request', async () => {
+    const response = await fetch(`${BASE}/auth/me`, {
+      headers: { Authorization: 'Bearer throttled-token' },
+    });
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get('Retry-After')).toBe('5');
+    await expect(response.json()).resolves.toMatchObject({
+      error: {
+        code: 'RATE_LIMITED',
+        details: { retryAfterSeconds: 5 },
+      },
+    });
+  });
+
+  it('previews and confirms a mock password reset token', async () => {
+    const token = 'mock-reset-token-123456789012345678901234567890123';
+    const previewResponse = await fetch(`${BASE}/auth/password-reset/${token}`);
+
+    expect(previewResponse.status).toBe(200);
+    await expect(previewResponse.json()).resolves.toEqual({
+      data: { status: 'valid' },
+    });
+
+    const confirmResponse = await fetch(`${BASE}/auth/password-reset`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token, password: 'NewPassword@123' }),
+    });
+
+    expect(confirmResponse.status).toBe(204);
   });
 });

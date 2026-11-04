@@ -4,6 +4,8 @@ import type { ArgumentsHost, ExceptionFilter } from '@nestjs/common';
 import type { Response } from 'express';
 import { ZodError } from 'zod';
 
+import { ERROR_CATALOG } from '@ecopark-hub/api-contract';
+
 import { AppError } from '../errors/app-error.js';
 import { ErrorCode } from '../errors/error-code.js';
 import type { ErrorResponse } from '../errors/error-response.js';
@@ -24,7 +26,11 @@ const HTTP_STATUS_TO_ERROR_CODE: Record<number, ErrorCode> = {
   [HttpStatus.FORBIDDEN]: ErrorCode.FORBIDDEN,
   [HttpStatus.NOT_FOUND]: ErrorCode.NOT_FOUND,
   [HttpStatus.CONFLICT]: ErrorCode.CONFLICT,
+  [HttpStatus.LOCKED]: ErrorCode.ACCOUNT_LOCKED,
+  [HttpStatus.TOO_MANY_REQUESTS]: ErrorCode.RATE_LIMITED,
+  [HttpStatus.BAD_GATEWAY]: ErrorCode.INVALID_RESPONSE,
   [HttpStatus.SERVICE_UNAVAILABLE]: ErrorCode.SERVICE_UNAVAILABLE,
+  [HttpStatus.GATEWAY_TIMEOUT]: ErrorCode.TIMEOUT,
 };
 
 @Catch()
@@ -32,8 +38,30 @@ export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
 
   catch(exception: unknown, host: ArgumentsHost): void {
-    const { status, body } = this.normalize(exception);
+    const { status, body: normalizedBody } = this.normalize(exception);
     const response = host.switchToHttp().getResponse<Response>();
+    const retryAfterSeconds =
+      normalizedBody.error.details?.retryAfterSeconds ??
+      (status === HttpStatus.TOO_MANY_REQUESTS
+        ? parseRetryAfterSeconds(response.getHeader('Retry-After'))
+        : undefined);
+    const body: ErrorResponse =
+      retryAfterSeconds === undefined ||
+      normalizedBody.error.details?.retryAfterSeconds !== undefined
+        ? normalizedBody
+        : {
+            error: {
+              ...normalizedBody.error,
+              details: {
+                ...normalizedBody.error.details,
+                retryAfterSeconds,
+              },
+            },
+          };
+
+    if (typeof retryAfterSeconds === 'number') {
+      response.setHeader('Retry-After', String(Math.ceil(retryAfterSeconds)));
+    }
 
     response.status(status).json(body);
   }
@@ -58,7 +86,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
         body: {
           error: {
             code: ErrorCode.VALIDATION_ERROR,
-            message: 'Validation failed',
+            message: ERROR_CATALOG.VALIDATION_ERROR.message,
             details: {
               issues: exception.issues.map((issue) => ({
                 path: issue.path.map(String).join('.'),
@@ -88,7 +116,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       body: {
         error: {
           code: ErrorCode.INTERNAL_SERVER_ERROR,
-          message: 'Internal server error',
+          message: ERROR_CATALOG.INTERNAL_SERVER_ERROR.message,
         },
       },
     };
@@ -104,13 +132,14 @@ export class AllExceptionsFilter implements ExceptionFilter {
         : ErrorCode.VALIDATION_ERROR);
 
     const details = extractDetails(response);
+    const definition = ERROR_CATALOG[code];
 
     return {
       status,
       body: {
         error: {
           code,
-          message: extractMessage(response, exception.message),
+          message: definition.message,
           ...(details ? { details } : {}),
         },
       },
@@ -125,7 +154,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
           body: {
             error: {
               code: ErrorCode.CONFLICT,
-              message: 'A record with the same unique value already exists.',
+              message: ERROR_CATALOG.CONFLICT.message,
             },
           },
         };
@@ -135,7 +164,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
           body: {
             error: {
               code: ErrorCode.NOT_FOUND,
-              message: 'The requested record was not found.',
+              message: ERROR_CATALOG.NOT_FOUND.message,
             },
           },
         };
@@ -145,7 +174,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
           body: {
             error: {
               code: ErrorCode.CONFLICT,
-              message: 'The operation violates a related record constraint.',
+              message: ERROR_CATALOG.CONFLICT.message,
             },
           },
         };
@@ -159,12 +188,21 @@ export class AllExceptionsFilter implements ExceptionFilter {
           body: {
             error: {
               code: ErrorCode.INTERNAL_SERVER_ERROR,
-              message: 'Internal server error',
+              message: ERROR_CATALOG.INTERNAL_SERVER_ERROR.message,
             },
           },
         };
     }
   }
+}
+
+function parseRetryAfterSeconds(value: string | number | string[] | undefined) {
+  const rawValue = Array.isArray(value) ? value[0] : value;
+  const seconds = Number(rawValue);
+
+  return Number.isFinite(seconds) && seconds >= 0
+    ? Math.ceil(seconds)
+    : undefined;
 }
 
 function isPrismaKnownRequestError(
@@ -200,35 +238,4 @@ function extractDetails(
   }
 
   return details as Record<string, unknown>;
-}
-
-function extractMessage(response: string | object, fallback: string): string {
-  if (typeof response === 'string') {
-    return response;
-  }
-
-  if (Array.isArray(response)) {
-    return response.every((item) => typeof item === 'string')
-      ? response.join('; ')
-      : fallback;
-  }
-
-  if (!('message' in response)) {
-    return fallback;
-  }
-
-  const message = (response as { message?: unknown }).message;
-
-  if (typeof message === 'string') {
-    return message;
-  }
-
-  if (
-    Array.isArray(message) &&
-    message.every((item) => typeof item === 'string')
-  ) {
-    return message.join('; ');
-  }
-
-  return fallback;
 }

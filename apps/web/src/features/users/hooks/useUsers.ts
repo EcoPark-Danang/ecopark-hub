@@ -8,6 +8,8 @@ import {
 } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
+import { toUserError } from '@/lib/api/error-presentation';
+
 import {
   createUser,
   disableUser,
@@ -47,8 +49,7 @@ export function useCreateUser() {
     },
     onError: (error) =>
       toast.error('Không thể tạo tài khoản', {
-        description:
-          error instanceof Error ? error.message : 'Vui lòng thử lại.',
+        description: toUserError(error, 'form').message,
       }),
   });
 }
@@ -63,8 +64,7 @@ export function useUpdateUser() {
     },
     onError: (error) =>
       toast.error('Không thể cập nhật người dùng', {
-        description:
-          error instanceof Error ? error.message : 'Vui lòng thử lại.',
+        description: toUserError(error, 'form').message,
       }),
   });
 }
@@ -78,8 +78,7 @@ export function useResendUserInvitation() {
     },
     onError: (error) =>
       toast.error('Không thể gửi lại lời mời', {
-        description:
-          error instanceof Error ? error.message : 'Vui lòng thử lại.',
+        description: toUserError(error, 'form').message,
       }),
   });
 }
@@ -93,8 +92,7 @@ export function useDisableUser() {
     },
     onError: (error) =>
       toast.error('Không thể vô hiệu hóa tài khoản', {
-        description:
-          error instanceof Error ? error.message : 'Vui lòng thử lại.',
+        description: toUserError(error, 'form').message,
       }),
   });
 }
@@ -108,8 +106,7 @@ export function useEnableUser() {
     },
     onError: (error) =>
       toast.error('Không thể kích hoạt lại tài khoản', {
-        description:
-          error instanceof Error ? error.message : 'Vui lòng thử lại.',
+        description: toUserError(error, 'form').message,
       }),
   });
 }

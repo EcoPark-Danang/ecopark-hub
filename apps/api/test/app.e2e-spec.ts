@@ -57,6 +57,8 @@ describe('API liveness, errors, and documentation', () => {
       ['/api/auth/password-reset/request', 'post'],
       ['/api/auth/password-reset', 'post'],
       ['/api/businesses', 'post'],
+      ['/api/users', 'post'],
+      ['/api/users/{id}', 'patch'],
     ] as const;
 
     for (const [path, method] of operations) {
@@ -78,6 +80,8 @@ describe('API liveness, errors, and documentation', () => {
       ['/api/auth/me', 'get'],
       ['/api/businesses', 'post'],
       ['/api/businesses/{id}/invitation', 'post'],
+      ['/api/profile', 'get'],
+      ['/api/users', 'get'],
     ] as const;
 
     expect(response.body.components.securitySchemes.accessToken).toMatchObject({
@@ -93,6 +97,42 @@ describe('API liveness, errors, and documentation', () => {
         accessToken: [],
       });
     }
+  });
+
+  it('documents optional collection filters and pagination parameters', async () => {
+    const response = await request(app.getHttpServer()).get('/api/docs-json');
+    const paths = response.body.paths as Record<
+      string,
+      Record<
+        string,
+        { parameters?: Array<{ name: string; required?: boolean }> }
+      >
+    >;
+
+    for (const path of ['/api/businesses', '/api/users']) {
+      const parameters = paths[path]?.get?.parameters ?? [];
+      expect(parameters.length, `GET ${path} parameters`).toBeGreaterThan(0);
+      expect(
+        parameters.every((parameter) => parameter.required !== true),
+        `GET ${path} filters should be optional`,
+      ).toBe(true);
+    }
+  });
+
+  it('documents canonical error responses for auth boundaries', async () => {
+    const response = await request(app.getHttpServer()).get('/api/docs-json');
+    const paths = response.body.paths as Record<
+      string,
+      Record<string, { responses?: Record<string, unknown> }>
+    >;
+
+    expect(paths['/api/auth/login']?.post?.responses?.['400']).toBeDefined();
+    expect(paths['/api/auth/login']?.post?.responses?.['401']).toBeDefined();
+    expect(paths['/api/auth/refresh']?.post?.responses?.['401']).toBeDefined();
+    expect(
+      paths['/api/auth/activation']?.post?.responses?.['400'],
+    ).toBeDefined();
+    expect(paths['/api/auth/logout']?.post?.responses?.['401']).toBeDefined();
   });
 
   it('serves the Swagger UI', async () => {

@@ -1,16 +1,22 @@
+import {
+  ERROR_CATALOG,
+  type ErrorDetails,
+  errorEnvelopeSchema,
+} from '@ecopark-hub/api-contract';
+
 import type { ApiErrorCode, ApiErrorEnvelope } from '@/types/api';
 
 export type ApiErrorOptions = {
   status: number;
   code: ApiErrorCode;
   message: string;
-  details?: Record<string, unknown>;
+  details?: ErrorDetails;
 };
 
 export class ApiError extends Error {
   readonly status: number;
   readonly code: ApiErrorCode;
-  readonly details?: Record<string, unknown>;
+  readonly details?: ErrorDetails;
 
   constructor({ status, code, message, details }: ApiErrorOptions) {
     super(message);
@@ -31,24 +37,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function parseApiErrorPayload(payload: unknown): {
   code: ApiErrorCode;
   message: string;
-  details?: Record<string, unknown>;
+  details?: ErrorDetails;
 } | null {
   if (!isRecord(payload) || !isRecord(payload.error)) {
     return null;
   }
 
-  const { code, message, details } = payload.error;
-
-  if (
-    typeof code !== 'string' ||
-    typeof message !== 'string' ||
-    message.length === 0
-  ) {
+  const parsedEnvelope = errorEnvelopeSchema.safeParse(payload);
+  if (!parsedEnvelope.success) {
     return null;
   }
 
+  const { code, message, details } = parsedEnvelope.data.error;
+
   return {
-    code: code as ApiErrorCode,
+    code,
     message,
     ...(isRecord(details) ? { details } : {}),
   };
@@ -76,9 +79,23 @@ export async function toApiError(response: Response): Promise<ApiError> {
 
   return new ApiError({
     status: response.status,
-    code: 'INTERNAL_SERVER_ERROR',
-    message: 'Đã xảy ra lỗi từ hệ thống. Vui lòng thử lại.',
+    code: fallbackCodeForStatus(response.status),
+    message: ERROR_CATALOG[fallbackCodeForStatus(response.status)].message,
   });
+}
+
+function fallbackCodeForStatus(status: number): ApiErrorCode {
+  if (status === 400) return 'VALIDATION_ERROR';
+  if (status === 401) return 'UNAUTHORIZED';
+  if (status === 403) return 'FORBIDDEN';
+  if (status === 404) return 'NOT_FOUND';
+  if (status === 409) return 'CONFLICT';
+  if (status === 423) return 'ACCOUNT_LOCKED';
+  if (status === 429) return 'RATE_LIMITED';
+  if (status === 502) return 'INVALID_RESPONSE';
+  if (status === 503) return 'SERVICE_UNAVAILABLE';
+  if (status === 504) return 'TIMEOUT';
+  return 'INTERNAL_SERVER_ERROR';
 }
 
 export function toErrorEnvelope(error: ApiError): ApiErrorEnvelope {

@@ -1,11 +1,8 @@
-import type { ErrorCode } from './error-code.js';
+import type {
+  ErrorCode,
+  ErrorDetails,
+  ErrorEnvelope,
+} from '@ecopark-hub/api-contract';
 
-export type ErrorDetails = Record<string, unknown>;
-
-export type ErrorResponse = {
-  error: {
-    code: ErrorCode;
-    message: string;
-    details?: ErrorDetails;
-  };
-};
+export type ErrorResponse = ErrorEnvelope;
+export type { ErrorCode, ErrorDetails };

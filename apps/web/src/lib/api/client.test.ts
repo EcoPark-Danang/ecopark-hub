@@ -12,6 +12,7 @@ const paginatedListSchema = z.object({
 describe('apiFetch', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   it('unwraps the envelope data', async () => {
@@ -103,7 +104,10 @@ describe('apiFetch', () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
-          error: { code: 'UNAUTHORIZED', message: 'Invalid credentials' },
+          error: {
+            code: 'INVALID_CREDENTIALS',
+            message: 'Email hoặc mật khẩu không đúng.',
+          },
         }),
         { status: 401 },
       ),
@@ -112,7 +116,34 @@ describe('apiFetch', () => {
 
     await expect(
       apiFetch('/api/auth/login', { method: 'POST', body: {} }, schema),
-    ).rejects.toMatchObject({ status: 401, code: 'UNAUTHORIZED' });
+    ).rejects.toMatchObject({ status: 401, code: 'INVALID_CREDENTIALS' });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    '/api/auth/logout',
+    '/api/auth/activation',
+    '/api/auth/password-reset/request',
+    '/api/auth/password-reset',
+  ])('does not refresh a 401 from %s', async (path) => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          error: {
+            code: 'UNAUTHORIZED',
+            message: 'Phiên đăng nhập đã hết hạn.',
+          },
+        }),
+        { status: 401 },
+      ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(apiFetch(path, {}, schema)).rejects.toMatchObject({
+      status: 401,
+      code: 'UNAUTHORIZED',
+    });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -142,6 +173,49 @@ describe('apiFetch', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('maps an aborted request to TIMEOUT', async () => {
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      return new Promise<Response>((_, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          reject(new DOMException('timed out', 'AbortError'));
+        });
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      apiFetch('/api/profile', { timeoutMs: 1 }, schema),
+    ).rejects.toMatchObject({ status: 504, code: 'TIMEOUT' });
+  });
+
+  it('uses the default timeout when timeoutMs is omitted', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      return new Promise<Response>((_, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          reject(new DOMException('timed out', 'AbortError'));
+        });
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = expect(
+      apiFetch('/api/profile', {}, schema),
+    ).rejects.toMatchObject({
+      status: 504,
+      code: 'TIMEOUT',
+      details: { timeoutMs: 10_000 },
+    });
+    await vi.advanceTimersByTimeAsync(10_000);
+    await result;
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/profile',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    vi.useRealTimers();
+  });
+
   it('surfaces a refresh network failure without converting it to logout', async () => {
     const fetchMock = vi
       .fn()
@@ -151,7 +225,7 @@ describe('apiFetch', () => {
 
     await expect(apiFetch('/api/profile', {}, schema)).rejects.toMatchObject({
       status: 503,
-      code: 'SERVICE_UNAVAILABLE',
+      code: 'NETWORK_ERROR',
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(2);

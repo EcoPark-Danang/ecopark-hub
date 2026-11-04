@@ -32,7 +32,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ApiError } from '@/lib/api/errors';
+import { toUserError } from '@/lib/api/error-presentation';
 
 import { useLogin } from '../hooks/useLogin';
 import { type LoginInput, loginSchema } from '../schemas';
@@ -234,9 +234,7 @@ export function LoginForm({ next = null }: LoginFormProps) {
               <Alert variant="destructive">
                 <CircleAlert aria-hidden="true" className="size-4" />
                 <AlertDescription>
-                  {login.error instanceof ApiError
-                    ? login.error.message
-                    : 'Không thể đăng nhập. Vui lòng thử lại.'}
+                  {toUserError(login.error, 'login').message}
                 </AlertDescription>
               </Alert>
             ) : null}

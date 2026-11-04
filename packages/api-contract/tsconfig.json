@@ -1,0 +1,7 @@
+{
+  "extends": "@ecopark-hub/typescript-config/bundler.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": ["src"]
+}

@@ -1,5 +1,7 @@
 import { HttpResponse, http } from 'msw';
 
+import { ERROR_CATALOG, ERROR_CODES } from '@ecopark-hub/api-contract';
+
 import {
   createMockTokens,
   findMockUserByEmail,
@@ -38,6 +40,17 @@ export function isValidMockActivationToken(token: string): boolean {
     token === MOCK_ACTIVATION_TOKEN ||
     token.startsWith(MOCK_ACTIVATION_TOKEN_PREFIX)
   );
+}
+
+type PasswordResetBody = {
+  token?: unknown;
+  password?: unknown;
+};
+
+const MOCK_PASSWORD_RESET_TOKEN_PREFIX = 'mock-reset-token-';
+
+function isValidMockPasswordResetToken(token: string): boolean {
+  return token.startsWith(MOCK_PASSWORD_RESET_TOKEN_PREFIX);
 }
 
 function unauthorized(message = 'Phiên đăng nhập không hợp lệ.') {
@@ -87,8 +100,8 @@ export const authHandlers = [
       return HttpResponse.json(
         {
           error: {
-            code: 'INVALID_TOKEN',
-            message: 'Liên kết kích hoạt không hợp lệ.',
+            code: ERROR_CODES.TOKEN_INVALID,
+            message: ERROR_CATALOG.TOKEN_INVALID.message,
           },
         },
         { status: 400 },
@@ -107,7 +120,15 @@ export const authHandlers = [
     const body = (await request.json()) as LoginBody;
 
     if (typeof body.password !== 'string') {
-      return unauthorized('Email hoặc mật khẩu không đúng.');
+      return HttpResponse.json(
+        {
+          error: {
+            code: 'INVALID_CREDENTIALS',
+            message: 'Email hoặc mật khẩu không đúng.',
+          },
+        },
+        { status: 401 },
+      );
     }
 
     const user =
@@ -118,18 +139,26 @@ export const authHandlers = [
           : undefined;
 
     if (!user || user.password !== body.password) {
-      return unauthorized('Email hoặc mật khẩu không đúng.');
+      return HttpResponse.json(
+        {
+          error: {
+            code: 'INVALID_CREDENTIALS',
+            message: 'Email hoặc mật khẩu không đúng.',
+          },
+        },
+        { status: 401 },
+      );
     }
 
     if (user.status !== 'active') {
       return HttpResponse.json(
         {
           error: {
-            code: 'FORBIDDEN',
-            message: 'Tài khoản đang chờ phê duyệt.',
+            code: ERROR_CODES.INVALID_CREDENTIALS,
+            message: ERROR_CATALOG.INVALID_CREDENTIALS.message,
           },
         },
-        { status: 403 },
+        { status: 401 },
       );
     }
 
@@ -172,8 +201,11 @@ export const authHandlers = [
     if (token === 'throttled-token') {
       return HttpResponse.json(
         {
-          statusCode: 429,
-          message: 'ThrottlerException: Too Many Requests',
+          error: {
+            code: 'RATE_LIMITED',
+            message: 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.',
+            details: { retryAfterSeconds: 5 },
+          },
         },
         { status: 429, headers: { 'Retry-After': '5' } },
       );
@@ -190,5 +222,34 @@ export const authHandlers = [
     }
 
     return HttpResponse.json({ data: toSessionUser(user) });
+  }),
+
+  http.get(`${API}/auth/password-reset/:token`, ({ params }) => {
+    const token = String(params.token);
+
+    return HttpResponse.json({
+      data: {
+        status: isValidMockPasswordResetToken(token) ? 'valid' : 'invalid',
+      },
+    });
+  }),
+
+  http.post(`${API}/auth/password-reset`, async ({ request }) => {
+    const body = (await request.json()) as PasswordResetBody;
+    const token = typeof body.token === 'string' ? body.token : '';
+
+    if (!isValidMockPasswordResetToken(token)) {
+      return HttpResponse.json(
+        {
+          error: {
+            code: 'TOKEN_INVALID',
+            message: 'Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.',
+          },
+        },
+        { status: 400 },
+      );
+    }
+
+    return new HttpResponse(null, { status: 204 });
   }),
 ];
