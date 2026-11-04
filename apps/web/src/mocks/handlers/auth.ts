@@ -5,6 +5,7 @@ import {
   findMockUserByEmail,
   findMockUserByTaxCode,
   findMockUserByToken,
+  roleFixture,
   toSessionUser,
 } from '../fixtures/users';
 
@@ -21,6 +22,24 @@ type RefreshBody = {
   refreshToken?: unknown;
 };
 
+type ActivationBody = {
+  token?: unknown;
+  password?: unknown;
+};
+
+export const MOCK_ACTIVATION_TOKEN =
+  'aJbdp3Tb_mmfq1jURS1LsNj4GpHL5DeOJqMkxGX60Bg';
+const MOCK_ACTIVATION_TOKEN_PREFIX = 'mock-activation-token-';
+
+const mockActivationUser = roleFixture('business');
+
+export function isValidMockActivationToken(token: string): boolean {
+  return (
+    token === MOCK_ACTIVATION_TOKEN ||
+    token.startsWith(MOCK_ACTIVATION_TOKEN_PREFIX)
+  );
+}
+
 function unauthorized(message = 'Phiên đăng nhập không hợp lệ.') {
   return HttpResponse.json(
     {
@@ -34,6 +53,56 @@ function unauthorized(message = 'Phiên đăng nhập không hợp lệ.') {
 }
 
 export const authHandlers = [
+  http.get(`${API}/auth/activation/:token`, ({ params }) => {
+    if (!isValidMockActivationToken(String(params.token))) {
+      return HttpResponse.json(
+        {
+          error: {
+            code: 'NOT_FOUND',
+            message: 'Liên kết kích hoạt không hợp lệ.',
+          },
+        },
+        { status: 404 },
+      );
+    }
+
+    return HttpResponse.json({
+      data: {
+        status: 'valid',
+        accountType: 'business',
+        maskedEmail: 'b***@ecopark.local',
+      },
+    });
+  }),
+
+  http.post(`${API}/auth/activation`, async ({ request }) => {
+    const body = (await request.json()) as ActivationBody;
+
+    if (
+      typeof body.token !== 'string' ||
+      !isValidMockActivationToken(body.token) ||
+      typeof body.password !== 'string' ||
+      body.password.length === 0
+    ) {
+      return HttpResponse.json(
+        {
+          error: {
+            code: 'INVALID_TOKEN',
+            message: 'Liên kết kích hoạt không hợp lệ.',
+          },
+        },
+        { status: 400 },
+      );
+    }
+
+    return HttpResponse.json({
+      data: {
+        ...createMockTokens(mockActivationUser),
+        user: toSessionUser(mockActivationUser),
+      },
+    });
+  }),
+
   http.post(`${API}/auth/login`, async ({ request }) => {
     const body = (await request.json()) as LoginBody;
 

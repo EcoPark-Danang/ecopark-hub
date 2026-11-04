@@ -54,6 +54,39 @@ describe('ActivationForm', () => {
     expect(
       screen.getByRole('heading', { name: 'Liên kết không hợp lệ' }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Quay lại đăng nhập' }),
+    ).toHaveAttribute('href', '/dang-nhap');
+  });
+
+  it('renders password guidance for a valid activation link', () => {
+    renderForm();
+
+    expect(screen.getByText('Tối thiểu 8 ký tự')).toBeInTheDocument();
+    expect(screen.getByText('Chữ hoa & thường')).toBeInTheDocument();
+    expect(screen.getByText('Chữ số hoặc ký tự #@!')).toBeInTheDocument();
+  });
+
+  it('renders an accessible mutation error', async () => {
+    activateMock.mockRejectedValue(new Error('activation failed'));
+
+    renderForm();
+
+    fireEvent.change(screen.getByLabelText(/Mật khẩu mới/), {
+      target: { value: 'StrongPassword-2026!' },
+    });
+    fireEvent.change(screen.getByLabelText(/Xác nhận mật khẩu mới/), {
+      target: { value: 'StrongPassword-2026!' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Kích hoạt tài khoản' }),
+    );
+
+    expect(
+      await screen.findByText(
+        'Không thể kích hoạt tài khoản. Vui lòng thử lại hoặc liên hệ quản trị viên.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('disables repeat submission while activation is pending', async () => {
@@ -68,10 +101,10 @@ describe('ActivationForm', () => {
     expect(
       screen.getByRole('heading', { name: 'Kích hoạt tài khoản' }),
     ).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Mật khẩu'), {
+    fireEvent.change(screen.getByLabelText(/Mật khẩu mới/), {
       target: { value: 'StrongPassword-2026!' },
     });
-    fireEvent.change(screen.getByLabelText('Xác nhận mật khẩu'), {
+    fireEvent.change(screen.getByLabelText(/Xác nhận mật khẩu mới/), {
       target: { value: 'StrongPassword-2026!' },
     });
     fireEvent.click(
