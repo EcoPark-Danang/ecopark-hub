@@ -7,7 +7,8 @@
   "scripts": {
     "build": "nest build && tsc-alias -p tsconfig.build.json",
     "dev": "tsc-watch -p tsconfig.build.json --onSuccess \"pnpm dev:run\"",
-    "dev:run": "tsc-alias -p tsconfig.build.json && node dist/main.js",
+    "dev:run": "tsc-alias -p tsconfig.build.json && pnpm copy-assets && node dist/main.js",
+    "copy-assets": "mkdir -p dist/infrastructure/mail/templates && cp src/infrastructure/mail/templates/*.hbs dist/infrastructure/mail/templates/",
     "format": "prettier --check .",
     "format:fix": "prettier --write .",
     "lint": "eslint . --max-warnings=0",
