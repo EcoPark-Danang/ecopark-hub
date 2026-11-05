@@ -7,14 +7,19 @@ Internal Next.js 16 dashboard for the Ecopark Hub environmental reporting platfo
 Run from the repository root:
 
 ```bash
-pnpm --filter @ecopark-hub/web dev
-pnpm --filter @ecopark-hub/web build
+pnpm turbo run dev --filter=@ecopark-hub/web
+pnpm turbo run build --filter=@ecopark-hub/web
 pnpm --filter @ecopark-hub/web start
 pnpm --filter @ecopark-hub/web lint
 pnpm --filter @ecopark-hub/web typecheck
-pnpm --filter @ecopark-hub/web test
-pnpm --filter @ecopark-hub/web test:e2e
+pnpm turbo run test --filter=@ecopark-hub/web
+pnpm turbo run test:e2e --filter=@ecopark-hub/web
 ```
+
+> Use Turbo for `dev`, `build`, `test`, and `test:e2e` so workspace dependencies
+> such as `@ecopark-hub/api-contract` are built first. Running a package script
+> directly bypasses `^build` and fails after `pnpm clean` removes dependency
+> `dist` output.
 
 ## Environment
 

@@ -17,9 +17,10 @@ Use Node.js 22+ and pnpm 12+ (`corepack enable`, then `pnpm install`). From the 
 - `pnpm lint` / `pnpm lint:fix` — run or fix ESLint issues.
 - `pnpm typecheck` — run strict TypeScript checks.
 - `pnpm format` / `pnpm format:fix` — check or write Prettier formatting.
+- `pnpm clean` / `pnpm clean:deps` / `pnpm clean:all` — remove build outputs, dependencies, or both plus generated code.
 - `pnpm check` — run lint, typecheck, and format checks.
 
-Use `pnpm --filter @ecopark-hub/web <command>` or `pnpm --filter @ecopark-hub/api <command>` for focused work. The pre-push gate is `pnpm check && pnpm test && pnpm build`; CI runs the same quality areas with a frozen lockfile. API tests use the CLI-generated Vitest setup.
+Use `pnpm turbo run <task> --filter=@ecopark-hub/web` or `pnpm turbo run <task> --filter=@ecopark-hub/api` for tasks that consume workspace builds or generated code (`dev`, `build`, `test`, `test:e2e`, `typecheck`). Direct `pnpm --filter @ecopark-hub/<app> <task>` is only safe for `lint` and `format`, or when prerequisites are already built. The pre-push gate is `pnpm check && pnpm test && pnpm build`; CI runs the same quality areas with a frozen lockfile. API tests use the CLI-generated Vitest setup.
 
 ## Coding Style & Naming Conventions
 

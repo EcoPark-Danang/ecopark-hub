@@ -5,13 +5,18 @@ NestJS ESM API for Ecopark Hub, organized as a pragmatic modular monolith.
 ## Local commands
 
 ```bash
-pnpm --filter @ecopark-hub/api dev
-pnpm --filter @ecopark-hub/api test
+pnpm turbo run dev --filter=@ecopark-hub/api
+pnpm turbo run test --filter=@ecopark-hub/api
 pnpm --filter @ecopark-hub/api lint
-pnpm --filter @ecopark-hub/api typecheck
-pnpm --filter @ecopark-hub/api build
+pnpm turbo run typecheck --filter=@ecopark-hub/api
+pnpm turbo run build --filter=@ecopark-hub/api
 pnpm --filter @ecopark-hub/api start:prod
 ```
+
+> Use Turbo for `dev`, `test`, `typecheck`, and `build` so workspace
+> dependencies such as `@ecopark-hub/api-contract` are built first and the
+> Prisma client is generated before the task runs. Direct package scripts
+> bypass that graph and fail after `pnpm clean`.
 
 `dev` uses `tsc-watch` and runs `tsc-alias` after each successful compile so
 path aliases resolve at runtime.

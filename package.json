@@ -10,6 +10,9 @@
   },
   "scripts": {
     "build": "turbo run build",
+    "clean": "node scripts/clean.mjs",
+    "clean:all": "node scripts/clean.mjs --all",
+    "clean:deps": "node scripts/clean.mjs --deps",
     "dev": "turbo run dev",
     "lint": "turbo run lint",
     "lint:fix": "turbo run lint -- --fix",
