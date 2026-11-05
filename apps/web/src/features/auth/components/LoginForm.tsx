@@ -11,7 +11,6 @@ import {
   Factory,
   IdCard,
   LoaderCircle,
-  LockKeyhole,
   LogIn,
   Mail,
 } from 'lucide-react';
@@ -32,6 +31,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { siteConfig } from '@/config/site';
 import { toUserError } from '@/lib/api/error-presentation';
 
 import { useLogin } from '../hooks/useLogin';
@@ -81,7 +81,7 @@ export function LoginForm({ next = null }: LoginFormProps) {
       <div className="h-1.5 w-full bg-linear-to-r from-primary via-primary/60 to-secondary" />
       <div className="flex flex-col gap-6 p-6 sm:p-10">
         <div className="flex flex-col items-center text-center">
-          <div className="mb-3 flex size-[52px] items-center justify-center rounded-full bg-primary/10 text-primary shadow-sm">
+          <div className="mb-3 flex size-[52px] items-center justify-center rounded-full bg-primary/10 text-primary shadow-sm ring-1 ring-primary/15 dark:bg-primary/15 dark:ring-primary/30">
             <Image
               alt="Ecopark Hub"
               className="size-8 object-contain dark:hidden"
@@ -214,7 +214,7 @@ export function LoginForm({ next = null }: LoginFormProps) {
                       className="shrink-0 text-[11px] font-semibold text-primary hover:underline"
                       href="/quen-mat-khau"
                     >
-                      Quên mật khẩu / Cấp lại mã PIN?
+                      Quên mật khẩu
                     </Link>
                   </div>
                   <FormControl>
@@ -238,11 +238,6 @@ export function LoginForm({ next = null }: LoginFormProps) {
                 </AlertDescription>
               </Alert>
             ) : null}
-
-            <div className="flex items-center justify-end gap-1 pt-1 text-primary">
-              <LockKeyhole aria-hidden="true" className="size-3.5" />
-              <span className="text-[11px] font-semibold">Mã hóa E2E</span>
-            </div>
 
             <div className="pt-1">
               <Button
@@ -268,9 +263,9 @@ export function LoginForm({ next = null }: LoginFormProps) {
           Hỗ trợ kích hoạt &amp; kỹ thuật:{' '}
           <a
             className="font-semibold text-primary hover:underline"
-            href="tel:02363822555"
+            href={siteConfig.supportPhoneHref}
           >
-            (0236) 3822 555
+            {siteConfig.supportPhone}
           </a>
         </p>
       </div>
