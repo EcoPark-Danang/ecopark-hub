@@ -1,11 +1,15 @@
 import {
   HttpStatus,
   Module,
+  RequestMethod,
   StandardSchemaValidationPipe,
 } from '@nestjs/common';
+import type { MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 
 import { ERROR_CATALOG } from '@ecopark-hub/api-contract';
+
+import { RequestContextMiddleware } from '@infrastructure/logger/logger.middleware.js';
 
 import { AppError } from './errors/app-error.js';
 import { ErrorCode } from './errors/error-code.js';
@@ -45,4 +49,10 @@ import { ResponseEnvelopeInterceptor } from './interceptors/response-envelope.in
     },
   ],
 })
-export class SharedModule {}
+export class SharedModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer
+      .apply(RequestContextMiddleware)
+      .forRoutes({ path: '{*path}', method: RequestMethod.ALL });
+  }
+}

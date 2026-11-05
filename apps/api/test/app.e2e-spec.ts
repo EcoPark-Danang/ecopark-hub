@@ -20,6 +20,22 @@ describe('API liveness, errors, and documentation', () => {
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ data: { status: 'ok' } });
+    expect(response.headers['x-request-id']).toEqual(expect.any(String));
+  });
+
+  it('preserves a safe incoming request ID', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/health')
+      .set('x-request-id', 'e2e-request-123');
+
+    expect(response.status).toBe(200);
+    expect(response.headers['x-request-id']).toBe('e2e-request-123');
+  });
+
+  it('generates a request ID when the header is absent', async () => {
+    const response = await request(app.getHttpServer()).get('/api/health');
+
+    expect(response.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it('returns a standard error envelope for unknown routes', async () => {

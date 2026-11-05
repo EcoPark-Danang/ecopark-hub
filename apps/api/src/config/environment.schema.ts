@@ -26,6 +26,13 @@ export const environmentSchema = z
     MAIL_TRANSPORT: z.enum(['in-memory', 'resend']).default('in-memory'),
     RESEND_API_KEY: z.string().min(1).optional(),
     RESEND_FROM: z.email().default('onboarding@resend.dev'),
+    LOGGER_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace'])
+      .default('info'),
+    LOGGER_PRETTY: z.enum(['true', 'false']).optional(),
+    LOGGER_SERVICE_NAME: z.string().min(1).default('ecopark-hub-api'),
+    LOGGER_SERVICE_VERSION: z.string().min(1).default('development'),
+    OBSERVABILITY_PROVIDER: z.literal('none').default('none'),
   })
   .superRefine((environment, context) => {
     if (

@@ -18,10 +18,19 @@ describe('ReadinessController', () => {
 
   it('throws 503 when the database query fails', async () => {
     const prisma = { $queryRaw: vi.fn().mockRejectedValue(new Error('down')) };
+    const error = vi.fn();
     await expect(
       new ReadinessController(
         prisma as unknown as PrismaService,
+        { error } as never,
       ).getReadiness(),
     ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'dependency.database.failed',
+        dependency: 'postgresql',
+      }),
+      'Database readiness failed',
+    );
   });
 });

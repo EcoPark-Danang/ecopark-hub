@@ -2,7 +2,6 @@ import {
   BadRequestException,
   HttpException,
   HttpStatus,
-  Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import type { ArgumentsHost } from '@nestjs/common';
@@ -178,8 +177,6 @@ describe('AllExceptionsFilter', () => {
   it('hides unknown error details', () => {
     const filter = new AllExceptionsFilter();
     const { host, status, json } = createHost();
-    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-
     filter.catch(new Error('database password leaked'), host);
 
     expect(status).toHaveBeenCalledWith(HttpStatus.INTERNAL_SERVER_ERROR);
@@ -189,5 +186,47 @@ describe('AllExceptionsFilter', () => {
         message: 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.',
       },
     });
+  });
+
+  it('logs an unexpected error once with request context', () => {
+    const error = vi.fn();
+    const filter = new AllExceptionsFilter(
+      { error } as never,
+      {
+        get: () => ({ requestId: 'request-500', route: '/api/test' }),
+      } as never,
+    );
+    const { host } = createHost();
+
+    filter.catch(new Error('database password leaked'), host);
+
+    expect(error).toHaveBeenCalledOnce();
+    expect(error).toHaveBeenCalledWith(
+      expect.objectContaining({
+        requestId: 'request-500',
+        error: expect.any(Error),
+      }),
+      'Unhandled exception',
+    );
+  });
+
+  it('does not log expected AppError responses', () => {
+    const error = vi.fn();
+    const filter = new AllExceptionsFilter(
+      { error } as never,
+      { get: () => ({ requestId: 'request-400' }) } as never,
+    );
+    const { host } = createHost();
+
+    filter.catch(
+      new AppError({
+        code: ErrorCode.VALIDATION_ERROR,
+        message: 'Dữ liệu không hợp lệ.',
+        status: HttpStatus.BAD_REQUEST,
+      }),
+      host,
+    );
+
+    expect(error).not.toHaveBeenCalled();
   });
 });
