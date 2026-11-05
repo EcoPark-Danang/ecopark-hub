@@ -13,7 +13,11 @@ export function useConfirmBusinessOnboarding() {
   return useMutation({
     mutationFn: (input: BusinessOnboardingRequest) =>
       confirmBusinessOnboarding(input),
-    onSuccess: () => {
+    onSuccess: async () => {
+      // The access token still carries the pre-onboarding
+      // `onboardingRequired: true` claim; refresh it so the proxy guard
+      // stops redirecting back to this page.
+      await fetch('/api/auth/refresh', { method: 'POST' });
       router.replace('/doanh-nghiep');
       router.refresh();
     },
