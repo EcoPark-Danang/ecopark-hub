@@ -47,11 +47,13 @@ For complete setup instructions, see [docs/getting-started.md](docs/getting-star
 ## Web Dashboard
 
 ```bash
-pnpm --filter @ecopark-hub/web dev
-pnpm --filter @ecopark-hub/web test:e2e
+pnpm turbo run dev --filter=@ecopark-hub/web
+pnpm turbo run test:e2e --filter=@ecopark-hub/web
 ```
 
 The web app runs on `http://localhost:3001`. Mock credentials and architecture notes are in [apps/web/README.md](apps/web/README.md).
+
+> Start apps through Turbo (`pnpm dev` or `pnpm turbo run dev --filter=@ecopark-hub/web`) so workspace packages and generated code are prepared automatically. Running `pnpm --filter @ecopark-hub/web dev` directly bypasses dependency builds.
 
 ## Root Scripts
 
@@ -66,8 +68,11 @@ The web app runs on `http://localhost:3001`. Mock credentials and architecture n
 | `pnpm format`     | Check formatting across the entire repo with Prettier       |
 | `pnpm format:fix` | Automatically format all files with Prettier                |
 | `pnpm check`      | Run lint, typecheck, and formatting checks (matches CI)     |
+| `pnpm clean`      | Remove build outputs, caches, and test reports              |
+| `pnpm clean:deps` | Run `clean` and also remove every `node_modules` directory  |
+| `pnpm clean:all`  | Run `clean:deps` and remove generated code                  |
 
-> **Note:** The root `package.json` contains no build logic. All tasks are delegated to workspace packages via `turbo run`.
+> **Note:** The root `package.json` contains no build logic. All tasks are delegated to workspace packages via `turbo run`. The clean scripts accept `--dry-run` to preview removals.
 
 ## Documentation Index
 

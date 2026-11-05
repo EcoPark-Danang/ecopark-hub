@@ -45,6 +45,8 @@ pnpm build      # Build all workspaces with a build script via Turborepo
 pnpm dev        # Run API watch mode and the Next.js dashboard
 pnpm test       # Run unit, component, and API tests
 pnpm format:fix # Auto-format all code and documentation files
+pnpm clean      # Remove build outputs, caches, and test reports
+pnpm clean:all  # Remove build outputs, caches, dependencies, and generated code
 ```
 
 ### Targeted Package Commands
@@ -56,22 +58,22 @@ Run tasks on a specific workspace package using pnpm filters or Turborepo:
 pnpm --filter @ecopark-hub/web lint
 
 # Start the Next.js dashboard on http://localhost:3001
-pnpm --filter @ecopark-hub/web dev
+pnpm turbo run dev --filter=@ecopark-hub/web
 
 # Run web unit and component tests
-pnpm --filter @ecopark-hub/web test
+pnpm turbo run test --filter=@ecopark-hub/web
 
 # Run typechecking on @ecopark-hub/api
-pnpm --filter @ecopark-hub/api typecheck
+pnpm turbo run typecheck --filter=@ecopark-hub/api
 
 # Run API tests, including /api/health and Swagger smoke checks
-pnpm --filter @ecopark-hub/api test
+pnpm turbo run test --filter=@ecopark-hub/api
 
 # Run PostgreSQL-backed migration, seed, and readiness smoke tests
 pnpm --filter @ecopark-hub/api test:database
 
 # Start the Nest API in watch mode
-pnpm --filter @ecopark-hub/api dev
+pnpm turbo run dev --filter=@ecopark-hub/api
 
 # Local API endpoints
 # http://localhost:3000/api/health
@@ -80,6 +82,8 @@ pnpm --filter @ecopark-hub/api dev
 # Build only @ecopark-hub/web and its dependencies
 pnpm exec turbo run build --filter=@ecopark-hub/web
 ```
+
+> **Workspace dependencies:** Always start apps through Turbo (`pnpm dev` or `pnpm turbo run dev --filter=@ecopark-hub/<app>`). Turbo builds upstream packages and generated code first. Direct package scripts such as `pnpm --filter @ecopark-hub/web dev` skip `^build` and fail after `pnpm clean` removes dependency `dist` output.
 
 ## Monorepo Directory Layout
 

@@ -23,8 +23,8 @@ pnpm lint          # Lint all workspaces using Turborepo caching
 pnpm lint:fix      # Automatically fix autofixable ESLint errors
 pnpm typecheck     # Run tsc --noEmit across all workspaces
 pnpm test          # Run workspace tests through Turborepo
-pnpm --filter @ecopark-hub/web test        # Web unit and component tests
-pnpm --filter @ecopark-hub/web test:e2e    # Playwright E2E smoke tests
+pnpm turbo run test --filter=@ecopark-hub/web        # Web unit and component tests
+pnpm turbo run test:e2e --filter=@ecopark-hub/web    # Playwright E2E smoke tests
 pnpm format        # Check formatting with Prettier across the entire repo
 pnpm format:fix    # Automatically format all modified files with Prettier
 pnpm check         # Comprehensive gate: lint + typecheck + format check
