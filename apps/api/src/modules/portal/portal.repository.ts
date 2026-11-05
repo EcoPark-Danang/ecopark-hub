@@ -27,11 +27,15 @@ export class PortalRepository {
           },
         },
       }),
-      this.prisma.reportCycleType.findMany({
-        orderBy: { monthCount: 'asc' },
-        select: { id: true, name: true },
-      }),
+      this.listReportCycleTypes(),
     ]);
+  }
+
+  listReportCycleTypes() {
+    return this.prisma.reportCycleType.findMany({
+      orderBy: { monthCount: 'asc' },
+      select: { id: true, name: true },
+    });
   }
 
   findBusinessAccount(userId: number) {

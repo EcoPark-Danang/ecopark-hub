@@ -68,8 +68,16 @@ describe('PortalService', () => {
       ...updatedBusiness,
       onboardedAt: new Date(),
     });
+    const listReportCycleTypes = vi.fn().mockResolvedValue([
+      { id: 1, name: 'Hàng tháng' },
+      { id: 2, name: 'Hàng quý' },
+    ]);
     const service = new PortalService(
-      { findBusinessAccount, confirmOnboarding } as never,
+      {
+        findBusinessAccount,
+        confirmOnboarding,
+        listReportCycleTypes,
+      } as never,
       new PortalMapper(),
     );
 
@@ -87,6 +95,10 @@ describe('PortalService', () => {
       id: 21,
       email: 'new@example.com',
       onboardedAt: expect.any(Date),
+      reportCycleTypes: [
+        { id: 1, name: 'Hàng tháng' },
+        { id: 2, name: 'Hàng quý' },
+      ],
     });
     expect(confirmOnboarding).toHaveBeenCalledWith(
       8,
