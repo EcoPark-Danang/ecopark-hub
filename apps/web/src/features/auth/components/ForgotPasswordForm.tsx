@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { siteConfig } from '@/config/site';
 import { toUserError } from '@/lib/api/error-presentation';
 
 import { useRequestPasswordReset } from '../hooks/useResetPassword';
@@ -260,7 +261,7 @@ function ForgotHeader({
 }) {
   return (
     <div className="flex flex-col items-center text-center">
-      <div className="mb-3 flex size-[52px] items-center justify-center rounded-full bg-primary/10 text-primary shadow-sm">
+      <div className="mb-3 flex size-[52px] items-center justify-center rounded-full bg-primary/10 text-primary shadow-sm ring-1 ring-primary/15 dark:bg-primary/15 dark:ring-primary/30">
         <Image
           alt="Ecopark Hub"
           className="size-8 object-contain dark:hidden"
@@ -296,8 +297,11 @@ function ForgotFooter() {
       </div>
       <span>
         Hỗ trợ kỹ thuật:{' '}
-        <a className="font-semibold text-foreground" href="tel:02363822555">
-          (0236) 3822 555
+        <a
+          className="font-semibold text-foreground"
+          href={siteConfig.supportPhoneHref}
+        >
+          {siteConfig.supportPhone}
         </a>{' '}
         <span aria-hidden="true">•</span> hotro@eipdanang.vn
       </span>
