@@ -22,7 +22,8 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { ApiError } from '@/lib/api/errors';
+import { toUserError } from '@/lib/api/error-presentation';
+import { applyFieldIssues } from '@/lib/api/form-errors';
 
 import { useUpdateProfile } from '../hooks/useProfile';
 import {
@@ -37,12 +38,21 @@ export function ProfileEditForm({ profile }: { profile: ProfileUser }) {
     resolver: zodResolver(profileUpdateSchema),
     defaultValues: { fullName: profile.fullName, phone: profile.phone ?? '' },
   });
-  const onSubmit = form.handleSubmit((values) => {
-    updateProfile.mutate(values, {
-      onSuccess: (updated) =>
-        form.reset({ fullName: updated.fullName, phone: updated.phone ?? '' }),
-    });
+  const onSubmit = form.handleSubmit(async (values) => {
+    try {
+      const updated = await updateProfile.mutateAsync(values);
+      form.reset({ fullName: updated.fullName, phone: updated.phone ?? '' });
+    } catch (error) {
+      const userError = toUserError(error, 'form');
+      applyFieldIssues(form, userError.fieldIssues);
+      if (userError.fieldIssues.length === 0) {
+        form.setError('root', { message: userError.message });
+      }
+    }
   });
+  const userError = updateProfile.isError
+    ? toUserError(updateProfile.error, 'form')
+    : undefined;
 
   return (
     <Card>
@@ -97,14 +107,12 @@ export function ProfileEditForm({ profile }: { profile: ProfileUser }) {
               <span className="text-xs text-muted-foreground">Email</span>
               <span className="font-medium">{profile.email}</span>
             </div>
-            {updateProfile.isError ? (
+            {userError &&
+            (userError.fieldIssues.length === 0 ||
+              form.formState.errors.root?.message) ? (
               <Alert variant="destructive">
                 <CircleAlert aria-hidden="true" className="size-4" />
-                <AlertDescription>
-                  {updateProfile.error instanceof ApiError
-                    ? updateProfile.error.message
-                    : 'Không thể cập nhật hồ sơ. Vui lòng thử lại.'}
-                </AlertDescription>
+                <AlertDescription>{userError.message}</AlertDescription>
               </Alert>
             ) : null}
             <Button disabled={updateProfile.isPending} type="submit">

@@ -26,3 +26,28 @@ test('logout returns to login and blocks protected routes again', async ({
   await page.goto('/quan-tri');
   await expect(page).toHaveURL(/\/dang-nhap\?next=%2Fquan-tri/);
 });
+
+test('shows the canonical message for invalid login credentials', async ({
+  page,
+}) => {
+  await page.goto('/dang-nhap');
+  await page.getByLabel(/^Mã số thuế/).fill('0401234567');
+  await page.getByLabel(/^Mật khẩu truy cập/).fill('wrong-password');
+  await page.getByRole('button', { name: 'Đăng nhập' }).click();
+
+  await expect(page.getByText('Email hoặc mật khẩu không đúng.')).toBeVisible();
+});
+
+test('shows the network message when login is unavailable', async ({
+  page,
+}) => {
+  await page.route('**/api/auth/login', (route) => route.abort());
+  await page.goto('/dang-nhap');
+  await page.getByLabel(/^Mã số thuế/).fill('0401234567');
+  await page.getByLabel(/^Mật khẩu truy cập/).fill('password');
+  await page.getByRole('button', { name: 'Đăng nhập' }).click();
+
+  await expect(
+    page.getByText('Không thể kết nối tới máy chủ. Kiểm tra mạng và thử lại.'),
+  ).toBeVisible();
+});

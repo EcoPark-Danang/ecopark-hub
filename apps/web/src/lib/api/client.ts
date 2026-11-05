@@ -1,5 +1,7 @@
 import type { ZodType } from 'zod';
 
+import { ERROR_CATALOG } from '@ecopark-hub/api-contract';
+
 import type { ApiResponseMeta } from '@/types/api';
 import type { OffsetPaginationMeta } from '@/types/pagination';
 
@@ -9,7 +11,10 @@ import { offsetPaginationMetaSchema } from './pagination';
 type ApiFetchOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
+  timeoutMs?: number;
 };
+
+const DEFAULT_API_TIMEOUT_MS = 10_000;
 
 export type PaginatedClientResponse<T> = {
   data: T;
@@ -21,15 +26,18 @@ const NO_REFRESH_PATHS = new Set([
   '/api/auth/login',
   '/api/auth/refresh',
   '/api/auth/register',
+  '/api/auth/logout',
+  '/api/auth/activation',
+  '/api/auth/password-reset/request',
+  '/api/auth/password-reset',
 ]);
 
 let refreshRequest: Promise<Response> | null = null;
 
 function refreshSession(): Promise<Response> {
-  refreshRequest ??= fetch(
-    '/api/auth/refresh',
-    requestInit({ method: 'POST' }),
-  ).finally(() => {
+  refreshRequest ??= fetchRequest('/api/auth/refresh', {
+    method: 'POST',
+  }).finally(() => {
     refreshRequest = null;
   });
 
@@ -40,7 +48,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-function requestInit(options: ApiFetchOptions): RequestInit {
+function requestInit(
+  options: ApiFetchOptions,
+  signal?: AbortSignal,
+): RequestInit {
   const { method = 'GET', body } = options;
 
   return {
@@ -51,40 +62,57 @@ function requestInit(options: ApiFetchOptions): RequestInit {
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    ...(signal ? { signal } : {}),
   };
+}
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError';
+}
+
+async function fetchRequest(
+  path: string,
+  options: ApiFetchOptions,
+): Promise<Response> {
+  const timeoutMs = options.timeoutMs ?? DEFAULT_API_TIMEOUT_MS;
+  const controller = new AbortController();
+  const timeout = controller
+    ? setTimeout(() => controller.abort(), timeoutMs)
+    : undefined;
+
+  try {
+    return await fetch(path, requestInit(options, controller?.signal));
+  } catch (error) {
+    if (isAbortError(error)) {
+      throw new ApiError({
+        status: 504,
+        code: 'TIMEOUT',
+        message: ERROR_CATALOG.TIMEOUT.message,
+        details: { timeoutMs },
+      });
+    }
+
+    throw new ApiError({
+      status: 503,
+      code: 'NETWORK_ERROR',
+      message: ERROR_CATALOG.NETWORK_ERROR.message,
+    });
+  } finally {
+    if (timeout !== undefined) clearTimeout(timeout);
+  }
 }
 
 async function fetchWithRefresh(
   path: string,
   options: ApiFetchOptions,
 ): Promise<Response> {
-  let response: Response;
-
-  try {
-    response = await fetch(path, requestInit(options));
-  } catch {
-    throw new ApiError({
-      status: 503,
-      code: 'SERVICE_UNAVAILABLE',
-      message: 'Không thể kết nối tới máy chủ. Vui lòng thử lại.',
-    });
-  }
+  const response = await fetchRequest(path, options);
 
   if (response.status !== 401 || NO_REFRESH_PATHS.has(path)) {
     return response;
   }
 
-  let refreshResponse: Response;
-
-  try {
-    refreshResponse = await refreshSession();
-  } catch {
-    throw new ApiError({
-      status: 503,
-      code: 'SERVICE_UNAVAILABLE',
-      message: 'Không thể kết nối tới máy chủ. Vui lòng thử lại.',
-    });
-  }
+  const refreshResponse = await refreshSession();
 
   if (!refreshResponse.ok) {
     const refreshError = await toApiError(refreshResponse);
@@ -99,15 +127,7 @@ async function fetchWithRefresh(
     throw refreshError;
   }
 
-  try {
-    return await fetch(path, requestInit(options));
-  } catch {
-    throw new ApiError({
-      status: 503,
-      code: 'SERVICE_UNAVAILABLE',
-      message: 'Không thể kết nối tới máy chủ. Vui lòng thử lại.',
-    });
-  }
+  return fetchRequest(path, options);
 }
 
 export async function apiFetch<T>(

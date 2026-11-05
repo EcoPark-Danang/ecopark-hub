@@ -48,7 +48,19 @@ describe('toApiError', () => {
 
     expect(error).toBeInstanceOf(ApiError);
     expect(error.status).toBe(502);
-    expect(error.code).toBe('INTERNAL_SERVER_ERROR');
+    expect(error.code).toBe('INVALID_RESPONSE');
     expect(error.message).not.toContain('upstream exploded');
+  });
+
+  it('does not treat an unknown 401 code as invalid login credentials', async () => {
+    const response = new Response(
+      JSON.stringify({ error: { code: 'FUTURE_CODE', message: 'unknown' } }),
+      { status: 401 },
+    );
+
+    await expect(toApiError(response)).resolves.toMatchObject({
+      status: 401,
+      code: 'UNAUTHORIZED',
+    });
   });
 });

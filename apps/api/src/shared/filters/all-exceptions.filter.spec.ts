@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  HttpException,
   HttpStatus,
   Logger,
   ServiceUnavailableException,
@@ -18,15 +19,19 @@ function createHost(): {
   host: ArgumentsHost;
   status: ReturnType<typeof vi.fn>;
   json: ReturnType<typeof vi.fn>;
+  setHeader: ReturnType<typeof vi.fn>;
+  getHeader: ReturnType<typeof vi.fn>;
 } {
   const json = vi.fn();
   const status = vi.fn().mockReturnValue({ json });
-  const response = { status } as unknown as Response;
+  const setHeader = vi.fn();
+  const getHeader = vi.fn();
+  const response = { status, setHeader, getHeader } as unknown as Response;
   const host = {
     switchToHttp: () => ({ getResponse: () => response }),
   } as unknown as ArgumentsHost;
 
-  return { host, status, json };
+  return { host, status, json, setHeader, getHeader };
 }
 
 describe('AllExceptionsFilter', () => {
@@ -37,7 +42,7 @@ describe('AllExceptionsFilter', () => {
     filter.catch(
       new AppError({
         code: ErrorCode.VALIDATION_ERROR,
-        message: 'Validation failed',
+        message: 'Dữ liệu không hợp lệ.',
         status: HttpStatus.BAD_REQUEST,
         details: { field: 'name' },
       }),
@@ -48,7 +53,7 @@ describe('AllExceptionsFilter', () => {
     expect(json).toHaveBeenCalledWith({
       error: {
         code: ErrorCode.VALIDATION_ERROR,
-        message: 'Validation failed',
+        message: 'Dữ liệu không hợp lệ.',
         details: { field: 'name' },
       },
     });
@@ -70,13 +75,13 @@ describe('AllExceptionsFilter', () => {
     expect(json).toHaveBeenCalledWith({
       error: {
         code: ErrorCode.SERVICE_UNAVAILABLE,
-        message: 'Database is unavailable',
+        message: 'Hệ thống đang tạm thời không khả dụng.',
         details: { database: 'down' },
       },
     });
   });
 
-  it('maps an array HttpException message to a single message', () => {
+  it('maps an array HttpException to the canonical validation message', () => {
     const filter = new AllExceptionsFilter();
     const { host, status, json } = createHost();
 
@@ -86,9 +91,46 @@ describe('AllExceptionsFilter', () => {
     expect(json).toHaveBeenCalledWith({
       error: {
         code: ErrorCode.VALIDATION_ERROR,
-        message: 'name: Required',
+        message: 'Dữ liệu không hợp lệ.',
       },
     });
+  });
+
+  it('maps throttler exceptions to RATE_LIMITED instead of validation', () => {
+    const filter = new AllExceptionsFilter();
+    const { host, status, json, getHeader } = createHost();
+    getHeader.mockReturnValue('60');
+
+    filter.catch(
+      new HttpException('ThrottlerException: Too Many Requests', 429),
+      host,
+    );
+
+    expect(status).toHaveBeenCalledWith(HttpStatus.TOO_MANY_REQUESTS);
+    expect(json).toHaveBeenCalledWith({
+      error: {
+        code: ErrorCode.RATE_LIMITED,
+        message: 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.',
+        details: { retryAfterSeconds: 60 },
+      },
+    });
+  });
+
+  it('adds Retry-After for structured retry metadata', () => {
+    const filter = new AllExceptionsFilter();
+    const { host, setHeader } = createHost();
+
+    filter.catch(
+      new AppError({
+        code: ErrorCode.ACCOUNT_LOCKED,
+        message: 'Tài khoản đang bị khóa tạm thời.',
+        status: HttpStatus.LOCKED,
+        details: { retryAfterSeconds: 60 },
+      }),
+      host,
+    );
+
+    expect(setHeader).toHaveBeenCalledWith('Retry-After', '60');
   });
 
   it('maps ZodError issues to VALIDATION_ERROR', () => {
@@ -107,7 +149,7 @@ describe('AllExceptionsFilter', () => {
     expect(json).toHaveBeenCalledWith({
       error: {
         code: ErrorCode.VALIDATION_ERROR,
-        message: 'Validation failed',
+        message: 'Dữ liệu không hợp lệ.',
         details: {
           issues: [{ path: 'name', message: expect.any(String) }],
         },
@@ -128,7 +170,7 @@ describe('AllExceptionsFilter', () => {
     expect(json).toHaveBeenCalledWith({
       error: {
         code: ErrorCode.NOT_FOUND,
-        message: 'The requested record was not found.',
+        message: 'Không tìm thấy dữ liệu yêu cầu.',
       },
     });
   });
@@ -144,7 +186,7 @@ describe('AllExceptionsFilter', () => {
     expect(json).toHaveBeenCalledWith({
       error: {
         code: ErrorCode.INTERNAL_SERVER_ERROR,
-        message: 'Internal server error',
+        message: 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.',
       },
     });
   });

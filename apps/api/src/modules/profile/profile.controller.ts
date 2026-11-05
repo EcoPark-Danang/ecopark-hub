@@ -14,10 +14,17 @@ import { ApiBearerAuth, ApiBody, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { z } from 'zod';
 
+import { ERROR_CATALOG } from '@ecopark-hub/api-contract';
+
 import { JwtAuthGuard } from '@shared/auth/jwt-auth.guard.js';
 import { Roles } from '@shared/auth/roles.decorator.js';
 import { RolesGuard } from '@shared/auth/roles.guard.js';
 import { envelope } from '@shared/dto/api-response.js';
+import { ErrorCode } from '@shared/errors/error-code.js';
+import {
+  ApiCommonErrorResponses,
+  ApiErrorResponse,
+} from '@shared/swagger/api-error-response.decorator.js';
 
 import { ProfileService } from './profile.service.js';
 import {
@@ -49,6 +56,12 @@ type AuthenticatedRequest = Request & { user?: { sub?: number } };
 @UseGuards(JwtAuthGuard, RolesGuard)
 @ApiTags('profile')
 @ApiBearerAuth('accessToken')
+@ApiCommonErrorResponses()
+@ApiErrorResponse({
+  status: 401,
+  code: ErrorCode.UNAUTHORIZED,
+  description: ERROR_CATALOG.UNAUTHORIZED.message,
+})
 export class ProfileController {
   constructor(
     @Inject(ProfileService) private readonly profile: ProfileService,

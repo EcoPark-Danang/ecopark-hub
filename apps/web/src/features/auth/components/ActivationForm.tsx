@@ -27,7 +27,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { PasswordInput } from '@/components/ui/password-input';
-import { ApiError } from '@/lib/api/errors';
+import { toUserError } from '@/lib/api/error-presentation';
 
 import { useActivateAccount } from '../hooks/useActivation';
 import {
@@ -86,9 +86,7 @@ export function ActivationForm({ token, preview }: ActivationFormProps) {
   });
 
   const errorMessage = activateAccount.error
-    ? activateAccount.error instanceof ApiError
-      ? activateAccount.error.message
-      : 'Không thể kích hoạt tài khoản. Vui lòng thử lại hoặc liên hệ quản trị viên.'
+    ? toUserError(activateAccount.error, 'form').message
     : undefined;
 
   return (

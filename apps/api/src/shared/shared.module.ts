@@ -5,6 +5,8 @@ import {
 } from '@nestjs/common';
 import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
 
+import { ERROR_CATALOG } from '@ecopark-hub/api-contract';
+
 import { AppError } from './errors/app-error.js';
 import { ErrorCode } from './errors/error-code.js';
 import { AllExceptionsFilter } from './filters/all-exceptions.filter.js';
@@ -26,7 +28,7 @@ import { ResponseEnvelopeInterceptor } from './interceptors/response-envelope.in
         exceptionFactory: (issues) =>
           new AppError({
             code: ErrorCode.VALIDATION_ERROR,
-            message: 'Validation failed',
+            message: ERROR_CATALOG.VALIDATION_ERROR.message,
             status: HttpStatus.BAD_REQUEST,
             details: {
               issues: issues.map((issue) => ({

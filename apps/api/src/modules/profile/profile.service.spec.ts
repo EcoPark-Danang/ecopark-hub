@@ -66,4 +66,25 @@ describe('ProfileService', () => {
     );
     expect(update).toHaveBeenCalledWith(7, 'new-hash');
   });
+
+  it('returns a field validation error for an incorrect current password', async () => {
+    const passwords = { verify: vi.fn().mockResolvedValue(false) };
+    const service = new ProfileService(
+      { findActiveUser: vi.fn().mockResolvedValue(userRecord) } as never,
+      passwords as never,
+      new ProfileMapper(),
+    );
+
+    await expect(
+      service.changePassword(7, 'wrong-password', 'New-Password!'),
+    ).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+      status: 400,
+      details: {
+        issues: [
+          { path: 'currentPassword', message: 'Mật khẩu hiện tại không đúng.' },
+        ],
+      },
+    });
+  });
 });

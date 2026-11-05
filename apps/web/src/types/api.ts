@@ -1,15 +1,8 @@
+import type { ErrorCode } from '@ecopark-hub/api-contract';
+
 import type { PaginationMeta } from './pagination';
 
-export type ApiErrorCode =
-  | 'VALIDATION_ERROR'
-  | 'UNAUTHORIZED'
-  | 'FORBIDDEN'
-  | 'NOT_FOUND'
-  | 'CONFLICT'
-  | 'SERVICE_UNAVAILABLE'
-  | 'INTERNAL_SERVER_ERROR'
-  | 'NETWORK_ERROR'
-  | 'INVALID_RESPONSE';
+export type ApiErrorCode = ErrorCode;
 
 export type ApiResponseMeta = {
   pagination?: PaginationMeta;

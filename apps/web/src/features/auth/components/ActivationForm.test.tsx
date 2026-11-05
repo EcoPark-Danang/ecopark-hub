@@ -83,9 +83,7 @@ describe('ActivationForm', () => {
     );
 
     expect(
-      await screen.findByText(
-        'Không thể kích hoạt tài khoản. Vui lòng thử lại hoặc liên hệ quản trị viên.',
-      ),
+      await screen.findByText('Hệ thống đang gặp sự cố. Vui lòng thử lại sau.'),
     ).toBeInTheDocument();
   });
 

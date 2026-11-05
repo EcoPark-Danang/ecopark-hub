@@ -9,6 +9,7 @@ import {
 import { toast } from 'sonner';
 
 import { INVITATION_EXPIRY_HOURS } from '@/config/invitation';
+import { toUserError } from '@/lib/api/error-presentation';
 
 import {
   type FetchBusinessesParams,
@@ -43,10 +44,7 @@ export function useCreateBusiness() {
     },
     onError: (error) => {
       toast.error('Không thể tạo doanh nghiệp', {
-        description:
-          error instanceof Error
-            ? error.message
-            : 'Đã xảy ra lỗi khi lưu thông tin doanh nghiệp.',
+        description: toUserError(error, 'form').message,
       });
     },
   });
@@ -66,10 +64,7 @@ export function useSendInvitation() {
     },
     onError: (error) => {
       toast.error('Gửi email kích hoạt thất bại', {
-        description:
-          error instanceof Error
-            ? error.message
-            : 'Đã xảy ra lỗi khi gửi lời mời.',
+        description: toUserError(error, 'form').message,
       });
     },
   });
@@ -91,10 +86,7 @@ export function useSendBulkInvitations() {
     },
     onError: (error) => {
       toast.error('Gửi email hàng loạt thất bại', {
-        description:
-          error instanceof Error
-            ? error.message
-            : 'Đã xảy ra lỗi khi gửi lời mời.',
+        description: toUserError(error, 'form').message,
       });
     },
   });

@@ -1,0 +1,132 @@
+import { z } from 'zod';
+
+export const ERROR_CODES = {
+  VALIDATION_ERROR: 'VALIDATION_ERROR',
+  UNAUTHORIZED: 'UNAUTHORIZED',
+  FORBIDDEN: 'FORBIDDEN',
+  NOT_FOUND: 'NOT_FOUND',
+  CONFLICT: 'CONFLICT',
+  INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
+  ACCOUNT_LOCKED: 'ACCOUNT_LOCKED',
+  ACCOUNT_NOT_ACTIVE: 'ACCOUNT_NOT_ACTIVE',
+  TOKEN_INVALID: 'TOKEN_INVALID',
+  BUSINESS_LOCKED: 'BUSINESS_LOCKED',
+  TAX_CODE_TAKEN: 'TAX_CODE_TAKEN',
+  EMAIL_TAKEN: 'EMAIL_TAKEN',
+  ONBOARDING_REQUIRED: 'ONBOARDING_REQUIRED',
+  RATE_LIMITED: 'RATE_LIMITED',
+  NETWORK_ERROR: 'NETWORK_ERROR',
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+  TIMEOUT: 'TIMEOUT',
+  INVALID_RESPONSE: 'INVALID_RESPONSE',
+  INTERNAL_SERVER_ERROR: 'INTERNAL_SERVER_ERROR',
+} as const;
+
+export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
+const errorCodes = Object.values(ERROR_CODES) as [ErrorCode, ...ErrorCode[]];
+
+export const errorCodeSchema = z.enum(errorCodes);
+
+export type ErrorDefinition = {
+  status: number;
+  retryable: boolean;
+  message: string;
+};
+
+export const ERROR_CATALOG: Record<ErrorCode, ErrorDefinition> = {
+  VALIDATION_ERROR: {
+    status: 400,
+    retryable: false,
+    message: 'Dữ liệu không hợp lệ.',
+  },
+  UNAUTHORIZED: {
+    status: 401,
+    retryable: false,
+    message: 'Phiên đăng nhập đã hết hạn.',
+  },
+  FORBIDDEN: {
+    status: 403,
+    retryable: false,
+    message: 'Bạn không có quyền thực hiện thao tác này.',
+  },
+  NOT_FOUND: {
+    status: 404,
+    retryable: false,
+    message: 'Không tìm thấy dữ liệu yêu cầu.',
+  },
+  CONFLICT: {
+    status: 409,
+    retryable: false,
+    message: 'Dữ liệu đang xung đột với trạng thái hiện tại.',
+  },
+  INVALID_CREDENTIALS: {
+    status: 401,
+    retryable: false,
+    message: 'Email hoặc mật khẩu không đúng.',
+  },
+  ACCOUNT_LOCKED: {
+    status: 423,
+    retryable: true,
+    message: 'Tài khoản đang bị khóa tạm thời.',
+  },
+  ACCOUNT_NOT_ACTIVE: {
+    status: 403,
+    retryable: false,
+    message: 'Tài khoản chưa được kích hoạt.',
+  },
+  TOKEN_INVALID: {
+    status: 400,
+    retryable: false,
+    message: 'Liên kết không hợp lệ hoặc đã hết hạn.',
+  },
+  BUSINESS_LOCKED: {
+    status: 423,
+    retryable: true,
+    message: 'Doanh nghiệp đang bị khóa tạm thời.',
+  },
+  TAX_CODE_TAKEN: {
+    status: 409,
+    retryable: false,
+    message: 'Mã số thuế này đã được sử dụng.',
+  },
+  EMAIL_TAKEN: {
+    status: 409,
+    retryable: false,
+    message: 'Email này đã được sử dụng.',
+  },
+  ONBOARDING_REQUIRED: {
+    status: 409,
+    retryable: false,
+    message: 'Tài khoản cần hoàn tất thông tin trước khi tiếp tục.',
+  },
+  RATE_LIMITED: {
+    status: 429,
+    retryable: true,
+    message: 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.',
+  },
+  NETWORK_ERROR: {
+    status: 503,
+    retryable: true,
+    message: 'Không thể kết nối tới máy chủ. Vui lòng thử lại.',
+  },
+  SERVICE_UNAVAILABLE: {
+    status: 503,
+    retryable: true,
+    message: 'Hệ thống đang tạm thời không khả dụng.',
+  },
+  TIMEOUT: {
+    status: 504,
+    retryable: true,
+    message: 'Máy chủ phản hồi quá lâu. Vui lòng thử lại.',
+  },
+  INVALID_RESPONSE: {
+    status: 502,
+    retryable: true,
+    message: 'Máy chủ trả về dữ liệu không hợp lệ.',
+  },
+  INTERNAL_SERVER_ERROR: {
+    status: 500,
+    retryable: false,
+    message: 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.',
+  },
+};

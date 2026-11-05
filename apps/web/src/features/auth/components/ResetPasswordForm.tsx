@@ -27,7 +27,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { PasswordInput } from '@/components/ui/password-input';
-import { ApiError } from '@/lib/api/errors';
+import { toUserError } from '@/lib/api/error-presentation';
 
 import { useConfirmPasswordReset } from '../hooks/useResetPassword';
 import {
@@ -105,9 +105,7 @@ export function ResetPasswordForm({
   });
 
   const errorMessage = confirmReset.error
-    ? confirmReset.error instanceof ApiError
-      ? confirmReset.error.message
-      : 'Không thể đặt lại mật khẩu. Liên kết có thể đã hết hạn.'
+    ? toUserError(confirmReset.error, 'form').message
     : undefined;
 
   return (

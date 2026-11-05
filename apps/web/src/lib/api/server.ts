@@ -1,6 +1,8 @@
 import 'server-only';
 import type { ZodType } from 'zod';
 
+import { ERROR_CATALOG } from '@ecopark-hub/api-contract';
+
 import { getServerEnv } from '@/lib/config/env';
 import type { ApiResponseMeta } from '@/types/api';
 import type { OffsetPaginationMeta } from '@/types/pagination';
@@ -12,8 +14,11 @@ type ServerFetchOptions<T> = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   token?: string;
+  timeoutMs?: number;
   schema: ZodType<T>;
 };
+
+const DEFAULT_API_TIMEOUT_MS = 10_000;
 
 export type PaginatedServerResponse<T> = {
   data: T;
@@ -25,17 +30,25 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
+function isAbortError(error: unknown): boolean {
+  return isRecord(error) && error.name === 'AbortError';
+}
+
 async function executeServerFetch(
   path: string,
   options: {
     method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
     body?: unknown;
     token?: string;
+    timeoutMs?: number;
   },
 ): Promise<Response> {
   const { method = 'GET', body, token } = options;
+  const timeoutMs = options.timeoutMs ?? DEFAULT_API_TIMEOUT_MS;
   const env = getServerEnv();
   const url = `${env.API_INTERNAL_URL.replace(/\/$/, '')}${path}`;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     return await fetch(url, {
@@ -46,13 +59,25 @@ async function executeServerFetch(
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal: controller.signal,
     });
-  } catch {
+  } catch (error) {
+    if (isAbortError(error)) {
+      throw new ApiError({
+        status: 504,
+        code: 'TIMEOUT',
+        message: ERROR_CATALOG.TIMEOUT.message,
+        details: { timeoutMs },
+      });
+    }
+
     throw new ApiError({
       status: 503,
-      code: 'SERVICE_UNAVAILABLE',
-      message: 'Không thể kết nối tới máy chủ. Vui lòng thử lại.',
+      code: 'NETWORK_ERROR',
+      message: ERROR_CATALOG.NETWORK_ERROR.message,
     });
+  } finally {
+    if (timeout !== undefined) clearTimeout(timeout);
   }
 }
 

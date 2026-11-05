@@ -3,6 +3,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ApiError } from '@/lib/api/errors';
+
 import { login } from '../api/auth.api';
 import { LoginForm } from './LoginForm';
 
@@ -124,5 +126,53 @@ describe('LoginForm', () => {
     await waitFor(() =>
       expect(replace).toHaveBeenCalledWith('/doanh-nghiep/xac-nhan-thong-tin'),
     );
+  });
+
+  it('shows the canonical credential message for a failed login', async () => {
+    loginMock.mockRejectedValue(
+      new ApiError({
+        status: 401,
+        code: 'INVALID_CREDENTIALS',
+        message: 'upstream message',
+      }),
+    );
+    renderForm();
+
+    fireEvent.change(screen.getByLabelText(/^Mã số thuế/), {
+      target: { value: '0401234567' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Mật khẩu truy cập/), {
+      target: { value: 'wrong-password' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+
+    expect(
+      await screen.findByText('Email hoặc mật khẩu không đúng.'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the network message when login cannot reach the server', async () => {
+    loginMock.mockRejectedValue(
+      new ApiError({
+        status: 503,
+        code: 'NETWORK_ERROR',
+        message: 'upstream message',
+      }),
+    );
+    renderForm();
+
+    fireEvent.change(screen.getByLabelText(/^Mã số thuế/), {
+      target: { value: '0401234567' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Mật khẩu truy cập/), {
+      target: { value: 'password' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+
+    expect(
+      await screen.findByText(
+        'Không thể kết nối tới máy chủ. Kiểm tra mạng và thử lại.',
+      ),
+    ).toBeInTheDocument();
   });
 });

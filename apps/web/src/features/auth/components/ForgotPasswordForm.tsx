@@ -30,7 +30,7 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ApiError } from '@/lib/api/errors';
+import { toUserError } from '@/lib/api/error-presentation';
 
 import { useRequestPasswordReset } from '../hooks/useResetPassword';
 import { type ForgotPasswordInput, forgotPasswordSchema } from '../schemas';
@@ -200,9 +200,7 @@ export function ForgotPasswordForm() {
               >
                 <CircleAlert aria-hidden="true" className="size-4" />
                 <AlertDescription>
-                  {requestReset.error instanceof ApiError
-                    ? requestReset.error.message
-                    : 'Không thể gửi yêu cầu. Vui lòng thử lại.'}
+                  {toUserError(requestReset.error, 'form').message}
                 </AlertDescription>
               </Alert>
             ) : null}

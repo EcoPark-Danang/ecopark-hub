@@ -10,16 +10,23 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiBody, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiQuery, ApiTags } from '@nestjs/swagger';
 
 import type { Request } from 'express';
 import { z } from 'zod';
+
+import { ERROR_CATALOG } from '@ecopark-hub/api-contract';
 
 import { JwtAuthGuard } from '@shared/auth/jwt-auth.guard.js';
 import { Roles } from '@shared/auth/roles.decorator.js';
 import { RolesGuard } from '@shared/auth/roles.guard.js';
 import { envelope } from '@shared/dto/api-response.js';
+import { ErrorCode } from '@shared/errors/error-code.js';
 import { offsetPaginationQuerySchema } from '@shared/pagination/pagination-query.dto.js';
+import {
+  ApiCommonErrorResponses,
+  ApiErrorResponse,
+} from '@shared/swagger/api-error-response.decorator.js';
 
 import { BusinessesService } from './businesses.service.js';
 import { CreateBusinessRequestDto } from './businesses.swagger.js';
@@ -42,6 +49,12 @@ type AuthenticatedRequest = Request & { user?: { sub?: number } };
 @UseGuards(JwtAuthGuard, RolesGuard)
 @ApiTags('businesses')
 @ApiBearerAuth('accessToken')
+@ApiCommonErrorResponses()
+@ApiErrorResponse({
+  status: 401,
+  code: ErrorCode.UNAUTHORIZED,
+  description: ERROR_CATALOG.UNAUTHORIZED.message,
+})
 export class BusinessesController {
   constructor(
     @Inject(BusinessesService) private readonly businesses: BusinessesService,
@@ -62,6 +75,24 @@ export class BusinessesController {
 
   @Get()
   @Roles('admin', 'data_entry', 'officer', 'viewer')
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ name: 'zoneId', required: false, type: Number, minimum: 1 })
+  @ApiQuery({ name: 'status', required: false, type: String })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    minimum: 1,
+    default: 1,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    minimum: 1,
+    maximum: 100,
+    default: 20,
+  })
   async findAll(
     @Query('search') search?: string,
     @Query('zoneId') zoneId?: string,

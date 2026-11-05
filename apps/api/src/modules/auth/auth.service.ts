@@ -4,6 +4,8 @@ import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 
+import { ERROR_CATALOG } from '@ecopark-hub/api-contract';
+
 import type { Prisma } from '@generated/prisma/client.js';
 import { EmailDeliveryService } from '@infrastructure/mail/email-delivery.service.js';
 import { MailTemplateService } from '@infrastructure/mail/mail-template.service.js';
@@ -15,6 +17,8 @@ import { ErrorCode } from '@shared/errors/error-code.js';
 import { AuthMapper } from './auth.mapper.js';
 import { AuthRepository } from './auth.repository.js';
 import { PasswordService } from './password.service.js';
+
+const MAX_FAILED_LOGIN_ATTEMPTS = 5;
 
 export type LoginInput =
   | { type: 'business'; taxCode: string; password: string }
@@ -98,15 +102,24 @@ export class AuthService {
   async login(input: LoginInput): Promise<AuthResult> {
     const user = await this.findLoginUser(input);
 
-    if (!user || user.status !== 'active' || this.isLocked(user.lockedUntil)) {
+    if (!user || user.status !== 'active') {
       throw this.invalidCredentials();
+    }
+
+    if (user.lockedUntil && this.isLocked(user.lockedUntil)) {
+      throw this.accountLocked(user.lockedUntil);
     }
 
     if (
       !user.passwordHash ||
       !(await this.passwords.verify(user.passwordHash, input.password))
     ) {
-      await this.recordFailedLogin(user);
+      const lockedUntil = await this.recordFailedLogin(user);
+
+      if (lockedUntil) {
+        throw this.accountLocked(lockedUntil);
+      }
+
       throw this.invalidCredentials();
     }
 
@@ -220,7 +233,7 @@ export class AuthService {
       .digest('hex');
     const session = await this.repository.findSession(refreshTokenHash);
     if (!session || session.expiresAt <= new Date()) {
-      throw this.invalidCredentials();
+      throw this.invalidSession();
     }
 
     if (session.revokedAt) {
@@ -229,7 +242,7 @@ export class AuthService {
       }
 
       await this.repository.revokeUserSessions(session.userId);
-      throw this.invalidCredentials();
+      throw this.invalidSession();
     }
 
     const rotated = await this.rotateSession(
@@ -251,7 +264,7 @@ export class AuthService {
       return this.reuseRotatedSession(racedSession, refreshToken);
     }
 
-    throw this.invalidCredentials();
+    throw this.invalidSession();
   }
 
   async logout(refreshToken: string | undefined): Promise<void> {
@@ -269,7 +282,7 @@ export class AuthService {
     if (!user || user.status !== 'active') {
       throw new AppError({
         code: ErrorCode.UNAUTHORIZED,
-        message: 'Phiên đăng nhập không còn hợp lệ.',
+        message: ERROR_CATALOG.UNAUTHORIZED.message,
         status: 401,
       });
     }
@@ -381,7 +394,7 @@ export class AuthService {
   ): Promise<AuthResult> {
     if (!session.replacedBy) {
       await this.repository.revokeUserSessions(session.userId);
-      throw this.invalidCredentials();
+      throw this.invalidSession();
     }
 
     if (
@@ -389,7 +402,7 @@ export class AuthService {
       session.replacedBy.expiresAt <= new Date()
     ) {
       await this.repository.revokeUserSessions(session.userId);
-      throw this.invalidCredentials();
+      throw this.invalidSession();
     }
 
     const refreshToken = this.rotatedRefreshToken(oldRefreshToken, session.id);
@@ -418,19 +431,28 @@ export class AuthService {
     return this.repository.findLoginUser(where) as Promise<UserRecord | null>;
   }
 
-  private async recordFailedLogin(user: UserRecord): Promise<void> {
+  private async recordFailedLogin(user: UserRecord): Promise<Date | null> {
     const failedLoginCount = user.failedLoginCount + 1;
-    const lockoutMinutes = Number(
-      this.config.getOrThrow<string>('AUTH_LOCKOUT_MINUTES'),
-    );
+    const lockedUntil =
+      failedLoginCount >= MAX_FAILED_LOGIN_ATTEMPTS
+        ? this.lockoutUntil()
+        : null;
 
     await this.repository.recordFailedLogin(
       user.id,
       failedLoginCount,
-      failedLoginCount >= 5
-        ? new Date(Date.now() + lockoutMinutes * 60 * 1000)
-        : null,
+      lockedUntil,
     );
+
+    return lockedUntil;
+  }
+
+  private lockoutUntil(): Date {
+    const lockoutMinutes = Number(
+      this.config.getOrThrow<string>('AUTH_LOCKOUT_MINUTES'),
+    );
+
+    return new Date(Date.now() + lockoutMinutes * 60 * 1000);
   }
 
   private isLocked(lockedUntil: Date | null): boolean {
@@ -440,8 +462,30 @@ export class AuthService {
   private invalidCredentials(): AppError {
     return new AppError({
       code: ErrorCode.INVALID_CREDENTIALS,
-      message: 'Email, mã số thuế hoặc mật khẩu không đúng.',
+      message: ERROR_CATALOG.INVALID_CREDENTIALS.message,
       status: 401,
+    });
+  }
+
+  private invalidSession(): AppError {
+    return new AppError({
+      code: ErrorCode.UNAUTHORIZED,
+      message: ERROR_CATALOG.UNAUTHORIZED.message,
+      status: 401,
+    });
+  }
+
+  private accountLocked(lockedUntil: Date): AppError {
+    return new AppError({
+      code: ErrorCode.ACCOUNT_LOCKED,
+      message: ERROR_CATALOG.ACCOUNT_LOCKED.message,
+      status: 423,
+      details: {
+        retryAfterSeconds: Math.max(
+          1,
+          Math.ceil((lockedUntil.getTime() - Date.now()) / 1000),
+        ),
+      },
     });
   }
 }

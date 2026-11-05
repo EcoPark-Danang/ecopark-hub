@@ -118,6 +118,9 @@ jobs:
       - name: Setup workspace
         uses: ./.github/actions/setup
 
+      - name: Build API contract package
+        run: pnpm --filter @ecopark-hub/api-contract build
+
       - name: Validate Prisma schema
         run: pnpm --filter @ecopark-hub/api exec prisma validate
 
@@ -167,6 +170,9 @@ jobs:
 
       - name: Setup workspace
         uses: ./.github/actions/setup
+
+      - name: Build API contract package
+        run: pnpm --filter @ecopark-hub/api-contract build
 
       - name: Install Playwright browser
         run: pnpm --filter @ecopark-hub/web exec playwright install --with-deps chromium
