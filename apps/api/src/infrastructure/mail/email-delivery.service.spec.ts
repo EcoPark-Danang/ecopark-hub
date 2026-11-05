@@ -164,4 +164,37 @@ describe('EmailDeliveryService', () => {
       false,
     );
   });
+
+  it('logs retry exhaustion without recipient or body data', async () => {
+    const persisted = item();
+    const claimed = item({ attempts: 5, status: 'processing' });
+    repository.enqueue.mockResolvedValue(persisted);
+    repository.claim.mockResolvedValue({ count: 1 });
+    repository.findById.mockResolvedValue(claimed);
+    mailer.send.mockRejectedValue(new Error('provider unavailable'));
+    const warn = vi.fn();
+    const service = new EmailDeliveryService(
+      mailer as never,
+      repository as never,
+      { warn } as never,
+    );
+
+    await expect(
+      service.send({
+        to: 'user@example.com',
+        subject: 'Activation',
+        text: 'Activate',
+        html: '<p>Activate</p>',
+        idempotencyKey: 'activation:abc',
+      }),
+    ).rejects.toThrow('provider unavailable');
+
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'email.retry_scheduled',
+        attempts: 5,
+      }),
+      'Email retry scheduled',
+    );
+  });
 });

@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
 
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 import { Resend } from 'resend';
+
+import { ApplicationLogger } from '@infrastructure/logger/application.logger.js';
 
 export type MailMessage = {
   to: string;
@@ -25,12 +27,16 @@ export function mailIdempotencyKey(scope: string, token: string): string {
 export class Mailer {
   readonly outbox: MailMessage[] = [];
 
-  private readonly logger = new Logger(Mailer.name);
   private readonly useInMemoryTransport: boolean;
   private readonly resend: Resend | null;
   private readonly from: string;
 
-  constructor(@Inject(ConfigService) config: ConfigService) {
+  constructor(
+    @Inject(ConfigService) config: ConfigService,
+    @Optional()
+    @Inject(ApplicationLogger)
+    private readonly logger?: Pick<ApplicationLogger, 'info' | 'warn'>,
+  ) {
     const environment = config.get<string>('NODE_ENV') ?? 'development';
     const transport = config.get<string>('MAIL_TRANSPORT') ?? 'in-memory';
     const apiKey = config.get<string>('RESEND_API_KEY');
@@ -71,23 +77,25 @@ export class Mailer {
         : undefined,
     );
     if (error) {
-      this.logger.warn(
-        JSON.stringify({
+      this.logger?.warn(
+        {
           event: 'email.delivery_failed',
           idempotencyKey: message.idempotencyKey,
           provider: 'resend',
           error: error.message,
-        }),
+        },
+        'Email delivery failed',
       );
       throw new Error(`Resend delivery failed: ${error.message}`);
     }
-    this.logger.log(
-      JSON.stringify({
+    this.logger?.info(
+      {
         event: 'email.sent',
         idempotencyKey: message.idempotencyKey,
         provider: 'resend',
         providerMessageId: data?.id,
-      }),
+      },
+      'Email sent',
     );
     return { providerMessageId: data?.id };
   }

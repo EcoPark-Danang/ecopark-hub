@@ -37,6 +37,29 @@ describe('environmentSchema', () => {
     );
   });
 
+  it('defaults observability to a local noop provider', () => {
+    expect(environmentSchema.parse(baseEnvironment)).toMatchObject({
+      OBSERVABILITY_PROVIDER: 'none',
+    });
+  });
+
+  it('defaults logger configuration to local development values', () => {
+    expect(environmentSchema.parse(baseEnvironment)).toMatchObject({
+      LOGGER_LEVEL: 'info',
+      LOGGER_SERVICE_NAME: 'ecopark-hub-api',
+      LOGGER_SERVICE_VERSION: 'development',
+    });
+  });
+
+  it('rejects unsupported future providers', () => {
+    expect(() =>
+      environmentSchema.parse({
+        ...baseEnvironment,
+        OBSERVABILITY_PROVIDER: 'unknown',
+      }),
+    ).toThrow(/OBSERVABILITY_PROVIDER/);
+  });
+
   it('defaults invitation links to 240 hours', () => {
     expect(
       environmentSchema.parse(baseEnvironment).INVITATION_EXPIRY_HOURS,

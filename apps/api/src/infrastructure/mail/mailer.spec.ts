@@ -96,4 +96,36 @@ describe('Mailer', () => {
       }),
     ).rejects.toThrow('Resend delivery failed: invalid_from_address');
   });
+
+  it('logs a safe dependency failure without recipient or provider key', async () => {
+    resendSend.mockResolvedValue({
+      data: null,
+      error: { message: 'invalid_from_address' },
+    });
+    const warn = vi.fn();
+    const mailer = new Mailer(
+      config({
+        NODE_ENV: 'development',
+        MAIL_TRANSPORT: 'resend',
+        RESEND_API_KEY: 're_test_key',
+        RESEND_FROM: 'no-reply@ecopark.example',
+      }),
+      { warn } as never,
+    );
+
+    await expect(
+      mailer.send({
+        to: 'user@example.com',
+        subject: 'Failure',
+        text: 'Failure',
+        html: '<p>Failure</p>',
+        idempotencyKey: 'activation:failure',
+      }),
+    ).rejects.toThrow();
+
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'email.delivery_failed' }),
+      'Email delivery failed',
+    );
+  });
 });

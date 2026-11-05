@@ -1,10 +1,19 @@
-import { Catch, HttpException, HttpStatus, Logger } from '@nestjs/common';
+import {
+  Catch,
+  HttpException,
+  HttpStatus,
+  Inject,
+  Optional,
+} from '@nestjs/common';
 import type { ArgumentsHost, ExceptionFilter } from '@nestjs/common';
 
 import type { Response } from 'express';
 import { ZodError } from 'zod';
 
 import { ERROR_CATALOG } from '@ecopark-hub/api-contract';
+
+import { ApplicationLogger } from '@infrastructure/logger/application.logger.js';
+import { LoggerContextStore } from '@infrastructure/logger/logger.context.js';
 
 import { AppError } from '../errors/app-error.js';
 import { ErrorCode } from '../errors/error-code.js';
@@ -35,9 +44,25 @@ const HTTP_STATUS_TO_ERROR_CODE: Record<number, ErrorCode> = {
 
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
-  private readonly logger = new Logger(AllExceptionsFilter.name);
+  constructor(
+    @Optional()
+    @Inject(ApplicationLogger)
+    private readonly logger?: Pick<ApplicationLogger, 'error'>,
+    @Optional()
+    @Inject(LoggerContextStore)
+    private readonly requestContext?: LoggerContextStore,
+  ) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
+    if (this.isUnexpected(exception)) {
+      this.logger?.error(
+        {
+          error: exception,
+          ...(this.requestContext?.get() ?? { requestId: 'unknown' }),
+        },
+        'Unhandled exception',
+      );
+    }
     const { status, body: normalizedBody } = this.normalize(exception);
     const response = host.switchToHttp().getResponse<Response>();
     const retryAfterSeconds =
@@ -64,6 +89,21 @@ export class AllExceptionsFilter implements ExceptionFilter {
     }
 
     response.status(status).json(body);
+  }
+
+  private isUnexpected(exception: unknown): boolean {
+    if (
+      exception instanceof AppError ||
+      exception instanceof ZodError ||
+      exception instanceof HttpException
+    ) {
+      return false;
+    }
+
+    return !(
+      isPrismaKnownRequestError(exception) &&
+      ['P2002', 'P2025', 'P2003'].includes(exception.code)
+    );
   }
 
   private normalize(exception: unknown): NormalizedError {
@@ -105,11 +145,6 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (isPrismaKnownRequestError(exception)) {
       return this.fromPrismaError(exception);
     }
-
-    this.logger.error(
-      'Unhandled exception',
-      exception instanceof Error ? exception.stack : String(exception),
-    );
 
     return {
       status: HttpStatus.INTERNAL_SERVER_ERROR,
@@ -179,9 +214,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
           },
         };
       default:
-        this.logger.error(
-          `Unhandled Prisma error ${exception.code}`,
-          exception.stack,
+        this.logger?.error(
+          {
+            event: 'database.prisma.unmapped',
+            errorCode: exception.code,
+            error: exception,
+          },
+          'Unhandled Prisma error',
         );
         return {
           status: HttpStatus.INTERNAL_SERVER_ERROR,

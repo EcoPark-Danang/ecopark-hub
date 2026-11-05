@@ -1,5 +1,7 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+
+import { ApplicationLogger } from '@infrastructure/logger/application.logger.js';
 
 import { EmailOutboxRepository } from './email-outbox.repository.js';
 import { type MailMessage, type MailSendResult, Mailer } from './mailer.js';
@@ -10,13 +12,15 @@ const RETRY_BASE_MS = 30_000;
 
 @Injectable()
 export class EmailDeliveryService implements OnModuleInit, OnModuleDestroy {
-  private readonly logger = new Logger(EmailDeliveryService.name);
   private retryTimer: ReturnType<typeof setInterval> | undefined;
 
   constructor(
     @Inject(Mailer) private readonly mailer: Mailer,
     @Inject(EmailOutboxRepository)
     private readonly repository: EmailOutboxRepository,
+    @Optional()
+    @Inject(ApplicationLogger)
+    private readonly logger?: Pick<ApplicationLogger, 'warn'>,
   ) {}
 
   get usesInMemoryTransport(): boolean {
@@ -105,13 +109,20 @@ export class EmailDeliveryService implements OnModuleInit, OnModuleDestroy {
         retryAt,
         attempts >= MAX_ATTEMPTS,
       );
-      this.logger.warn(
-        JSON.stringify({
+      const exhausted = attempts >= MAX_ATTEMPTS;
+      const eventProperties = {
+        provider: 'resend',
+        attempts,
+        retryAt: retryAt.toISOString(),
+        idempotencyKey: item.idempotencyKey,
+      };
+      this.logger?.warn(
+        {
           event: 'email.retry_scheduled',
-          idempotencyKey: item.idempotencyKey,
-          attempts,
-          retryAt,
-        }),
+          exhausted,
+          ...eventProperties,
+        },
+        'Email retry scheduled',
       );
       throw error;
     }

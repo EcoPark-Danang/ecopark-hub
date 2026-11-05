@@ -81,6 +81,8 @@ Cross-cutting concerns are wired separately:
   role guard primitives;
 - `shared/filters`: one error normalization boundary;
 - `infrastructure/prisma`: Prisma client and database adapters;
+- `infrastructure/logger`: structured logger, request correlation, redaction,
+  and environment-specific output;
 - `infrastructure/audit`: audit persistence adapter;
 - `infrastructure/mail`: explicit in-memory/Resend adapter, durable outbox,
   retry, idempotency, and delivery observability; see
