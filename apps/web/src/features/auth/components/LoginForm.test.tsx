@@ -20,7 +20,6 @@ vi.mock('next/link', () => ({ default: 'a' }));
 vi.mock('../api/auth.api', () => ({
   login: vi.fn(),
   logout: vi.fn(),
-  register: vi.fn(),
 }));
 
 const loginMock = vi.mocked(login);
@@ -63,6 +62,15 @@ describe('LoginForm', () => {
 
     expect(await screen.findByLabelText(/^Email/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/^Mã số thuế/)).not.toBeInTheDocument();
+  });
+
+  it('links to password recovery', () => {
+    renderForm();
+
+    expect(screen.getByRole('link', { name: 'Quên mật khẩu' })).toHaveAttribute(
+      'href',
+      '/quen-mat-khau',
+    );
   });
 
   it('navigates to the role home after a successful login', async () => {

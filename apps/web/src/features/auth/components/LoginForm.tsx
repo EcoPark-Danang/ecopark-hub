@@ -7,15 +7,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   Building2,
   CircleAlert,
-  CircleCheck,
-  Factory,
-  IdCard,
   LoaderCircle,
   LogIn,
   Mail,
 } from 'lucide-react';
 import { useForm, useWatch } from 'react-hook-form';
-import { toast } from 'sonner';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -30,12 +26,14 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { siteConfig } from '@/config/site';
 import { toUserError } from '@/lib/api/error-presentation';
 
 import { useLogin } from '../hooks/useLogin';
 import { type LoginInput, loginSchema } from '../schemas';
+import { AccountTypeTabs } from './AccountTypeTabs';
+import { useAuthRole } from './AuthRoleProvider';
+import { AuthSupportFooter } from './AuthSupportFooter';
+import { showRoleSelectionToast } from './RoleSelectionToast';
 
 type LoginFormProps = {
   next?: string | null;
@@ -43,32 +41,15 @@ type LoginFormProps = {
 
 const inputClassName =
   'h-11 rounded border-transparent bg-surface-container-low pl-11 text-sm shadow-none focus-visible:bg-background dark:bg-[#273751] dark:focus-visible:bg-[#30415e]';
-const ROLE_SELECTION_TOAST_ID = 'login-role-selection';
-
-function showRoleSelectionToast(role: LoginInput['type']) {
-  const message =
-    role === 'business'
-      ? 'Đã chọn chế độ: Doanh nghiệp / Cơ sở sản xuất'
-      : 'Đã chọn chế độ: Cán bộ điều tra / Tổ công tác liên ngành';
-
-  toast.success(message, {
-    className: '!border-0 !bg-[#213145] !text-[#eaf1ff] !shadow-2xl',
-    duration: 3500,
-    icon: <CircleCheck className="size-6 text-[#8ff2c7]" />,
-    id: ROLE_SELECTION_TOAST_ID,
-    position: 'bottom-right',
-  });
-}
-
 export function LoginForm({ next = null }: LoginFormProps) {
   const login = useLogin(next);
+  const { accountType, setAccountType } = useAuthRole();
   const form = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
-    defaultValues: {
-      type: 'business',
-      taxCode: '',
-      password: '',
-    },
+    defaultValues:
+      accountType === 'staff'
+        ? { type: 'staff', email: '', password: '' }
+        : { type: 'business', taxCode: '', password: '' },
   });
   const loginType = useWatch({ control: form.control, name: 'type' });
 
@@ -99,49 +80,26 @@ export function LoginForm({ next = null }: LoginFormProps) {
             />
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Đăng nhập Hệ thống Khảo sát EIP
+            Đăng nhập
           </h1>
         </div>
 
         <Form {...form}>
           <form className="flex flex-col gap-4" noValidate onSubmit={onSubmit}>
-            <Tabs
+            <AccountTypeTabs
               value={loginType}
               onValueChange={(value) => {
                 if (value === 'business') {
                   form.reset({ type: 'business', taxCode: '', password: '' });
+                  setAccountType('business');
                   showRoleSelectionToast('business');
                 } else {
                   form.reset({ type: 'staff', email: '', password: '' });
+                  setAccountType('staff');
                   showRoleSelectionToast('staff');
                 }
               }}
-            >
-              <TabsList className="relative !h-auto flex w-full items-center overflow-hidden rounded-lg bg-surface-container-low p-1.5">
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-y-1.5 left-1.5 w-[calc(50%-0.375rem)] rounded bg-card shadow-sm transition-transform duration-200 ease-out dark:bg-[#2a3a56]"
-                  style={{
-                    transform:
-                      loginType === 'staff' ? 'translateX(100%)' : undefined,
-                  }}
-                />
-                <TabsTrigger
-                  className="relative z-10 !h-auto flex-1 gap-1 rounded bg-transparent px-4 py-2 text-center text-sm font-semibold text-muted-foreground transition-colors duration-200 data-[state=active]:bg-transparent data-[state=active]:text-primary dark:text-[#9aa8c2] dark:hover:text-[#d9e3f0] dark:data-[state=active]:bg-transparent dark:data-[state=active]:text-[#4fc3b5]"
-                  value="business"
-                >
-                  <Factory aria-hidden="true" className="size-[20px]" />
-                  Doanh nghiệp
-                </TabsTrigger>
-                <TabsTrigger
-                  className="relative z-10 !h-auto flex-1 gap-1 rounded bg-transparent px-4 py-2 text-center text-sm font-semibold text-muted-foreground transition-colors duration-200 data-[state=active]:bg-transparent data-[state=active]:text-primary dark:text-[#9aa8c2] dark:hover:text-[#d9e3f0] dark:data-[state=active]:bg-transparent dark:data-[state=active]:text-[#4fc3b5]"
-                  value="staff"
-                >
-                  <IdCard aria-hidden="true" className="size-[20px]" />
-                  Cán bộ quản lý
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
+            />
 
             {loginType === 'business' ? (
               <FormField
@@ -259,15 +217,7 @@ export function LoginForm({ next = null }: LoginFormProps) {
           </form>
         </Form>
 
-        <p className="pt-1 text-center text-xs text-muted-foreground">
-          Hỗ trợ kích hoạt &amp; kỹ thuật:{' '}
-          <a
-            className="font-semibold text-primary hover:underline"
-            href={siteConfig.supportPhoneHref}
-          >
-            {siteConfig.supportPhone}
-          </a>
-        </p>
+        <AuthSupportFooter />
       </div>
     </Card>
   );
