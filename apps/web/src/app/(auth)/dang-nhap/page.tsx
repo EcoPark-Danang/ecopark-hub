@@ -10,7 +10,9 @@ export const metadata: Metadata = {
 };
 
 type LoginPageProps = {
-  searchParams: Promise<{ next?: string | string[] }>;
+  searchParams: Promise<{
+    next?: string | string[];
+  }>;
 };
 
 export default function LoginPage({ searchParams }: LoginPageProps) {

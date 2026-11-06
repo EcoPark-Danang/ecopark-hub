@@ -25,7 +25,6 @@ export type PaginatedClientResponse<T> = {
 const NO_REFRESH_PATHS = new Set([
   '/api/auth/login',
   '/api/auth/refresh',
-  '/api/auth/register',
   '/api/auth/logout',
   '/api/auth/activation',
   '/api/auth/password-reset/request',
