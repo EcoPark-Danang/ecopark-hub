@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 
 import type { Metadata } from 'next';
 
+import { AuthPageLoadingState } from '@/features/auth/components/AuthPageLoadingState';
 import { ResetPasswordForm } from '@/features/auth/components/ResetPasswordForm';
 import { previewPasswordReset } from '@/features/auth/server';
 
@@ -13,7 +14,7 @@ export default function ResetPasswordPage({
   searchParams: Promise<{ token?: string | string[] }>;
 }) {
   return (
-    <Suspense fallback={<ResetPasswordForm isValid={false} token="" />}>
+    <Suspense fallback={<AuthPageLoadingState />}>
       <ResetPasswordContent searchParams={searchParams} />
     </Suspense>
   );

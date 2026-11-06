@@ -27,7 +27,6 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { PasswordInput } from '@/components/ui/password-input';
-import { siteConfig } from '@/config/site';
 import { toUserError } from '@/lib/api/error-presentation';
 
 import { useActivateAccount } from '../hooks/useActivation';
@@ -37,6 +36,7 @@ import {
   activationRequestSchema,
 } from '../schemas';
 import { ActivationRecipientCard } from './ActivationRecipientCard';
+import { AuthSupportFooter } from './AuthSupportFooter';
 
 type ActivationFormProps = {
   token: string;
@@ -77,7 +77,7 @@ export function ActivationForm({ token, preview }: ActivationFormProps) {
               <ArrowRight aria-hidden="true" className="size-4" />
             </Link>
           </Button>
-          <ActivationFooter />
+          <AuthSupportFooter />
         </div>
       </Card>
     );
@@ -103,11 +103,6 @@ export function ActivationForm({ token, preview }: ActivationFormProps) {
         {preview?.status === 'valid' ? (
           <ActivationRecipientCard preview={preview} />
         ) : null}
-
-        <div className="rounded-lg bg-surface-container-low p-4 text-sm text-muted-foreground">
-          Mật khẩu mới cần có ít nhất 8 ký tự. Nên kết hợp chữ hoa, chữ thường,
-          số hoặc ký hiệu để tăng độ an toàn.
-        </div>
 
         <Form {...form}>
           <form className="flex flex-col gap-4" noValidate onSubmit={onSubmit}>
@@ -193,7 +188,7 @@ export function ActivationForm({ token, preview }: ActivationFormProps) {
           </form>
         </Form>
 
-        <ActivationFooter />
+        <AuthSupportFooter />
       </div>
     </Card>
   );
@@ -277,27 +272,6 @@ function PasswordRules({
           <span>{label}</span>
         </div>
       ))}
-    </div>
-  );
-}
-
-function ActivationFooter() {
-  return (
-    <div className="-mx-6 -mb-6 flex flex-col items-center gap-1 border-t bg-surface-container-low/50 p-4 text-center text-[11px] text-muted-foreground sm:-mx-10 sm:-mb-10">
-      <div className="flex items-center gap-1">
-        <KeyRound aria-hidden="true" className="size-3.5" />
-        <span>Mã hóa bảo vệ tiêu chuẩn dữ liệu định danh EIP TP Đà Nẵng</span>
-      </div>
-      <span>
-        Hỗ trợ kỹ thuật:{' '}
-        <a
-          className="font-semibold text-foreground"
-          href={siteConfig.supportPhoneHref}
-        >
-          {siteConfig.supportPhone}
-        </a>{' '}
-        <span aria-hidden="true">•</span> hotro@eipdanang.vn
-      </span>
     </div>
   );
 }

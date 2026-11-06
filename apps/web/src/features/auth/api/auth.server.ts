@@ -13,11 +13,9 @@ import { sessionUserSchema } from '@/types/session';
 import {
   type ForgotPasswordInput,
   type LoginInput,
-  type RegisterRequestInput,
   activationPreviewSchema,
-  registerStatusSchema,
 } from '../schemas';
-import type { AuthResult, RegisterResult } from '../types';
+import type { AuthResult } from '../types';
 
 const tokenResponseSchema = z.object({
   accessToken: z.string().min(1),
@@ -80,16 +78,6 @@ export async function resetPassword(
     method: 'POST',
     body: { token, password },
     schema: z.unknown(),
-  });
-}
-
-export async function registerAccount(
-  input: RegisterRequestInput,
-): Promise<RegisterResult> {
-  return serverFetch('/auth/register', {
-    method: 'POST',
-    body: input,
-    schema: registerStatusSchema,
   });
 }
 

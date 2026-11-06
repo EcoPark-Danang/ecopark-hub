@@ -7,10 +7,8 @@ import {
   type ActivationPayload,
   type ForgotPasswordInput,
   type LoginInput,
-  type RegisterRequestInput,
-  registerStatusSchema,
 } from '../schemas';
-import type { AuthResult, RegisterResult } from '../types';
+import type { AuthResult } from '../types';
 
 const authResultSchema = z.object({ user: sessionUserSchema });
 
@@ -51,14 +49,6 @@ export async function confirmPasswordReset(
     '/api/auth/password-reset',
     { method: 'POST', body: { token, password } },
     z.void(),
-  );
-}
-
-export function register(input: RegisterRequestInput): Promise<RegisterResult> {
-  return apiFetch(
-    '/api/auth/register',
-    { method: 'POST', body: input },
-    registerStatusSchema,
   );
 }
 

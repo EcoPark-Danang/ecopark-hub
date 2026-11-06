@@ -44,6 +44,15 @@ describe('ResetPasswordForm', () => {
     ).toBeInTheDocument();
   });
 
+  it('uses the shared back-to-login link treatment', () => {
+    renderForm();
+
+    expect(
+      screen.getByRole('link', { name: 'Quay lại Đăng nhập' }),
+    ).toHaveAttribute('href', '/dang-nhap');
+    expect(screen.queryByText('Nhớ mật khẩu rồi?')).not.toBeInTheDocument();
+  });
+
   it('submits form and displays success screen on completion', async () => {
     confirmResetMock.mockResolvedValueOnce(undefined);
 
