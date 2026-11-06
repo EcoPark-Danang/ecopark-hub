@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 
 import { ActivationForm } from '@/features/auth/components/ActivationForm';
+import { ActivationLoadingState } from '@/features/auth/components/ActivationLoadingState';
 import type { ActivationPreview } from '@/features/auth/schemas';
 import { previewActivation } from '@/features/auth/server';
 
@@ -14,9 +15,7 @@ export default function ActivationPage({
   searchParams: Promise<{ token?: string | string[] }>;
 }) {
   return (
-    <Suspense
-      fallback={<ActivationForm preview={{ status: 'invalid' }} token="" />}
-    >
+    <Suspense fallback={<ActivationLoadingState />}>
       <ActivationContent searchParams={searchParams} />
     </Suspense>
   );
