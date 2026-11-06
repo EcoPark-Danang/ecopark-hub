@@ -51,3 +51,26 @@ test('shows the network message when login is unavailable', async ({
     page.getByText('Không thể kết nối tới máy chủ. Kiểm tra mạng và thử lại.'),
   ).toBeVisible();
 });
+
+test('keeps the selected staff account type across password recovery', async ({
+  page,
+}) => {
+  await page.goto('/dang-nhap');
+
+  await page.getByRole('tab', { name: 'Cán bộ quản lý', exact: true }).click();
+  await expect(page.getByLabel(/^Email/)).toBeVisible();
+
+  await page.getByRole('link', { name: 'Quên mật khẩu' }).click();
+  await expect(page).toHaveURL(/\/quen-mat-khau$/);
+  await expect(
+    page.getByRole('tab', { name: 'Cán bộ quản lý', exact: true }),
+  ).toHaveAttribute('data-state', 'active');
+  await expect(page.getByLabel(/^Email/)).toBeVisible();
+
+  await page.getByRole('link', { name: 'Quay lại Đăng nhập' }).click();
+  await expect(page).toHaveURL(/\/dang-nhap$/);
+  await expect(
+    page.getByRole('tab', { name: 'Cán bộ quản lý', exact: true }),
+  ).toHaveAttribute('data-state', 'active');
+  await expect(page.getByLabel(/^Email/)).toBeVisible();
+});
