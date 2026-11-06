@@ -54,11 +54,14 @@ export class PortalService {
 
     const businessId = account.businessId;
     const onboardedAt = new Date();
-    return this.repository.confirmOnboarding(
+    const business = await this.repository.confirmOnboarding(
       userId,
       businessId,
       input,
       onboardedAt,
     );
+    const reportCycleTypes = await this.repository.listReportCycleTypes();
+
+    return { ...business, reportCycleTypes };
   }
 }
