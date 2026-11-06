@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
 
 import { USERS, login } from './helpers';
 import type { MockRole } from './helpers';
@@ -58,19 +58,23 @@ test('keeps the selected staff account type across password recovery', async ({
   await page.goto('/dang-nhap');
 
   await page.getByRole('tab', { name: 'Cán bộ quản lý', exact: true }).click();
-  await expect(page.getByLabel(/^Email/)).toBeVisible();
+  await expect(visibleAuthForm(page).getByLabel(/^Email/)).toBeVisible();
 
   await page.getByRole('link', { name: 'Quên mật khẩu' }).click();
   await expect(page).toHaveURL(/\/quen-mat-khau$/);
   await expect(
     page.getByRole('tab', { name: 'Cán bộ quản lý', exact: true }),
   ).toHaveAttribute('data-state', 'active');
-  await expect(page.getByLabel(/^Email/)).toBeVisible();
+  await expect(visibleAuthForm(page).getByLabel(/^Email/)).toBeVisible();
 
   await page.getByRole('link', { name: 'Quay lại Đăng nhập' }).click();
   await expect(page).toHaveURL(/\/dang-nhap$/);
   await expect(
     page.getByRole('tab', { name: 'Cán bộ quản lý', exact: true }),
   ).toHaveAttribute('data-state', 'active');
-  await expect(page.getByLabel(/^Email/)).toBeVisible();
+  await expect(visibleAuthForm(page).getByLabel(/^Email/)).toBeVisible();
 });
+
+function visibleAuthForm(page: Page) {
+  return page.locator('form:visible');
+}
