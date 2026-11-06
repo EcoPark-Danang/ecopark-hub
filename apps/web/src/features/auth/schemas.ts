@@ -23,11 +23,39 @@ export const loginSchema = z
     ]),
   );
 
-export const activationPreviewSchema = z.object({
-  status: z.enum(['valid', 'invalid']),
-  accountType: z.enum(['business', 'staff']).optional(),
-  maskedEmail: z.string().optional(),
-});
+const activationRecipientSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('business'),
+    name: z.string().min(1),
+    taxCode: z.string().min(1),
+  }),
+  z.object({
+    kind: z.literal('staff'),
+    name: z.string().min(1),
+  }),
+]);
+
+const validActivationPreviewSchema = z
+  .object({
+    status: z.literal('valid'),
+    accountType: z.enum(['business', 'staff']),
+    maskedEmail: z.string().min(1),
+    recipient: activationRecipientSchema,
+  })
+  .superRefine((preview, context) => {
+    if (preview.accountType !== preview.recipient.kind) {
+      context.addIssue({
+        code: 'custom',
+        path: ['recipient', 'kind'],
+        message: 'Loại recipient không khớp loại tài khoản.',
+      });
+    }
+  });
+
+export const activationPreviewSchema = z.union([
+  validActivationPreviewSchema,
+  z.object({ status: z.literal('invalid') }),
+]);
 
 export const activationRequestSchema = z
   .object({
@@ -39,6 +67,11 @@ export const activationRequestSchema = z
     message: 'Mật khẩu xác nhận không khớp.',
     path: ['confirmPassword'],
   });
+
+export const activationPayloadSchema = z.object({
+  token: z.string().min(40),
+  password: passwordSchema,
+});
 
 export const forgotPasswordSchema = z.discriminatedUnion('type', [
   z.object({
@@ -130,6 +163,10 @@ export const registerStatusSchema = z.object({
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ActivationPreview = z.infer<typeof activationPreviewSchema>;
 export type ActivationRequestInput = z.infer<typeof activationRequestSchema>;
+export type ActivationPayload = Pick<
+  ActivationRequestInput,
+  'token' | 'password'
+>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordFormInput = z.infer<typeof resetPasswordFormSchema>;
 export type BusinessRegisterInput = z.infer<typeof businessRegisterSchema>;

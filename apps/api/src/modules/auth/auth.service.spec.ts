@@ -80,6 +80,156 @@ describe('AuthService', () => {
     ).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS', status: 401 });
   });
 
+  it('previews a business activation with the recipient business metadata', async () => {
+    const repository = {
+      findActivationUser: vi.fn().mockResolvedValue({
+        email: 'contact@greentech-danang.vn',
+        fullName: 'Nguyễn Văn A',
+        role: 'business',
+        status: 'invited',
+        business: {
+          name: 'Công ty Cổ phần Cơ khí & Công nghệ Xanh Đà Nẵng',
+          taxCode: '0401892543',
+        },
+      }),
+    };
+    const accountTokens = {
+      preview: vi.fn().mockResolvedValue({ valid: true, userId: 7 }),
+    };
+    const service = new AuthService(
+      repository as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      accountTokens as never,
+      {} as never,
+      {} as never,
+      new AuthMapper(),
+    );
+
+    await expect(
+      service.previewActivation('activation-token'),
+    ).resolves.toEqual({
+      status: 'valid',
+      accountType: 'business',
+      maskedEmail: 'c***@greentech-danang.vn',
+      recipient: {
+        kind: 'business',
+        name: 'Công ty Cổ phần Cơ khí & Công nghệ Xanh Đà Nẵng',
+        taxCode: '0401892543',
+      },
+    });
+  });
+
+  it('previews a staff activation with the staff name and no tax code', async () => {
+    const repository = {
+      findActivationUser: vi.fn().mockResolvedValue({
+        email: 'officer@danang.gov.vn',
+        fullName: 'Nguyễn Văn A',
+        role: 'officer',
+        status: 'invited',
+        business: null,
+      }),
+    };
+    const accountTokens = {
+      preview: vi.fn().mockResolvedValue({ valid: true, userId: 8 }),
+    };
+    const service = new AuthService(
+      repository as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      accountTokens as never,
+      {} as never,
+      {} as never,
+      new AuthMapper(),
+    );
+
+    await expect(
+      service.previewActivation('activation-token'),
+    ).resolves.toEqual({
+      status: 'valid',
+      accountType: 'staff',
+      maskedEmail: 'o***@danang.gov.vn',
+      recipient: { kind: 'staff', name: 'Nguyễn Văn A' },
+    });
+  });
+
+  it('rejects a business activation when its business relation is missing', async () => {
+    const repository = {
+      findActivationUser: vi.fn().mockResolvedValue({
+        email: 'contact@example.com',
+        fullName: 'Example Company',
+        role: 'business',
+        status: 'invited',
+        business: null,
+      }),
+    };
+    const service = new AuthService(
+      repository as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {
+        preview: vi.fn().mockResolvedValue({ valid: true, userId: 9 }),
+      } as never,
+      {} as never,
+      {} as never,
+      new AuthMapper(),
+    );
+
+    await expect(
+      service.previewActivation('activation-token'),
+    ).resolves.toEqual({ status: 'invalid' });
+  });
+
+  it('rejects a business activation when required business metadata is invalid', async () => {
+    const repository = {
+      findActivationUser: vi.fn().mockResolvedValue({
+        email: 'contact@example.com',
+        fullName: 'Example Company',
+        role: 'business',
+        status: 'invited',
+        business: { name: '  ', taxCode: 'not-a-tax-code' },
+      }),
+    };
+    const service = new AuthService(
+      repository as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {
+        preview: vi.fn().mockResolvedValue({ valid: true, userId: 10 }),
+      } as never,
+      {} as never,
+      {} as never,
+      new AuthMapper(),
+    );
+
+    await expect(
+      service.previewActivation('activation-token'),
+    ).resolves.toEqual({ status: 'invalid' });
+  });
+
+  it('does not look up a user when the activation token is invalid', async () => {
+    const repository = { findActivationUser: vi.fn() };
+    const service = new AuthService(
+      repository as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { preview: vi.fn().mockResolvedValue({ valid: false }) } as never,
+      {} as never,
+      {} as never,
+      new AuthMapper(),
+    );
+
+    await expect(
+      service.previewActivation('activation-token'),
+    ).resolves.toEqual({ status: 'invalid' });
+    expect(repository.findActivationUser).not.toHaveBeenCalled();
+  });
+
   it('returns a structured lock response for a locked active account', async () => {
     const repository = {
       findLoginUser: vi.fn().mockResolvedValue({

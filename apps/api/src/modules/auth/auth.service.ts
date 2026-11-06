@@ -128,11 +128,19 @@ export class AuthService {
     return this.createSession(user);
   }
 
-  async previewActivation(token: string): Promise<{
-    status: 'valid' | 'invalid';
-    accountType?: 'business' | 'staff';
-    maskedEmail?: string;
-  }> {
+  async previewActivation(token: string): Promise<
+    | {
+        status: 'invalid';
+      }
+    | {
+        status: 'valid';
+        accountType: 'business' | 'staff';
+        maskedEmail: string;
+        recipient:
+          | { kind: 'business'; name: string; taxCode: string }
+          | { kind: 'staff'; name: string };
+      }
+  > {
     const preview = await this.accountTokens.preview(token, 'activation');
 
     if (!preview.valid || !preview.userId) {
@@ -145,10 +153,32 @@ export class AuthService {
       return { status: 'invalid' };
     }
 
+    if (user.role === 'business') {
+      if (
+        !user.business ||
+        user.business.name.trim().length === 0 ||
+        !/^\d{10}(-\d{3})?$/.test(user.business.taxCode)
+      ) {
+        return { status: 'invalid' };
+      }
+
+      return {
+        status: 'valid',
+        accountType: 'business',
+        maskedEmail: maskEmail(user.email),
+        recipient: {
+          kind: 'business',
+          name: user.business.name,
+          taxCode: user.business.taxCode,
+        },
+      };
+    }
+
     return {
       status: 'valid',
-      accountType: user.role === 'business' ? 'business' : 'staff',
+      accountType: 'staff',
       maskedEmail: maskEmail(user.email),
+      recipient: { kind: 'staff', name: user.fullName },
     };
   }
 

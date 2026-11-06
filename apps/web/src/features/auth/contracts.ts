@@ -1,4 +1,5 @@
 export {
+  activationPayloadSchema,
   activationPreviewSchema,
   activationRequestSchema,
   businessRegisterSchema,

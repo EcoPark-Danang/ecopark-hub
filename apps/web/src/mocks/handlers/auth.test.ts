@@ -63,6 +63,11 @@ describe('mock auth handlers', () => {
         status: 'valid',
         accountType: 'business',
         maskedEmail: 'b***@ecopark.local',
+        recipient: {
+          kind: 'business',
+          name: 'Công ty TNHH Minh Phát',
+          taxCode: '0401234567',
+        },
       },
     });
   });
