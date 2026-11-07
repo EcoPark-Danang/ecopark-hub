@@ -32,6 +32,12 @@ describe('resolveProxyAuth', () => {
       type: 'redirect',
       destination: '/dang-nhap?next=%2Fquan-tri%2Fnguoi-dung%3Fpage%3D2',
     });
+    expect(
+      resolveProxyAuth({ pathname: '/bao-cao/duyet', search: '' }),
+    ).toEqual({
+      type: 'redirect',
+      destination: '/dang-nhap?next=%2Fbao-cao%2Fduyet',
+    });
   });
 
   it('lets the server validate an expired access token', () => {
@@ -100,6 +106,14 @@ describe('resolveProxyAuth', () => {
     expect(
       resolveProxyAuth({
         pathname: '/quan-tri/nguoi-dung',
+        search: '',
+        accessToken: tokenFor('business'),
+        refreshToken: 'refresh-token',
+      }),
+    ).toEqual({ type: 'redirect', destination: '/doanh-nghiep' });
+    expect(
+      resolveProxyAuth({
+        pathname: '/bao-cao/duyet',
         search: '',
         accessToken: tokenFor('business'),
         refreshToken: 'refresh-token',

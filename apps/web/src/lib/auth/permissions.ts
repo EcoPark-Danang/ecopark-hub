@@ -57,26 +57,47 @@ export function hasPermission(role: Role, permission: Permission): boolean {
 }
 
 export function canAccessPath(role: Role, pathname: string): boolean {
-  if (pathname.startsWith('/quan-tri/nguoi-dung')) {
-    return hasPermission(role, 'users:manage');
-  }
+  const protectedPrefixes: readonly [
+    string,
+    Permission,
+    'business' | 'internal',
+  ][] = [
+    ['/quan-tri/doanh-nghiep', 'catalog:view', 'internal'],
+    ['/quan-tri/doanh-nghiep-360', 'catalog:view', 'internal'],
+    ['/quan-tri/ky-bao-cao', 'system:configure', 'internal'],
+    ['/quan-tri/khu-cong-nghiep', 'system:configure', 'internal'],
+    ['/quan-tri/nguoi-dung', 'users:manage', 'internal'],
+    ['/quan-tri/ho-so', 'profile:view', 'internal'],
+    ['/bao-cao/duyet', 'reports:review', 'internal'],
+    ['/bao-cao/danh-sach', 'reports:review', 'internal'],
+    ['/bao-cao/nop', 'reports:review', 'internal'],
+    ['/tai-che-phe-pham', 'catalog:view', 'internal'],
+    ['/doanh-nghiep/bao-cao', 'reports:submit', 'business'],
+    ['/doanh-nghiep/ho-so', 'profile:view', 'business'],
+    ['/doanh-nghiep', 'portal:view', 'business'],
+    ['/quan-tri', 'dashboard:view', 'internal'],
+  ];
+  const matchingPrefix = [...protectedPrefixes]
+    .sort(([a], [b]) => b.length - a.length)
+    .find(
+      ([prefix]) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+    );
 
-  if (pathname.startsWith('/quan-tri')) {
-    return hasPermission(role, 'dashboard:view');
-  }
-
-  if (pathname.startsWith('/doanh-nghiep')) {
-    return hasPermission(role, 'portal:view');
-  }
+  if (!matchingPrefix) return true;
 
   if (
-    pathname.startsWith('/quan-tri/ho-so') ||
-    pathname.startsWith('/doanh-nghiep/ho-so')
+    pathname === '/quan-tri/doanh-nghiep/tao-moi' ||
+    pathname.startsWith('/quan-tri/doanh-nghiep/tao-moi/')
   ) {
-    return hasPermission(role, 'profile:view');
+    return role === 'admin' || role === 'data_entry';
   }
 
-  return true;
+  const audienceMatches =
+    matchingPrefix[2] === 'business'
+      ? role === 'business'
+      : role !== 'business';
+
+  return audienceMatches && hasPermission(role, matchingPrefix[1]);
 }
 
 export function canEditProfile(role: Role): boolean {
