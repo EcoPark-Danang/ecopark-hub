@@ -1,0 +1,82 @@
+# API Container Development Contract
+
+This document describes the provider-neutral local container workflow for
+`@ecopark-hub/api`. It is an integration/development harness, not a Railway,
+Render, or production deployment configuration.
+
+## Files and targets
+
+- `Dockerfile` is built from the repository root.
+- `development` target includes workspace development dependencies, mounts
+  source through Compose, and runs the existing Turbo/`tsc-watch` workflow.
+- `runtime` target contains compiled API output, production dependencies, mail
+  templates, OpenSSL, and a non-root runtime user for later staging/provider
+  deployment.
+- `docker-compose.dev.yml` provides disposable PostgreSQL, the API development
+  service, and a profile-gated migration service.
+
+## Start and stop
+
+The explicit developer wrapper runs PostgreSQL, applies migrations, then starts
+the API watcher:
+
+```bash
+pnpm docker:dev
+```
+
+Stop services while keeping the disposable database volume:
+
+```bash
+pnpm docker:dev:down
+```
+
+The API is published on port `3000`; PostgreSQL is published on `5433` by
+default. Override only host ports when needed:
+
+```bash
+API_PORT=3002 POSTGRES_PORT=5434 pnpm docker:dev
+```
+
+To remove the disposable database volume as well, run the destructive local
+reset explicitly:
+
+```bash
+docker compose -f docker-compose.dev.yml down --volumes
+```
+
+## Explicit migration boundary
+
+The API entrypoint never runs migrations or seeds. The `docker:dev` wrapper
+executes this separate Compose profile before starting the API:
+
+```bash
+docker compose -f docker-compose.dev.yml --profile migrate run --rm migrate
+```
+
+This makes database mutation visible and prevents API restart behavior from
+becoming a schema-management mechanism.
+
+## Health checks
+
+```bash
+curl --fail http://localhost:3000/api/health
+curl --fail http://localhost:3000/api/health/ready
+```
+
+`/api/health` is DB-free liveness. `/api/health/ready` verifies PostgreSQL and
+should be called after the migration profile completes.
+
+## Runtime configuration
+
+Development defaults are intentionally disposable: in-memory mail transport,
+local PostgreSQL credentials, development auth secrets, and `WEB_ORIGIN` for
+the local web app. Do not reuse these values for staging or production.
+
+Runtime/provider secrets are supplied outside the image. No `.env` file is
+copied into the image and no secret is passed through Dockerfile `ARG`.
+
+## Later staging/provider boundary
+
+Railway or Render should build the Dockerfile `runtime` target. Provider
+deployment, managed PostgreSQL, migration job semantics, email transport,
+domain/CORS values, and observability require a separate deployment plan.
