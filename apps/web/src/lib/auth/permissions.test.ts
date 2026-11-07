@@ -34,11 +34,31 @@ describe('permission matrix', () => {
   it('enforces the route and role matrix', () => {
     expect(canAccessPath('admin', '/quan-tri')).toBe(true);
     expect(canAccessPath('admin', '/quan-tri/nguoi-dung')).toBe(true);
+    expect(canAccessPath('admin', '/quan-tri/doanh-nghiep/tao-moi')).toBe(true);
+    expect(canAccessPath('data_entry', '/quan-tri/doanh-nghiep/tao-moi')).toBe(
+      true,
+    );
     expect(canAccessPath('officer', '/quan-tri/nguoi-dung')).toBe(false);
     expect(canAccessPath('viewer', '/quan-tri/nguoi-dung')).toBe(false);
     expect(canAccessPath('business', '/quan-tri')).toBe(false);
     expect(canAccessPath('business', '/doanh-nghiep')).toBe(true);
     expect(canAccessPath('officer', '/doanh-nghiep')).toBe(false);
     expect(canAccessPath('viewer', '/quan-tri/ho-so')).toBe(true);
+    expect(canAccessPath('business', '/doanh-nghiep/bao-cao/nop')).toBe(true);
+    expect(canAccessPath('business', '/doanh-nghiep/bao-cao/lich-su')).toBe(
+      true,
+    );
+    expect(canAccessPath('business', '/bao-cao/nop')).toBe(false);
+    expect(canAccessPath('viewer', '/bao-cao/duyet')).toBe(false);
+    expect(canAccessPath('officer', '/bao-cao/duyet')).toBe(true);
+    expect(canAccessPath('viewer', '/quan-tri/ky-bao-cao')).toBe(false);
+    expect(canAccessPath('admin', '/quan-tri/ky-bao-cao')).toBe(true);
+    expect(canAccessPath('business', '/quan-tri/ho-so')).toBe(false);
+    expect(canAccessPath('business', '/quan-tri/doanh-nghiep-360')).toBe(false);
+    expect(canAccessPath('business', '/quan-tri/doanh-nghiep/tao-moi')).toBe(
+      false,
+    );
+    expect(canAccessPath('officer', '/doanh-nghiep/ho-so')).toBe(false);
+    expect(canAccessPath('business', '/bao-cao/duyet')).toBe(false);
   });
 });

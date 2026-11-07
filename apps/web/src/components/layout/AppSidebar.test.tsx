@@ -57,10 +57,17 @@ describe('AppSidebar', () => {
       document.querySelector('img[src*="ecopark-light-logo.png"]')
         ?.parentElement,
     ).not.toHaveClass('bg-white', 'shadow-xs');
-    expect(screen.getByText('Tổng Quan')).toBeInTheDocument();
+    expect(screen.getByText('Tổng quan')).toBeInTheDocument();
+    expect(screen.getByText('Admin')).toBeInTheDocument();
+    expect(screen.getByText('Doanh nghiệp 360')).toBeInTheDocument();
+    expect(screen.getByText('Báo cáo')).toBeInTheDocument();
+    expect(screen.getByText('Tái chế & Phế phẩm')).toBeInTheDocument();
     expect(screen.getByText('Doanh Nghiệp')).toBeInTheDocument();
     expect(screen.getByText('Người Dùng')).toBeInTheDocument();
-    expect(screen.getByText('Hồ sơ')).toBeInTheDocument();
+    expect(screen.getAllByText('Hồ sơ')).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'Người Dùng' })).toHaveClass(
+      'bg-primary',
+    );
     expect(screen.getByText(/Hệ thống: Trực tuyến/i)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ecopark Hub' })).toHaveAttribute(
       'href',
@@ -79,7 +86,53 @@ describe('AppSidebar', () => {
       'href',
       '/doanh-nghiep',
     );
+    expect(screen.getByText('Tổng quan')).toBeInTheDocument();
+    expect(screen.getByText('Báo cáo')).toBeInTheDocument();
+    expect(screen.getAllByText('Hồ sơ')).toHaveLength(2);
+    expect(screen.queryByText('Admin')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Thông tin doanh nghiệp' }),
+    ).toHaveAttribute('href', '/doanh-nghiep');
+    expect(screen.getByRole('link', { name: 'Nộp báo cáo' })).toHaveAttribute(
+      'href',
+      '/doanh-nghiep/bao-cao/nop',
+    );
   });
+
+  it('links a section heading to its first child route', () => {
+    render(
+      <SidebarProvider>
+        <AppSidebar mockEnabled={false} role="admin" />
+      </SidebarProvider>,
+    );
+
+    expect(screen.getByRole('link', { name: 'Tổng quan' })).toHaveAttribute(
+      'href',
+      '/quan-tri',
+    );
+  });
+
+  it.each(['admin', 'officer', 'viewer', 'data_entry', 'business'] as const)(
+    'uses the shared sectioned sidebar shell for %s',
+    (role) => {
+      render(
+        <SidebarProvider>
+          <AppSidebar mockEnabled={false} role={role} />
+        </SidebarProvider>,
+      );
+
+      expect(document.querySelector('aside')).toHaveClass('w-64');
+      expect(
+        screen.getByRole('navigation', { name: 'Điều hướng chính' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('link', { name: 'Tổng quan' }),
+      ).toBeInTheDocument();
+      expect(screen.getAllByRole('link', { name: 'Hồ sơ' })).not.toHaveLength(
+        0,
+      );
+    },
+  );
 
   it('shows mock badge when mockEnabled is true', () => {
     render(
@@ -122,6 +175,9 @@ describe('AppSidebar', () => {
     expect(
       document.querySelector('img[src*="ecopark-dark-logo.png"]'),
     ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('menuitem', { name: 'Người Dùng' }),
+    ).toBeInTheDocument();
   });
 
   it('starts collapsed when the server restores the saved preference', () => {
@@ -135,5 +191,36 @@ describe('AppSidebar', () => {
       screen.getByRole('button', { name: /Mở rộng thanh điều hướng/i }),
     ).toBeInTheDocument();
     expect(document.querySelector('aside')).toHaveClass('w-[72px]');
+  });
+
+  it('shows one group icon with a flyout submenu when collapsed', () => {
+    render(
+      <SidebarProvider initialCollapsed>
+        <AppSidebar mockEnabled={false} role="admin" />
+      </SidebarProvider>,
+    );
+
+    expect(screen.getByRole('link', { name: 'Tổng quan' })).toHaveAttribute(
+      'href',
+      '/quan-tri',
+    );
+    const flyout = screen.getByRole('menu', { name: 'Tổng quan' });
+    const flyoutTrigger = flyout.parentElement;
+    const searchItem = screen.getByRole('menuitem', {
+      name: 'Tra cứu tổng hợp',
+    });
+
+    expect(flyout).toBeInTheDocument();
+    expect(flyout).toHaveClass('ml-0');
+    expect(searchItem).toHaveAttribute('href', '/quan-tri/tra-cuu');
+    expect(flyout).toHaveClass('invisible');
+
+    if (!flyoutTrigger) throw new Error('Expected flyout trigger wrapper');
+
+    fireEvent.mouseEnter(flyoutTrigger);
+    expect(flyout).toHaveClass('visible');
+
+    fireEvent.click(searchItem);
+    expect(flyout).toHaveClass('invisible');
   });
 });

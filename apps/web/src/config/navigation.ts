@@ -1,115 +1,304 @@
+import type { Route } from 'next';
+
 import { hasPermission } from '@/lib/auth/permissions';
+import type { Permission } from '@/lib/auth/permissions';
 import type { Role } from '@/types/role';
 
-export type NavIcon = 'dashboard' | 'building' | 'user' | 'users';
-export type NavGroup = 'core' | 'system';
+export type NavIcon =
+  | 'assignment'
+  | 'building'
+  | 'dashboard'
+  | 'factory'
+  | 'fileCheck'
+  | 'phone'
+  | 'recycle'
+  | 'search'
+  | 'settings'
+  | 'user'
+  | 'users';
 
+export type NavGroup =
+  'admin' | 'enterprise360' | 'overview' | 'profile' | 'recycling' | 'reports';
+
+export type NavAudience = 'business' | 'internal';
 export type NavItem = {
-  href:
-    | '/quan-tri'
-    | '/quan-tri/doanh-nghiep'
-    | '/quan-tri/nguoi-dung'
-    | '/doanh-nghiep'
-    | '/quan-tri/ho-so'
-    | '/doanh-nghiep/ho-so';
+  href: Route;
   label: string;
   icon: NavIcon;
   group: NavGroup;
+  sectionLabel: string;
+  permission: Permission;
+  audience: NavAudience;
+  roles?: readonly Role[];
 };
 
-const NAV_ITEMS: readonly (NavItem & {
-  permission: Parameters<typeof hasPermission>[1];
-})[] = [
+export type NavSection = {
+  key: NavGroup;
+  label: string;
+  icon: NavIcon;
+  items: NavItem[];
+};
+
+type NavigationSectionDefinition = Omit<NavSection, 'items'> & {
+  items: readonly Omit<NavItem, 'group' | 'sectionLabel'>[];
+};
+
+const SECTION_DEFINITIONS: readonly NavigationSectionDefinition[] = [
   {
-    href: '/quan-tri',
-    label: 'Tổng Quan',
+    key: 'overview',
+    label: 'Tổng quan',
     icon: 'dashboard',
-    group: 'core',
-    permission: 'dashboard:view',
+    items: [
+      {
+        href: '/quan-tri',
+        label: 'Thống kê',
+        icon: 'dashboard',
+        permission: 'dashboard:view',
+        audience: 'internal',
+      },
+      {
+        href: '/quan-tri/tra-cuu',
+        label: 'Tra cứu tổng hợp',
+        icon: 'search',
+        permission: 'dashboard:view',
+        audience: 'internal',
+        roles: ['admin', 'officer', 'viewer'],
+      },
+      {
+        href: '/doanh-nghiep',
+        label: 'Thông tin doanh nghiệp',
+        icon: 'building',
+        permission: 'portal:view',
+        audience: 'business',
+      },
+    ],
   },
   {
-    href: '/quan-tri/doanh-nghiep',
-    label: 'Doanh Nghiệp',
-    icon: 'building',
-    group: 'core',
-    permission: 'catalog:view',
+    key: 'admin',
+    label: 'Admin',
+    icon: 'settings',
+    items: [
+      {
+        href: '/quan-tri/doanh-nghiep',
+        label: 'Doanh Nghiệp',
+        icon: 'building',
+        permission: 'catalog:view',
+        audience: 'internal',
+      },
+      {
+        href: '/quan-tri/nguoi-dung',
+        label: 'Người Dùng',
+        icon: 'users',
+        permission: 'users:manage',
+        audience: 'internal',
+      },
+      {
+        href: '/quan-tri/ky-bao-cao',
+        label: 'Kỳ báo cáo',
+        icon: 'assignment',
+        permission: 'system:configure',
+        audience: 'internal',
+      },
+      {
+        href: '/quan-tri/khu-cong-nghiep',
+        label: 'Khu công nghiệp',
+        icon: 'factory',
+        permission: 'system:configure',
+        audience: 'internal',
+      },
+    ],
   },
   {
-    href: '/quan-tri/nguoi-dung',
-    label: 'Người Dùng',
-    icon: 'users',
-    group: 'core',
-    permission: 'users:manage',
+    key: 'enterprise360',
+    label: 'Doanh nghiệp 360',
+    icon: 'factory',
+    items: [
+      {
+        href: '/quan-tri/doanh-nghiep-360',
+        label: 'Thông tin doanh nghiệp',
+        icon: 'building',
+        permission: 'catalog:view',
+        audience: 'internal',
+        roles: ['admin', 'officer', 'viewer'],
+      },
+      {
+        href: '/quan-tri/doanh-nghiep-360/lich-su-bao-cao',
+        label: 'Lịch sử báo cáo & vi phạm',
+        icon: 'assignment',
+        permission: 'catalog:view',
+        audience: 'internal',
+        roles: ['admin', 'officer', 'viewer'],
+      },
+      {
+        href: '/quan-tri/doanh-nghiep-360/ket-qua-quan-trac',
+        label: 'Kết quả quan trắc',
+        icon: 'search',
+        permission: 'catalog:view',
+        audience: 'internal',
+        roles: ['admin', 'officer', 'viewer'],
+      },
+    ],
   },
   {
-    href: '/doanh-nghiep',
-    label: 'Thông Tin Doanh nghiệp',
-    icon: 'building',
-    group: 'core',
-    permission: 'portal:view',
+    key: 'reports',
+    label: 'Báo cáo',
+    icon: 'assignment',
+    items: [
+      {
+        href: '/bao-cao/nop',
+        label: 'Nộp báo cáo',
+        icon: 'fileCheck',
+        permission: 'reports:review',
+        audience: 'internal',
+        roles: ['admin'],
+      },
+      {
+        href: '/bao-cao/duyet',
+        label: 'Duyệt báo cáo',
+        icon: 'fileCheck',
+        permission: 'reports:review',
+        audience: 'internal',
+        roles: ['admin', 'officer'],
+      },
+      {
+        href: '/bao-cao/danh-sach',
+        label: 'Danh sách báo cáo',
+        icon: 'assignment',
+        permission: 'reports:review',
+        audience: 'internal',
+        roles: ['admin', 'officer'],
+      },
+      {
+        href: '/doanh-nghiep/bao-cao/nop',
+        label: 'Nộp báo cáo',
+        icon: 'fileCheck',
+        permission: 'reports:submit',
+        audience: 'business',
+      },
+      {
+        href: '/doanh-nghiep/bao-cao/lich-su',
+        label: 'Lịch sử báo cáo',
+        icon: 'assignment',
+        permission: 'reports:submit',
+        audience: 'business',
+      },
+    ],
   },
   {
-    href: '/quan-tri/ho-so',
+    key: 'recycling',
+    label: 'Tái chế & Phế phẩm',
+    icon: 'recycle',
+    items: [
+      {
+        href: '/tai-che-phe-pham/danh-sach',
+        label: 'Danh sách & tìm kiếm',
+        icon: 'search',
+        permission: 'catalog:view',
+        audience: 'internal',
+        roles: ['admin', 'officer', 'viewer'],
+      },
+      {
+        href: '/tai-che-phe-pham/goi-y',
+        label: 'Gợi ý cho Doanh nghiệp',
+        icon: 'recycle',
+        permission: 'catalog:view',
+        audience: 'internal',
+        roles: ['admin', 'officer', 'viewer'],
+      },
+    ],
+  },
+  {
+    key: 'profile',
     label: 'Hồ sơ',
     icon: 'user',
-    group: 'system',
-    permission: 'profile:view',
-  },
-  {
-    href: '/doanh-nghiep/ho-so',
-    label: 'Hồ sơ',
-    icon: 'user',
-    group: 'system',
-    permission: 'profile:view',
+    items: [
+      {
+        href: '/quan-tri/ho-so',
+        label: 'Hồ sơ',
+        icon: 'user',
+        permission: 'profile:view',
+        audience: 'internal',
+      },
+      {
+        href: '/doanh-nghiep/ho-so',
+        label: 'Hồ sơ',
+        icon: 'user',
+        permission: 'profile:view',
+        audience: 'business',
+      },
+    ],
   },
 ];
 
-export function getNavigation(role: Role): NavItem[] {
-  return NAV_ITEMS.filter((item) => {
-    if (item.href === '/doanh-nghiep' || item.href === '/doanh-nghiep/ho-so') {
-      return role === 'business' && hasPermission(role, item.permission);
-    }
+const ALL_NAV_ITEMS: readonly NavItem[] = SECTION_DEFINITIONS.flatMap(
+  (section) =>
+    section.items.map((item) => ({
+      ...item,
+      group: section.key,
+      sectionLabel: section.label,
+    })),
+);
 
-    return role !== 'business' && hasPermission(role, item.permission);
-  }).map((item) => ({
-    href: item.href,
-    icon: item.icon,
-    label: item.label,
-    group: item.group,
-  }));
+function isVisible(item: NavItem, role: Role) {
+  const audienceMatches =
+    item.audience === 'business' ? role === 'business' : role !== 'business';
+  const roleMatches = !item.roles || item.roles.includes(role);
+
+  return audienceMatches && roleMatches && hasPermission(role, item.permission);
+}
+
+export function getNavigation(role: Role): NavItem[] {
+  return ALL_NAV_ITEMS.filter((item) => isVisible(item, role));
+}
+
+export function getNavigationSections(role: Role): NavSection[] {
+  return SECTION_DEFINITIONS.map((section) => ({
+    ...section,
+    items: getNavigation(role).filter((item) => item.group === section.key),
+  })).filter((section) => section.items.length > 0);
+}
+
+function findNavigationItem(pathname: string) {
+  return [...ALL_NAV_ITEMS]
+    .sort((a, b) => b.href.length - a.href.length)
+    .find(
+      (entry) =>
+        pathname === entry.href || pathname.startsWith(`${entry.href}/`),
+    );
 }
 
 export function getPageTitle(pathname: string): string {
-  // Match most specific path first
-  const sorted = [...NAV_ITEMS].sort((a, b) => b.href.length - a.href.length);
-  const item = sorted.find(
-    (entry) => pathname === entry.href || pathname.startsWith(`${entry.href}/`),
-  );
-  return item?.label ?? 'Ecopark Hub';
+  if (pathname === '/quan-tri') return 'Tổng Quan';
+  if (pathname === '/quan-tri/doanh-nghiep') return 'Doanh Nghiệp';
+  if (pathname === '/quan-tri/nguoi-dung') return 'Người Dùng';
+  if (pathname === '/quan-tri/ho-so') return 'Hồ sơ';
+  if (pathname === '/doanh-nghiep') return 'Thông Tin Doanh nghiệp';
+
+  return findNavigationItem(pathname)?.label ?? 'Ecopark Hub';
 }
 
 export type BreadcrumbItem = {
   label: string;
-  href?: NavItem['href'];
+  href?: Route;
 };
 
 export function getBreadcrumbs(pathname: string): BreadcrumbItem[] {
   const cleanPath = pathname.split('?')[0] ?? pathname;
+  const item = findNavigationItem(cleanPath);
 
   if (cleanPath === '/quan-tri') {
     return [{ label: 'Quản trị', href: '/quan-tri' }, { label: 'Tổng quan' }];
+  }
+  if (cleanPath === '/doanh-nghiep') {
+    return [
+      { label: 'Doanh nghiệp', href: '/doanh-nghiep' },
+      { label: 'Thông tin chung' },
+    ];
   }
   if (cleanPath === '/quan-tri/doanh-nghiep') {
     return [
       { label: 'Quản trị', href: '/quan-tri' },
       { label: 'Doanh nghiệp' },
-    ];
-  }
-  if (cleanPath === '/quan-tri/doanh-nghiep/tao-moi') {
-    return [
-      { label: 'Quản trị', href: '/quan-tri' },
-      { label: 'Doanh nghiệp', href: '/quan-tri/doanh-nghiep' },
-      { label: 'Thêm mới' },
     ];
   }
   if (cleanPath === '/quan-tri/nguoi-dung') {
@@ -121,22 +310,19 @@ export function getBreadcrumbs(pathname: string): BreadcrumbItem[] {
       { label: 'Hồ sơ cá nhân' },
     ];
   }
-  if (cleanPath === '/doanh-nghiep') {
+  if (cleanPath === '/quan-tri/doanh-nghiep/tao-moi') {
     return [
-      { label: 'Doanh nghiệp', href: '/doanh-nghiep' },
-      { label: 'Thông tin chung' },
+      { label: 'Quản trị', href: '/quan-tri' },
+      { label: 'Doanh nghiệp', href: '/quan-tri/doanh-nghiep' },
+      { label: 'Thêm mới' },
     ];
   }
-  if (cleanPath === '/doanh-nghiep/ho-so') {
+  if (item) {
+    const rootHref =
+      item.audience === 'business' ? '/doanh-nghiep' : '/quan-tri';
     return [
-      { label: 'Doanh nghiệp', href: '/doanh-nghiep' },
-      { label: 'Hồ sơ' },
-    ];
-  }
-  if (cleanPath === '/doanh-nghiep/xac-nhan-thong-tin') {
-    return [
-      { label: 'Doanh nghiệp', href: '/doanh-nghiep' },
-      { label: 'Xác nhận thông tin' },
+      { label: item.sectionLabel, href: rootHref },
+      { label: item.label },
     ];
   }
 

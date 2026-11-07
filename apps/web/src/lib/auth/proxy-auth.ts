@@ -2,7 +2,12 @@ import { loginPath, routeRedirect } from './guards';
 import { readAccessTokenClaims } from './token-claims';
 
 const AUTH_PATHS = ['/dang-nhap'] as const;
-const PROTECTED_PATHS = ['/quan-tri', '/doanh-nghiep'] as const;
+const PROTECTED_PATHS = [
+  '/bao-cao',
+  '/doanh-nghiep',
+  '/quan-tri',
+  '/tai-che-phe-pham',
+] as const;
 
 type ProxyAuthInput = {
   pathname: string;

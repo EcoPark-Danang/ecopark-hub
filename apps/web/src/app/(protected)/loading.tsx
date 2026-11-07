@@ -1,5 +1,7 @@
 import { Skeleton } from '@/components/ui/skeleton';
 
+const SIDEBAR_SECTIONS = [2, 4, 3, 3, 2, 1] as const;
+
 export default function ProtectedLoading() {
   return (
     <div className="min-h-svh bg-background">
@@ -10,19 +12,33 @@ export default function ProtectedLoading() {
         <div className="flex h-16 items-center border-b px-4">
           <Skeleton className="h-8 w-36" />
         </div>
-        <div className="space-y-2 p-3">
-          <Skeleton className="h-4 w-20" />
-          {['dashboard', 'businesses', 'profile', 'users'].map((key) => (
-            <Skeleton className="h-10 w-full rounded-lg" key={key} />
+        <div className="space-y-3 p-3">
+          {SIDEBAR_SECTIONS.map((itemCount, index) => (
+            <div
+              className="space-y-2"
+              data-testid="sidebar-loading-section"
+              key={index}
+            >
+              <Skeleton className="h-4 w-24" />
+              {Array.from({ length: itemCount }, (_, itemIndex) => (
+                <Skeleton
+                  className="h-10 w-full rounded-lg"
+                  key={`${index}-${itemIndex}`}
+                />
+              ))}
+            </div>
           ))}
-          <Skeleton className="mt-4 h-px w-full" />
-          <Skeleton className="h-4 w-24" />
-          <Skeleton className="h-10 w-full rounded-lg" />
         </div>
       </aside>
 
-      <div className="flex min-h-svh flex-col lg:pl-64">
-        <header className="flex h-16 items-center justify-between border-b bg-background/95 px-4 sm:px-6 lg:px-8">
+      <div
+        className="flex min-h-svh flex-col lg:pl-64"
+        data-testid="protected-loading-content"
+      >
+        <header
+          className="flex h-16 items-center justify-between border-b bg-background/95 px-4 sm:px-6 lg:px-8"
+          data-testid="protected-loading-header"
+        >
           <Skeleton className="h-5 w-32" />
           <Skeleton className="size-9 rounded-full" />
         </header>
