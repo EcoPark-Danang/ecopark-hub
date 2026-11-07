@@ -27,7 +27,13 @@ export class AuthRepository {
   findActivationUser(userId: number) {
     return this.prisma.user.findUnique({
       where: { id: userId },
-      select: { email: true, role: true, status: true },
+      select: {
+        email: true,
+        fullName: true,
+        role: true,
+        status: true,
+        business: { select: { name: true, taxCode: true } },
+      },
     });
   }
 

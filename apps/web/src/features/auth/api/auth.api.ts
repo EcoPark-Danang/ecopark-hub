@@ -4,7 +4,7 @@ import { apiFetch } from '@/lib/api/client';
 import { sessionUserSchema } from '@/types/session';
 
 import {
-  type ActivationRequestInput,
+  type ActivationPayload,
   type ForgotPasswordInput,
   type LoginInput,
 } from '../schemas';
@@ -12,12 +12,13 @@ import type { AuthResult } from '../types';
 
 const authResultSchema = z.object({ user: sessionUserSchema });
 
-export function activateAccount(
-  input: ActivationRequestInput,
-): Promise<AuthResult> {
+export function activateAccount(input: ActivationPayload): Promise<AuthResult> {
   return apiFetch(
     '/api/auth/activation',
-    { method: 'POST', body: input },
+    {
+      method: 'POST',
+      body: input,
+    },
     authResultSchema,
   );
 }

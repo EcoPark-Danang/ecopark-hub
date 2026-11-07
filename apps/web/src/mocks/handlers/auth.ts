@@ -84,6 +84,11 @@ export const authHandlers = [
         status: 'valid',
         accountType: 'business',
         maskedEmail: 'b***@ecopark.local',
+        recipient: {
+          kind: 'business',
+          name: mockActivationUser.businessName ?? mockActivationUser.fullName,
+          taxCode: mockActivationUser.taxCode ?? '',
+        },
       },
     });
   }),

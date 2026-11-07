@@ -21,7 +21,16 @@ const activateMock = vi.mocked(activateAccount);
 function renderForm(
   props: Parameters<typeof ActivationForm>[0] = {
     token: 'a'.repeat(43),
-    preview: { status: 'valid', maskedEmail: 'm***@example.com' },
+    preview: {
+      status: 'valid',
+      accountType: 'business',
+      maskedEmail: 'm***@example.com',
+      recipient: {
+        kind: 'business',
+        name: 'Công ty Minh Phát',
+        taxCode: '0401234567',
+      },
+    },
   },
 ) {
   const queryClient = new QueryClient({
@@ -65,6 +74,41 @@ describe('ActivationForm', () => {
     expect(screen.getByText('Tối thiểu 8 ký tự')).toBeInTheDocument();
     expect(screen.getByText('Chữ hoa & thường')).toBeInTheDocument();
     expect(screen.getByText('Chữ số hoặc ký tự #@!')).toBeInTheDocument();
+  });
+
+  it('renders business recipient metadata above the password fields', () => {
+    renderForm();
+
+    expect(screen.getByText('ĐƠN VỊ TIẾP NHẬN KÍCH HOẠT')).toBeInTheDocument();
+    expect(screen.getByText('Công ty Minh Phát')).toBeInTheDocument();
+    expect(screen.getByText('Mã số thuế: 0401234567')).toBeInTheDocument();
+    expect(screen.getByText('m***@example.com')).toBeInTheDocument();
+    expect(screen.getByText('Đã xác thực email')).toBeInTheDocument();
+  });
+
+  it('renders staff recipient metadata without a tax code', () => {
+    renderForm({
+      token: 'a'.repeat(43),
+      preview: {
+        status: 'valid',
+        accountType: 'staff',
+        maskedEmail: 'o***@danang.gov.vn',
+        recipient: { kind: 'staff', name: 'Nguyễn Văn A' },
+      },
+    });
+
+    expect(screen.getByText('TÀI KHOẢN CÁN BỘ')).toBeInTheDocument();
+    expect(screen.getByText('Nguyễn Văn A')).toBeInTheDocument();
+    expect(screen.getByText('o***@danang.gov.vn')).toBeInTheDocument();
+    expect(screen.queryByText(/Mã số thuế/)).not.toBeInTheDocument();
+  });
+
+  it('does not render recipient metadata for an invalid activation preview', () => {
+    renderForm({ token: 'invalid-token', preview: { status: 'invalid' } });
+
+    expect(
+      screen.queryByText('ĐƠN VỊ TIẾP NHẬN KÍCH HOẠT'),
+    ).not.toBeInTheDocument();
   });
 
   it('renders an accessible mutation error', async () => {
@@ -113,6 +157,10 @@ describe('ActivationForm', () => {
       await screen.findByRole('button', { name: 'Đang kích hoạt…' }),
     ).toBeDisabled();
     expect(activateMock).toHaveBeenCalledTimes(1);
+    expect(activateMock).toHaveBeenCalledWith({
+      token: 'a'.repeat(43),
+      password: 'StrongPassword-2026!',
+    });
 
     resolveActivation?.({
       user: {

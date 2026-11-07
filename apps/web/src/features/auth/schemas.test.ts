@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  activationPreviewSchema,
   forgotPasswordSchema,
   loginSchema,
   resetPasswordFormSchema,
@@ -71,5 +72,41 @@ describe('password reset schemas', () => {
         confirmPassword: 'different',
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('activation preview schema', () => {
+  it('accepts business and staff recipient previews', () => {
+    expect(
+      activationPreviewSchema.safeParse({
+        status: 'valid',
+        accountType: 'business',
+        maskedEmail: 'b***@ecopark.local',
+        recipient: {
+          kind: 'business',
+          name: 'Công ty TNHH Minh Phát',
+          taxCode: '0401234567',
+        },
+      }).success,
+    ).toBe(true);
+    expect(
+      activationPreviewSchema.safeParse({
+        status: 'valid',
+        accountType: 'staff',
+        maskedEmail: 'o***@danang.gov.vn',
+        recipient: { kind: 'staff', name: 'Nguyễn Văn A' },
+      }).success,
+    ).toBe(true);
+  });
+
+  it('rejects a recipient kind that does not match the account type', () => {
+    const result = activationPreviewSchema.safeParse({
+      status: 'valid',
+      accountType: 'business',
+      maskedEmail: 'c***@example.com',
+      recipient: { kind: 'staff', name: 'Nguyễn Văn A' },
+    });
+
+    expect(result.success).toBe(false);
   });
 });

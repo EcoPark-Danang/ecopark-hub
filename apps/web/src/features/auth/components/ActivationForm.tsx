@@ -35,6 +35,7 @@ import {
   type ActivationRequestInput,
   activationRequestSchema,
 } from '../schemas';
+import { ActivationRecipientCard } from './ActivationRecipientCard';
 import { AuthSupportFooter } from './AuthSupportFooter';
 
 type ActivationFormProps = {
@@ -83,7 +84,7 @@ export function ActivationForm({ token, preview }: ActivationFormProps) {
   }
 
   const onSubmit = form.handleSubmit((values) => {
-    activateAccount.mutate(values);
+    activateAccount.mutate({ token: values.token, password: values.password });
   });
 
   const errorMessage = activateAccount.error
@@ -98,6 +99,10 @@ export function ActivationForm({ token, preview }: ActivationFormProps) {
           title="Kích hoạt tài khoản"
           description={`Tạo mật khẩu cho tài khoản ${preview?.maskedEmail ?? ''}.`}
         />
+
+        {preview?.status === 'valid' ? (
+          <ActivationRecipientCard preview={preview} />
+        ) : null}
 
         <Form {...form}>
           <form className="flex flex-col gap-4" noValidate onSubmit={onSubmit}>
