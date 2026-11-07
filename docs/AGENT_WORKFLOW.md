@@ -4,7 +4,8 @@ This is the team-facing operating guide for using the project harness. The
 `.agents/` directory and `skills-lock.json` are intentionally local-only and
 ignored by Git; they are personal agent tooling, not required project inputs.
 The repository rules and this guide describe the intended workflow, while each
-developer may use their own compatible local harness.
+developer may use their own compatible local harness. The project-local
+`.agents/README.md` and phase files must remain consistent with this guide.
 
 ## Start here
 
@@ -66,9 +67,9 @@ server boundary; do not move persistence access into client components.
 
 Use `playwright-cli` for real browser journeys and visual evidence. Use
 `code-review` only for a defined diff baseline and a supplied or discoverable
-spec. It is a review tool, not an implementation planner, and its upstream
-skill expects `docs/agents/issue-tracker.md`; do not fabricate that file or a
-spec when it is absent.
+spec. It is a review tool, not an implementation planner. If
+`docs/agents/issue-tracker.md` is absent or empty, use the manual review
+checklist and report that limitation; do not fabricate an issue or spec.
 
 ## Required artifacts
 
@@ -103,6 +104,22 @@ The team owns product scope, security-sensitive decisions, migrations,
 production rollout, and external communication. Agents may draft and verify
 these changes, but must ask before committing, pushing, publishing, deleting
 material data, or introducing credentials/secrets.
+
+## Verification command contract
+
+Use commands that exist in this repository:
+
+- `pnpm check` for lint, typecheck, and format;
+- `pnpm test` for workspace tests;
+- `pnpm build` for the workspace build;
+- `pnpm turbo run <task> --filter=@ecopark-hub/web` or
+  `--filter=@ecopark-hub/api` for focused dependency-aware tasks;
+- `pnpm exec turbo boundaries` when imports, package dependencies, or
+  `package.json` files change;
+- Playwright for real browser evidence when a web journey is in scope.
+
+Legacy aliases for type-only checks and documentation checks are not repository
+commands; use the commands listed above.
 
 ## Harness improvement policy
 
