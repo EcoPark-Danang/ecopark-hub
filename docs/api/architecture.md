@@ -6,10 +6,11 @@ The API is a pragmatic modular monolith. Modules are feature-oriented, expose a
 narrow public API, and can be extracted into services later without rewriting
 their internals.
 
-The API is a REST API served under the `/api` global prefix. Swagger UI is
-available at `/api/docs` and the OpenAPI document is available at
-`/api/docs-json`. The endpoint and role inventory lives in
-[endpoints.md](endpoints.md).
+The API is a REST API served under the `/api` global prefix. Swagger UI and the
+OpenAPI document are available at `/api/docs` and `/api/docs-json` in
+development/test and are disabled in production. The endpoint and role
+inventory lives in [endpoints.md](endpoints.md). The production versioning
+policy is documented in [versioning.md](versioning.md).
 
 ## Folder layout
 

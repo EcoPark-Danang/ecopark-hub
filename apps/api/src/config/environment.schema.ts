@@ -11,6 +11,7 @@ export const environmentSchema = z
       .enum(['development', 'test', 'production'])
       .default('development'),
     PORT: z.coerce.number().int().positive().default(3000),
+    TRUST_PROXY: z.coerce.number().int().min(0).default(0),
     DATABASE_URL: z.string().min(1),
     WEB_ORIGIN: z.url().default(MOCK_WEB_ORIGIN),
     AUTH_ACCESS_SECRET: z.string().min(32).default(MOCK_AUTH_ACCESS_SECRET),
@@ -55,6 +56,26 @@ export const environmentSchema = z
         path: ['AUTH_REFRESH_SECRET'],
         message:
           'AUTH_REFRESH_SECRET must be explicitly configured in production',
+      });
+    }
+    if (
+      environment.NODE_ENV === 'production' &&
+      environment.WEB_ORIGIN === MOCK_WEB_ORIGIN
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['WEB_ORIGIN'],
+        message: 'WEB_ORIGIN must be explicitly configured in production',
+      });
+    }
+    if (
+      environment.NODE_ENV === 'production' &&
+      environment.LOGGER_PRETTY === 'true'
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['LOGGER_PRETTY'],
+        message: 'LOGGER_PRETTY must be false or unset in production',
       });
     }
     if (

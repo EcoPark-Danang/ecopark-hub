@@ -1,8 +1,8 @@
 # Ecopark Hub REST API
 
 The API is served under the `/api` global prefix. Interactive documentation is
-available at `/api/docs`; the OpenAPI document is available at
-`/api/docs-json`.
+available at `/api/docs` in development/test; the OpenAPI document is available
+at `/api/docs-json` in development/test. Swagger is disabled in production.
 
 ## Response contract
 
