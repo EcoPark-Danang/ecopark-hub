@@ -13,6 +13,34 @@ pnpm turbo run build --filter=@ecopark-hub/api
 pnpm --filter @ecopark-hub/api start:prod
 ```
 
+## Docker development
+
+From the repository root, run the disposable PostgreSQL/API development stack:
+
+```bash
+pnpm docker:dev
+```
+
+This starts PostgreSQL, applies existing migrations through the explicit
+Compose migration profile, and runs the API from the Dockerfile `development`
+target with source bind mounts and `tsc-watch` hot reload. Stop the stack with:
+
+```bash
+pnpm docker:dev:down
+```
+
+The API is available at `http://localhost:3000` by default. If that port is in
+use, choose another host port without changing the container port:
+
+```bash
+API_PORT=3002 pnpm docker:dev
+```
+
+This Compose file is for local development/integration testing only. It does
+not represent the future Railway/Render staging topology. The deployment image
+uses the Dockerfile `runtime` target and receives migrations/secrets from a
+provider-specific workflow that has not been selected yet.
+
 > Use Turbo for `dev`, `test`, `typecheck`, and `build` so workspace
 > dependencies such as `@ecopark-hub/api-contract` are built first and the
 > Prisma client is generated before the task runs. Direct package scripts
