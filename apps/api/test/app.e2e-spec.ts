@@ -29,6 +29,16 @@ describe('API liveness, errors, and documentation', () => {
     expect(response.headers['x-content-type-options']).toBe('nosniff');
   });
 
+  it('compresses large responses when the client accepts gzip', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/docs-json')
+      .set('Accept-Encoding', 'gzip');
+
+    expect(response.status).toBe(200);
+    expect(response.headers['content-encoding']).toBe('gzip');
+    expect(response.headers.vary).toContain('Accept-Encoding');
+  });
+
   it('preserves a safe incoming request ID', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/health')
