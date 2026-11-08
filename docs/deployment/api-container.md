@@ -75,8 +75,20 @@ the local web app. Do not reuse these values for staging or production.
 Runtime/provider secrets are supplied outside the image. No `.env` file is
 copied into the image and no secret is passed through Dockerfile `ARG`.
 
+The API bootstrap validates production configuration before serving requests:
+
+- `WEB_ORIGIN` must be explicitly set to the deployed web origin; the local
+  `http://localhost:3001` fallback is not accepted in production.
+- `LOGGER_PRETTY` must be unset or `false`; production logs remain one-line
+  JSON.
+- `TRUST_PROXY` is an integer hop count and defaults to `0`. Set it to `1`
+  only when the API is behind one trusted reverse proxy, or use the value
+  documented for the actual deployment topology. Do not use `true`.
+- Swagger is available in development/test and is disabled in production.
+
 ## Later staging/provider boundary
 
 Railway or Render should build the Dockerfile `runtime` target. Provider
 deployment, managed PostgreSQL, migration job semantics, email transport,
-domain/CORS values, and observability require a separate deployment plan.
+domain/CORS values, proxy hop count, and observability require a separate
+deployment plan.

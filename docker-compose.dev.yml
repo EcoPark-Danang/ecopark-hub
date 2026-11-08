@@ -27,6 +27,7 @@ services:
     environment:
       NODE_ENV: development
       PORT: 3000
+      TRUST_PROXY: ${TRUST_PROXY:-0}
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-ecopark_hub_dev}?schema=public
       WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3001}
       AUTH_ACCESS_SECRET: ${AUTH_ACCESS_SECRET:-change-me-to-a-random-secret-with-at-least-32-characters}

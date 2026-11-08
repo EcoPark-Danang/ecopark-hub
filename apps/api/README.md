@@ -64,8 +64,13 @@ See [API architecture](../../docs/api/architecture.md) and the
 
 - `GET /api/health` — liveness, returns `{ "data": { "status": "ok" } }`.
 - `GET /api/health/ready` — readiness, checks the database.
-- `/api/docs` — Swagger UI.
-- `/api/docs-json` — generated OpenAPI JSON.
+- `/api/docs` — Swagger UI in development/test; disabled in production.
+- `/api/docs-json` — generated OpenAPI JSON in development/test; disabled in production.
+
+API versioning policy is documented in
+[docs/api/versioning.md](../../docs/api/versioning.md). The current contract
+remains unversioned under `/api`; the first independently consumed production
+contract should use `/api/v1`.
 
 ## Imports
 

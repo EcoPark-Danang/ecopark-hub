@@ -23,6 +23,12 @@ describe('API liveness, errors, and documentation', () => {
     expect(response.headers['x-request-id']).toEqual(expect.any(String));
   });
 
+  it('includes baseline Helmet security headers', async () => {
+    const response = await request(app.getHttpServer()).get('/api/health');
+
+    expect(response.headers['x-content-type-options']).toBe('nosniff');
+  });
+
   it('preserves a safe incoming request ID', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/health')
