@@ -1,29 +1,24 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-import type { Prisma } from '@generated/prisma/client.js';
-import { AuditLogService } from '@infrastructure/audit/audit-log.service.js';
+import { ERROR_CATALOG } from '@ecopark-hub/api-contract';
+
 import { EmailDeliveryService } from '@infrastructure/mail/email-delivery.service.js';
 import { MailTemplateService } from '@infrastructure/mail/mail-template.service.js';
 import { mailIdempotencyKey } from '@infrastructure/mail/mailer.js';
 import { AccountTokensService } from '@modules/account-tokens/index.js';
+import { AppError } from '@shared/errors/app-error.js';
+import { ErrorCode } from '@shared/errors/error-code.js';
 import { getInvitationExpiryHours } from '@shared/invitation/invitation.config.js';
 import { buildOffsetPaginationMeta } from '@shared/pagination/pagination.helpers.js';
 
+import { BUSINESS_AUDIT_ACTIONS } from './businesses.constants.js';
 import { BusinessesMapper } from './businesses.mapper.js';
+import { BUSINESS_MESSAGES } from './businesses.messages.js';
 import { BusinessesRepository } from './businesses.repository.js';
-
-export type CreateBusinessInput = {
-  name: string;
-  taxCode: string;
-  email: string;
-  phone: string;
-  address: string;
-  zoneId: number;
-  operatingStatus: 'active' | 'temporarily_closed' | 'closed';
-  isFdi?: boolean | undefined;
-  reportCycleTypeId?: number | undefined;
-};
+import type { BusinessesQueryDto } from './dto/businesses-query.dto.js';
+import type { CreateBusinessDto } from './dto/create-business.dto.js';
+import type { UpdateBusinessDto } from './dto/update-business.dto.js';
 
 @Injectable()
 export class BusinessesService {
@@ -36,182 +31,167 @@ export class BusinessesService {
     @Inject(MailTemplateService)
     private readonly mailTemplates: MailTemplateService,
     @Inject(ConfigService) private readonly config: ConfigService,
-    @Inject(AuditLogService) private readonly audit: AuditLogService,
     @Inject(BusinessesMapper)
     private readonly businessesMapper: BusinessesMapper,
   ) {}
 
-  async create(input: CreateBusinessInput, actorId: number) {
-    const data = {
-      name: input.name,
-      taxCode: input.taxCode,
-      email: input.email,
-      phone: input.phone,
-      address: input.address,
-      zoneId: input.zoneId,
-      operatingStatus: input.operatingStatus,
-      ...(input.isFdi === undefined ? {} : { isFdi: input.isFdi }),
-      ...(input.reportCycleTypeId === undefined
-        ? {}
-        : { reportCycleTypeId: input.reportCycleTypeId }),
-      createdById: actorId,
-      updatedById: actorId,
-    };
-
-    return this.businessesRepository.createWithAudit(data, {
+  async create(input: CreateBusinessDto, actorId: number) {
+    if (await this.businessesRepository.findByTaxCode(input.taxCode)) {
+      throw new AppError({
+        code: ErrorCode.TAX_CODE_TAKEN,
+        message: ERROR_CATALOG.TAX_CODE_TAKEN.message,
+        status: 409,
+      });
+    }
+    const created = await this.businessesRepository.createWithAudit(
+      input,
       actorId,
-      action: 'business.created',
-      entityType: 'business',
-    });
+      {
+        actorId,
+        action: BUSINESS_AUDIT_ACTIONS.created,
+        entityType: 'business',
+      },
+    );
+    return this.businessesMapper.toMutationResult(created);
+  }
+
+  async update(
+    businessId: number,
+    input: UpdateBusinessDto,
+    actorId: number,
+    actorRole: string,
+  ) {
+    const outcome = await this.businessesRepository.updateWithAudit(
+      businessId,
+      input,
+      actorId,
+      { requireNoUser: actorRole === 'data_entry' },
+      {
+        actorId,
+        action: BUSINESS_AUDIT_ACTIONS.updated,
+        entityType: 'business',
+      },
+    );
+    if (outcome.status === 'not_found') {
+      throw new AppError({
+        code: ErrorCode.NOT_FOUND,
+        message: BUSINESS_MESSAGES.notFound,
+        status: 404,
+      });
+    }
+    if (outcome.status === 'forbidden') {
+      throw new AppError({
+        code: ErrorCode.FORBIDDEN,
+        message: BUSINESS_MESSAGES.editLinkedBusiness,
+        status: 403,
+      });
+    }
+    return this.businessesMapper.toMutationResult(outcome.business);
+  }
+
+  async remove(businessId: number, actorId: number) {
+    const deleted = await this.businessesRepository.softDeleteWithAudit(
+      businessId,
+      actorId,
+      {
+        actorId,
+        action: BUSINESS_AUDIT_ACTIONS.deleted,
+        entityType: 'business',
+      },
+    );
+    if (deleted.status === 'not_found') {
+      throw new AppError({
+        code: ErrorCode.NOT_FOUND,
+        message: BUSINESS_MESSAGES.notFound,
+        status: 404,
+      });
+    }
+    if (deleted.status === 'blocked') {
+      throw new AppError({
+        code: ErrorCode.CONFLICT,
+        message: BUSINESS_MESSAGES.deletionBlocked,
+        status: 409,
+      });
+    }
+    return {
+      id: deleted.id,
+      deletedAt: deleted.deletedAt.toISOString(),
+    };
   }
 
   async invite(
     businessId: number,
     actorId: number,
   ): Promise<{ status: 'sent' }> {
-    const business =
-      await this.businessesRepository.findForInvitation(businessId);
-
-    const user =
-      business.user ??
-      (await this.businessesRepository.createBusinessUser({
-        email: business.email ?? '',
-        fullName: business.name,
-        role: 'business',
-        status: 'invited',
-        businessId: business.id,
-      }));
     const expiresInHours = getInvitationExpiryHours(this.config);
-    const token = await this.accountTokens.issueActivationToken(
-      user.id,
+    const { rawToken, tokenHash } = this.accountTokens.createRawToken();
+    const expiresAt = new Date(Date.now() + expiresInHours * 60 * 60 * 1000);
+    const invitation = await this.businessesRepository.inviteWithAudit({
+      businessId,
       actorId,
-      new Date(Date.now() + expiresInHours * 60 * 60 * 1000),
-    );
+      rawToken,
+      tokenHash,
+      expiresAt,
+      event: {
+        actorId,
+        action: BUSINESS_AUDIT_ACTIONS.invitationSent,
+        entityType: 'business',
+      },
+    });
+    if (invitation.status === 'not_found') {
+      throw new AppError({
+        code: ErrorCode.NOT_FOUND,
+        message: BUSINESS_MESSAGES.notFound,
+        status: 404,
+      });
+    }
+    if (invitation.status === 'missing_email') {
+      throw new AppError({
+        code: ErrorCode.VALIDATION_ERROR,
+        message: BUSINESS_MESSAGES.missingInvitationEmail,
+        status: 400,
+      });
+    }
 
     const webOrigin =
       this.config.get<string>('WEB_ORIGIN') ?? 'http://localhost:3001';
-    const activationUrl = `${webOrigin}/kich-hoat?token=${token}`;
+    const activationUrl = `${webOrigin}/kich-hoat?token=${invitation.rawToken}`;
     const template = this.mailTemplates.renderWelcome({
-      name: business.name,
+      name: invitation.businessName,
       activationUrl,
       expiresInHours,
     });
     await this.mailer.send({
-      to: business.email ?? user.email,
+      to: invitation.businessEmail || invitation.userEmail,
       idempotencyKey: mailIdempotencyKey('activation', activationUrl),
-      subject: 'Kích hoạt tài khoản Ecopark Hub',
+      subject: BUSINESS_MESSAGES.invitationSubject,
       text: template.text,
       html: template.html,
     });
-    await this.audit.record({
-      actorId,
-      action: 'business.invitation_sent',
-      entityType: 'business',
-      entityId: business.id,
-      metadata: { userId: user.id },
-    });
-
     return { status: 'sent' };
   }
 
-  async findAll(params?: {
-    search?: string | undefined;
-    zoneId?: number | undefined;
-    status?: string | undefined;
-    page?: number;
-    limit?: number;
-  }) {
-    const where: Record<string, unknown> = { deletedAt: null };
-    if (params?.zoneId) {
-      where.zoneId = params.zoneId;
-    }
-    if (params?.search) {
-      where.OR = [
-        { name: { contains: params.search, mode: 'insensitive' } },
-        { taxCode: { contains: params.search } },
-        { email: { contains: params.search, mode: 'insensitive' } },
-      ];
-    }
-
-    const businessWhere = where as Prisma.BusinessWhereInput;
+  async findAll(query: BusinessesQueryDto) {
     const now = new Date();
-    const page = params?.page ?? 1;
-    const limit = params?.limit ?? 20;
-    const skip = (page - 1) * limit;
-    const statusWhere = (status: string): Prisma.BusinessWhereInput => {
-      if (status === 'uninvited') return { user: { is: null } };
-      if (status === 'disabled')
-        return { user: { is: { status: 'disabled' } } };
-      if (status === 'active') {
-        return { user: { is: { status: 'active', onboardedAt: null } } };
-      }
-      if (status === 'onboarded') {
-        return {
-          user: { is: { status: 'active', onboardedAt: { not: null } } },
-        };
-      }
-      if (status === 'invited') {
-        return {
-          user: {
-            is: {
-              status: 'invited',
-              accountTokens: {
-                some: {
-                  purpose: 'activation',
-                  consumedAt: null,
-                  revokedAt: null,
-                  expiresAt: { gt: now },
-                },
-              },
-            },
-          },
-        };
-      }
-      return {
-        user: {
-          is: {
-            status: 'invited',
-            accountTokens: {
-              none: {
-                purpose: 'activation',
-                consumedAt: null,
-                revokedAt: null,
-                expiresAt: { gt: now },
-              },
-            },
-          },
-        },
-      };
-    };
-    const filteredWhere =
-      params?.status && params.status !== 'all'
-        ? { AND: [businessWhere, statusWhere(params.status)] }
-        : businessWhere;
+    const skip = (query.page - 1) * query.limit;
+    const baseQuery = { search: query.search, zoneId: query.zoneId };
+
     const [
       businesses,
       total,
-      overallTotal,
+      baseTotal,
       uninvited,
-      invited,
-      active,
+      pending,
+      activated,
       disabled,
     ] = await Promise.all([
-      this.businessesRepository.findPage(filteredWhere, skip, limit),
-      this.businessesRepository.count(filteredWhere),
-      this.businessesRepository.count(businessWhere),
-      this.businessesRepository.count({ ...businessWhere, user: { is: null } }),
-      this.businessesRepository.count({
-        ...businessWhere,
-        user: { is: { status: 'invited' } },
-      }),
-      this.businessesRepository.count({
-        ...businessWhere,
-        user: { is: { status: 'active' } },
-      }),
-      this.businessesRepository.count({
-        ...businessWhere,
-        user: { is: { status: 'disabled' } },
-      }),
+      this.businessesRepository.findPage(query, now, skip, query.limit),
+      this.businessesRepository.countFiltered(query, now),
+      this.businessesRepository.countBase(baseQuery),
+      this.businessesRepository.countByStatus(baseQuery, 'uninvited', now),
+      this.businessesRepository.countByStatus(baseQuery, 'pending', now),
+      this.businessesRepository.countByStatus(baseQuery, 'activated', now),
+      this.businessesRepository.countByStatus(baseQuery, 'disabled', now),
     ]);
 
     const items = businesses.map((business) =>
@@ -222,15 +202,15 @@ export class BusinessesService {
       items,
       total,
       stats: {
-        total: overallTotal,
+        total: baseTotal,
         uninvited,
-        invited,
-        active,
+        pending,
+        activated,
         disabled,
       },
       pagination: buildOffsetPaginationMeta(total, {
-        page,
-        limit,
+        page: query.page,
+        limit: query.limit,
       }),
     };
   }

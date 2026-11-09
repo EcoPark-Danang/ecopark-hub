@@ -174,6 +174,24 @@ describe('AllExceptionsFilter', () => {
     });
   });
 
+  it('maps a tax-code unique violation to TAX_CODE_TAKEN', () => {
+    const filter = new AllExceptionsFilter();
+    const { host, status, json } = createHost();
+    const error = new Error('unique');
+    error.name = 'PrismaClientKnownRequestError';
+    Object.assign(error, { code: 'P2002', meta: { target: ['tax_code'] } });
+
+    filter.catch(error, host);
+
+    expect(status).toHaveBeenCalledWith(HttpStatus.CONFLICT);
+    expect(json).toHaveBeenCalledWith({
+      error: {
+        code: ErrorCode.TAX_CODE_TAKEN,
+        message: 'Mã số thuế này đã được sử dụng.',
+      },
+    });
+  });
+
   it('hides unknown error details', () => {
     const filter = new AllExceptionsFilter();
     const { host, status, json } = createHost();

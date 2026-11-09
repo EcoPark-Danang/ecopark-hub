@@ -18,6 +18,17 @@ import type {
   BusinessStats,
 } from './types';
 
+export const BUSINESS_FIELD_LIMITS = {
+  nameMinLength: 2,
+  phoneMinLength: 8,
+  addressMinLength: 3,
+} as const;
+
+export const BUSINESS_BULK_INVITATION_LIMITS = {
+  minCount: 1,
+  maxCount: 100,
+} as const;
+
 export const BUSINESS_OPERATING_STATUSES: ReadonlyArray<{
   readonly value: BusinessOperatingStatus;
   readonly label: string;
@@ -141,10 +152,14 @@ export const BUSINESS_FILTER_STATUS_OPTIONS: ReadonlyArray<{
   readonly label: string;
 }> = [
   { value: 'all', label: 'Tất cả trạng thái' },
-  ...Object.values(BUSINESS_INVITATION_STATUS_CONFIG).map((item) => ({
-    value: item.value,
-    label: item.filterLabel,
-  })),
+  { value: 'uninvited', label: 'Chưa kích hoạt (Chưa mời)' },
+  { value: 'pending', label: 'Đang chờ kích hoạt' },
+  { value: 'invited', label: 'Đã gửi lời mời (còn hạn)' },
+  { value: 'expired', label: 'Hết hạn liên kết' },
+  { value: 'activated', label: 'Đã kích hoạt' },
+  { value: 'active', label: 'Đã kích hoạt (chưa xác nhận)' },
+  { value: 'onboarded', label: 'Đã xác nhận thông tin' },
+  { value: 'disabled', label: 'Vô hiệu hóa' },
 ];
 
 export const BUSINESS_KPI_CARD_CONFIGS = [
@@ -167,21 +182,21 @@ export const BUSINESS_KPI_CARD_CONFIGS = [
     getValue: (stats: BusinessStats) => stats.uninvited,
   },
   {
-    key: 'invited' as const,
+    key: 'pending' as const,
     label: 'Đang chờ kích hoạt',
     hint: `Đã gửi link mời trong ${INVITATION_EXPIRY_HOURS}h`,
     icon: Clock,
-    statusKey: 'invited',
+    statusKey: 'pending',
     iconBg: 'bg-blue-500/10 text-blue-600 dark:text-blue-400',
-    getValue: (stats: BusinessStats) => stats.invited,
+    getValue: (stats: BusinessStats) => stats.pending,
   },
   {
-    key: 'active' as const,
+    key: 'activated' as const,
     label: 'Đã kích hoạt / Xác nhận',
     hint: 'Đang hoạt động portal',
     icon: CheckCircle2,
-    statusKey: 'active',
+    statusKey: 'activated',
     iconBg: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-    getValue: (stats: BusinessStats) => stats.active,
+    getValue: (stats: BusinessStats) => stats.activated,
   },
 ] as const;

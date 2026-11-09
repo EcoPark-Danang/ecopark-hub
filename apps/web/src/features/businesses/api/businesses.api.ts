@@ -3,9 +3,12 @@ import type { OffsetPaginationMeta } from '@/types/pagination';
 
 import {
   type CreateBusinessInput,
+  type UpdateBusinessInput,
   bulkInvitationResponseSchema,
   businessListResponseSchema,
+  businessMutationResponseSchema,
   createBusinessResponseSchema,
+  deleteBusinessResponseSchema,
   sendInvitationResponseSchema,
 } from '../schemas';
 import type {
@@ -65,6 +68,22 @@ export function createBusiness(input: CreateBusinessInput) {
       body: input,
     },
     createBusinessResponseSchema,
+  );
+}
+
+export function updateBusiness(id: number, input: UpdateBusinessInput) {
+  return apiFetch(
+    `/api/businesses/${id}`,
+    { method: 'PATCH', body: input },
+    businessMutationResponseSchema,
+  );
+}
+
+export function deleteBusiness(id: number) {
+  return apiFetch(
+    `/api/businesses/${id}`,
+    { method: 'DELETE' },
+    deleteBusinessResponseSchema,
   );
 }
 

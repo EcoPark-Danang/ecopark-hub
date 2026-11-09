@@ -5,6 +5,6 @@ import { AccountTokensService } from './account-tokens.service.js';
 
 @Module({
   providers: [AccountTokensService, AccountTokensRepository],
-  exports: [AccountTokensService],
+  exports: [AccountTokensRepository, AccountTokensService],
 })
 export class AccountTokensModule {}

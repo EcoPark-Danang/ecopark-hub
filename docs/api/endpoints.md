@@ -48,6 +48,8 @@ is active and not deleted.
 | Auth            | `GET /auth/me`                    | Yes  | Any active session                           |
 | Businesses      | `GET /businesses`                 | Yes  | `admin`, `data_entry`, `officer`, `viewer`   |
 | Businesses      | `POST /businesses`                | Yes  | `admin`, `data_entry`                        |
+| Businesses      | `PATCH /businesses/:id`           | Yes  | `admin`, `data_entry`                        |
+| Businesses      | `DELETE /businesses/:id`          | Yes  | `admin`                                      |
 | Businesses      | `POST /businesses/:id/invitation` | Yes  | `admin`                                      |
 | Users           | `GET /users`                      | Yes  | `admin`                                      |
 | Users           | `POST /users`                     | Yes  | `admin`                                      |
@@ -75,6 +77,26 @@ invitation flow.
 `PATCH /users/:id/enable` restores a disabled user. A previously activated user
 returns to `active`; a user who never activated returns to `invited` and receives
 a fresh activation link. Existing sessions are not restored.
+
+`PATCH /businesses/:id` updates mutable business profile fields. `taxCode` and
+`zoneId` are immutable in this flow. `data_entry` may edit only businesses that
+have not been invited; `admin` may edit any non-deleted business.
+
+`DELETE /businesses/:id` is a soft delete. It is allowed only for an uninvited
+business with no linked reports; linked accounts or reports return a conflict.
+
+`GET /businesses` supports lifecycle groups and detailed statuses for `status`:
+
+- Groups: `uninvited`, `pending` (`invited` + `expired`), `activated`
+  (`active` + `onboarded`), `disabled`.
+- Detailed statuses: `invited`, `expired`, `active`, `onboarded`.
+
+`stats` uses the same `search`/`zoneId` scope as the list, excluding `status`, and
+returns `{ total, uninvited, pending, activated, disabled }`. These groups
+partition the base set: `total = uninvited + pending + activated + disabled`.
+
+`POST /businesses` rejects an active duplicate `taxCode` case-insensitively with
+`TAX_CODE_TAKEN`/409. `taxCode` and `zoneId` remain immutable after creation.
 
 ## Pagination
 

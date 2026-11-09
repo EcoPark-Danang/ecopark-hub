@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { PERMISSIONS, canAccessPath, hasPermission } from './permissions';
+import {
+  PERMISSIONS,
+  canAccessPath,
+  canCreateBusiness,
+  canDeleteBusiness,
+  canUpdateBusiness,
+  hasPermission,
+} from './permissions';
 
 describe('permission matrix', () => {
   it('grants dashboard access only to internal roles', () => {
@@ -60,5 +67,18 @@ describe('permission matrix', () => {
     );
     expect(canAccessPath('officer', '/doanh-nghiep/ho-so')).toBe(false);
     expect(canAccessPath('business', '/bao-cao/duyet')).toBe(false);
+  });
+
+  it('keeps business mutation capabilities aligned with lifecycle rules', () => {
+    expect(canCreateBusiness('admin')).toBe(true);
+    expect(canCreateBusiness('data_entry')).toBe(true);
+    expect(canCreateBusiness('officer')).toBe(false);
+    expect(canUpdateBusiness('admin', 'onboarded')).toBe(true);
+    expect(canUpdateBusiness('data_entry', 'uninvited')).toBe(true);
+    expect(canUpdateBusiness('data_entry', 'invited')).toBe(false);
+    expect(canUpdateBusiness('viewer', 'uninvited')).toBe(false);
+    expect(canDeleteBusiness('admin', 'uninvited')).toBe(true);
+    expect(canDeleteBusiness('admin', 'active')).toBe(false);
+    expect(canDeleteBusiness('data_entry', 'uninvited')).toBe(false);
   });
 });

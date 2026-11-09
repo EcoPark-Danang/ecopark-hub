@@ -1,5 +1,12 @@
 import { Injectable } from '@nestjs/common';
 
+import type { BusinessOperatingStatus } from './businesses.constants.js';
+import type {
+  BusinessListItem,
+  BusinessMutationRecord,
+  BusinessMutationResult,
+} from './dto/business-response.dto.js';
+
 type BusinessRecord = {
   id: number;
   name: string;
@@ -9,8 +16,9 @@ type BusinessRecord = {
   address: string | null;
   zoneId: number;
   zone: { name: string };
-  operatingStatus: string;
+  operatingStatus: BusinessOperatingStatus;
   isFdi: boolean;
+  reportCycleTypeId: number | null;
   createdAt: Date;
   user: {
     status: string;
@@ -20,26 +28,25 @@ type BusinessRecord = {
   } | null;
 };
 
-export type BusinessListItem = {
-  id: number;
-  name: string;
-  taxCode: string;
-  email: string | null;
-  phone: string | null;
-  address: string | null;
-  zoneId: number;
-  zoneName: string;
-  operatingStatus: string;
-  isFdi: boolean;
-  invitationStatus:
-    'uninvited' | 'invited' | 'expired' | 'active' | 'onboarded' | 'disabled';
-  invitedAt: string | null;
-  onboardedAt: string | null;
-  createdAt: string;
-};
-
 @Injectable()
 export class BusinessesMapper {
+  toMutationResult(business: BusinessMutationRecord): BusinessMutationResult {
+    return {
+      id: business.id,
+      name: business.name,
+      taxCode: business.taxCode,
+      email: business.email,
+      phone: business.phone,
+      address: business.address,
+      zoneId: business.zoneId,
+      operatingStatus: business.operatingStatus,
+      isFdi: business.isFdi,
+      reportCycleTypeId: business.reportCycleTypeId,
+      createdAt: business.createdAt.toISOString(),
+      updatedAt: business.updatedAt.toISOString(),
+    };
+  }
+
   toListItem(business: BusinessRecord, now: Date): BusinessListItem {
     const user = business.user;
     let invitationStatus: BusinessListItem['invitationStatus'] = 'uninvited';
@@ -64,6 +71,7 @@ export class BusinessesMapper {
       zoneName: business.zone.name,
       operatingStatus: business.operatingStatus,
       isFdi: business.isFdi,
+      reportCycleTypeId: business.reportCycleTypeId,
       invitationStatus,
       invitedAt: user?.createdAt.toISOString() ?? null,
       onboardedAt: user?.onboardedAt?.toISOString() ?? null,

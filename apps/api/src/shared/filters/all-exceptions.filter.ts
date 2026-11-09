@@ -22,6 +22,7 @@ import type { ErrorResponse } from '../errors/error-response.js';
 type PrismaKnownRequestError = Error & {
   name: 'PrismaClientKnownRequestError';
   code: string;
+  meta?: { target?: unknown };
 };
 
 type NormalizedError = {
@@ -188,8 +189,12 @@ export class AllExceptionsFilter implements ExceptionFilter {
           status: HttpStatus.CONFLICT,
           body: {
             error: {
-              code: ErrorCode.CONFLICT,
-              message: ERROR_CATALOG.CONFLICT.message,
+              code: isTaxCodeConflict(exception)
+                ? ErrorCode.TAX_CODE_TAKEN
+                : ErrorCode.CONFLICT,
+              message: isTaxCodeConflict(exception)
+                ? ERROR_CATALOG.TAX_CODE_TAKEN.message
+                : ERROR_CATALOG.CONFLICT.message,
             },
           },
         };
@@ -233,6 +238,14 @@ export class AllExceptionsFilter implements ExceptionFilter {
         };
     }
   }
+}
+
+function isTaxCodeConflict(error: PrismaKnownRequestError): boolean {
+  const target = error.meta?.target;
+  const text = Array.isArray(target) ? target.join(',') : String(target ?? '');
+  return (
+    text.includes('tax_code') || text.includes('businesses_tax_code_active_key')
+  );
 }
 
 function parseRetryAfterSeconds(value: string | number | string[] | undefined) {

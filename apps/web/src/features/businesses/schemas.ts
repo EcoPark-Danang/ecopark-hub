@@ -1,5 +1,11 @@
 import { z } from 'zod';
 
+import {
+  BUSINESS_BULK_INVITATION_LIMITS,
+  BUSINESS_FIELD_LIMITS,
+} from './constants';
+import { BUSINESS_MESSAGES } from './messages';
+
 export const businessOperatingStatusSchema = z.enum([
   'active',
   'temporarily_closed',
@@ -26,6 +32,7 @@ export const businessSchema = z.object({
   zoneName: z.string().min(1),
   operatingStatus: businessOperatingStatusSchema,
   isFdi: z.boolean(),
+  reportCycleTypeId: z.number().int().nullable().optional(),
   invitationStatus: businessInvitationStatusSchema,
   invitedAt: z.string().nullable().optional(),
   onboardedAt: z.string().nullable().optional(),
@@ -38,30 +45,114 @@ export const businessListResponseSchema = z.object({
   stats: z.object({
     total: z.number().int().nonnegative(),
     uninvited: z.number().int().nonnegative(),
-    invited: z.number().int().nonnegative(),
-    active: z.number().int().nonnegative(),
+    pending: z.number().int().nonnegative(),
+    activated: z.number().int().nonnegative(),
+    disabled: z.number().int().nonnegative(),
   }),
 });
 
 export const createBusinessInputSchema = z.object({
-  name: z.string().trim().min(2, 'Tên doanh nghiệp phải có ít nhất 2 ký tự.'),
+  name: z
+    .string()
+    .trim()
+    .min(
+      BUSINESS_FIELD_LIMITS.nameMinLength,
+      BUSINESS_MESSAGES.validation.nameTooShort,
+    ),
   taxCode: z
     .string()
     .trim()
-    .regex(
-      /^\d{10}(-\d{3})?$/,
-      'Mã số thuế phải gồm 10 chữ số (hoặc 10 chữ số kèm hậu tố -XXX).',
+    .regex(/^\d{10}(-\d{3})?$/, BUSINESS_MESSAGES.validation.taxCodeInvalid),
+  email: z.email(BUSINESS_MESSAGES.validation.emailInvalid).trim(),
+  phone: z
+    .string()
+    .trim()
+    .min(
+      BUSINESS_FIELD_LIMITS.phoneMinLength,
+      BUSINESS_MESSAGES.validation.phoneTooShort,
     ),
-  email: z.email('Email không đúng định dạng.').trim(),
-  phone: z.string().trim().min(8, 'Số điện thoại phải có ít nhất 8 chữ số.'),
-  address: z.string().trim().min(3, 'Vui lòng nhập địa chỉ cơ sở sản xuất.'),
-  zoneId: z.coerce.number().int().positive('Vui lòng chọn Khu công nghiệp.'),
+  address: z
+    .string()
+    .trim()
+    .min(
+      BUSINESS_FIELD_LIMITS.addressMinLength,
+      BUSINESS_MESSAGES.validation.addressTooShort,
+    ),
+  zoneId: z.coerce
+    .number()
+    .int()
+    .positive(BUSINESS_MESSAGES.validation.zoneRequired),
   operatingStatus: businessOperatingStatusSchema,
   isFdi: z.boolean().default(false),
   reportCycleTypeId: z.coerce.number().int().positive().optional(),
 });
 
 export type CreateBusinessInput = z.infer<typeof createBusinessInputSchema>;
+
+export const updateBusinessInputSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(
+        BUSINESS_FIELD_LIMITS.nameMinLength,
+        BUSINESS_MESSAGES.validation.nameTooShort,
+      ),
+    email: z
+      .email(BUSINESS_MESSAGES.validation.emailInvalid)
+      .nullable()
+      .optional(),
+    phone: z
+      .string()
+      .trim()
+      .min(
+        BUSINESS_FIELD_LIMITS.phoneMinLength,
+        BUSINESS_MESSAGES.validation.phoneTooShort,
+      )
+      .nullable()
+      .optional(),
+    address: z
+      .string()
+      .trim()
+      .min(
+        BUSINESS_FIELD_LIMITS.addressMinLength,
+        BUSINESS_MESSAGES.validation.addressTooShort,
+      )
+      .nullable()
+      .optional(),
+    operatingStatus: businessOperatingStatusSchema,
+    isFdi: z.boolean(),
+    reportCycleTypeId: z.coerce.number().int().positive().nullable().optional(),
+  })
+  .partial()
+  .refine((input) => Object.keys(input).length > 0, {
+    message: BUSINESS_MESSAGES.validation.updateEmpty,
+  });
+
+export type UpdateBusinessInput = z.infer<typeof updateBusinessInputSchema>;
+
+export const businessMutationResponseSchema = z.object({
+  id: z.number().int().positive(),
+  name: z.string(),
+  taxCode: z.string(),
+  email: z.string().nullable(),
+  phone: z.string().nullable(),
+  address: z.string().nullable(),
+  zoneId: z.number().int(),
+  zoneName: z.string().optional(),
+  operatingStatus: businessOperatingStatusSchema,
+  isFdi: z.boolean(),
+  reportCycleTypeId: z.number().int().nullable().optional(),
+  invitationStatus: businessInvitationStatusSchema.optional(),
+  invitedAt: z.string().nullable().optional(),
+  onboardedAt: z.string().nullable().optional(),
+  createdAt: z.string(),
+});
+
+export const deleteBusinessResponseSchema = z.object({
+  id: z.number().int().positive(),
+  deletedAt: z.string(),
+});
 
 export const createBusinessResponseSchema = z.object({
   id: z.number().int().positive(),
@@ -74,7 +165,7 @@ export const createBusinessResponseSchema = z.object({
   operatingStatus: businessOperatingStatusSchema,
   isFdi: z.boolean().optional(),
   reportCycleTypeId: z.number().nullable().optional(),
-  createdAt: z.string().or(z.date()),
+  createdAt: z.string(),
 });
 
 export const sendInvitationResponseSchema = z.object({
@@ -83,7 +174,10 @@ export const sendInvitationResponseSchema = z.object({
 });
 
 export const bulkInvitationRequestSchema = z.object({
-  businessIds: z.array(z.number().int().positive()).min(1).max(100),
+  businessIds: z
+    .array(z.number().int().positive())
+    .min(BUSINESS_BULK_INVITATION_LIMITS.minCount)
+    .max(BUSINESS_BULK_INVITATION_LIMITS.maxCount),
 });
 
 export const bulkInvitationResponseSchema = z.object({

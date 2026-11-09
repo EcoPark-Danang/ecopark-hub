@@ -7,6 +7,8 @@ export { BusinessDrawer } from './components/BusinessDrawer';
 export { BusinessStatsCards } from './components/BusinessStatsCards';
 export { BusinessFilters } from './components/BusinessFilters';
 export { CreateBusinessForm } from './components/CreateBusinessForm';
+export { EditBusinessDialog } from './components/EditBusinessDialog';
+export { DeleteBusinessDialog } from './components/DeleteBusinessDialog';
 export * from './types';
 export * from './schemas';
 export * from './constants';

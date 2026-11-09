@@ -4,11 +4,14 @@ import { isEnveloped } from '@shared/dto/api-response.js';
 
 import { BusinessesController } from './businesses.controller.js';
 import type { BusinessesService } from './businesses.service.js';
+import { businessesQuerySchema } from './dto/businesses-query.dto.js';
 
 describe('BusinessesController API Contract', () => {
   const mockBusinessesService = {
     findAll: vi.fn(),
     create: vi.fn(),
+    update: vi.fn(),
+    remove: vi.fn(),
     invite: vi.fn(),
     inviteBulk: vi.fn(),
   } as unknown as BusinessesService;
@@ -19,7 +22,7 @@ describe('BusinessesController API Contract', () => {
     vi.mocked(mockBusinessesService.findAll).mockResolvedValueOnce({
       items: [],
       total: 0,
-      stats: { total: 0, uninvited: 0, invited: 0, active: 0, disabled: 0 },
+      stats: { total: 0, uninvited: 0, pending: 0, activated: 0, disabled: 0 },
       pagination: {
         type: 'offset',
         page: 1,
@@ -29,7 +32,7 @@ describe('BusinessesController API Contract', () => {
       },
     });
 
-    const result = await controller.findAll();
+    const result = await controller.findAll(businessesQuerySchema.parse({}));
 
     expect(mockBusinessesService.findAll).toHaveBeenCalledWith({
       search: undefined,
@@ -44,7 +47,13 @@ describe('BusinessesController API Contract', () => {
       data: {
         items: [],
         total: 0,
-        stats: { total: 0, uninvited: 0, invited: 0, active: 0, disabled: 0 },
+        stats: {
+          total: 0,
+          uninvited: 0,
+          pending: 0,
+          activated: 0,
+          disabled: 0,
+        },
       },
       meta: {
         pagination: {
@@ -62,7 +71,13 @@ describe('BusinessesController API Contract', () => {
     vi.mocked(mockBusinessesService.findAll).mockResolvedValueOnce({
       items: [],
       total: 80,
-      stats: { total: 80, uninvited: 20, invited: 30, active: 30, disabled: 0 },
+      stats: {
+        total: 80,
+        uninvited: 20,
+        pending: 30,
+        activated: 30,
+        disabled: 0,
+      },
       pagination: {
         type: 'offset',
         page: 3,
@@ -72,13 +87,13 @@ describe('BusinessesController API Contract', () => {
       },
     });
 
-    const result = await controller.findAll(
-      'Cong ty',
-      '2',
-      'active',
-      '3',
-      '15',
-    );
+    const result = await controller.findAll({
+      search: 'Cong ty',
+      zoneId: 2,
+      status: 'active',
+      page: 3,
+      limit: 15,
+    });
 
     expect(mockBusinessesService.findAll).toHaveBeenCalledWith({
       search: 'Cong ty',
@@ -97,13 +112,45 @@ describe('BusinessesController API Contract', () => {
     });
   });
 
-  it('rejects invalid pagination input such as page < 1 or limit > 100', async () => {
-    await expect(
-      controller.findAll(undefined, undefined, undefined, '0', '20'),
-    ).rejects.toThrow();
+  it('updates a business with the authenticated actor and role', async () => {
+    vi.mocked(mockBusinessesService.update).mockResolvedValueOnce({
+      id: 11,
+      name: 'Updated Co',
+    } as never);
 
+    const result = await controller.update(
+      { user: { sub: 7, role: 'admin' } } as never,
+      11,
+      { name: 'Updated Co' },
+    );
+
+    expect(mockBusinessesService.update).toHaveBeenCalledWith(
+      11,
+      { name: 'Updated Co' },
+      7,
+      'admin',
+    );
+    expect(result).toMatchObject({ data: { id: 11, name: 'Updated Co' } });
+  });
+
+  it('soft-deletes a business with the authenticated actor', async () => {
+    vi.mocked(mockBusinessesService.remove).mockResolvedValueOnce({
+      id: 11,
+      deletedAt: '2026-11-09T00:00:00.000Z',
+    });
+
+    const result = await controller.remove(
+      { user: { sub: 7, role: 'admin' } } as never,
+      11,
+    );
+
+    expect(mockBusinessesService.remove).toHaveBeenCalledWith(11, 7);
+    expect(result).toMatchObject({ data: { id: 11 } });
+  });
+
+  it('returns the standard unauthorized error when the actor is missing', async () => {
     await expect(
-      controller.findAll(undefined, undefined, undefined, '1', '101'),
-    ).rejects.toThrow();
+      controller.remove({ user: undefined } as never, 11),
+    ).rejects.toMatchObject({ code: 'UNAUTHORIZED', status: 401 });
   });
 });

@@ -15,6 +15,7 @@ export type Business = {
   zoneName: string;
   operatingStatus: BusinessOperatingStatus;
   isFdi: boolean;
+  reportCycleTypeId?: number | null | undefined;
   invitationStatus: BusinessInvitationStatus;
   invitedAt?: string | null | undefined;
   onboardedAt?: string | null | undefined;
@@ -24,8 +25,9 @@ export type Business = {
 export type BusinessStats = {
   total: number;
   uninvited: number;
-  invited: number;
-  active: number;
+  pending: number;
+  activated: number;
+  disabled: number;
 };
 
 export type SendInvitationResult = {

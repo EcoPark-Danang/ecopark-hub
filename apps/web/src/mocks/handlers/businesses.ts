@@ -1,6 +1,8 @@
 import { HttpResponse, http } from 'msw';
 
 import { getZoneName } from '@/config/zones';
+import { BUSINESS_MESSAGES } from '@/features/businesses/messages';
+import type { Business } from '@/features/businesses/types';
 import { buildClientPaginationMeta } from '@/lib/api/pagination';
 
 import { mockBusinesses } from '../fixtures/businesses';
@@ -9,6 +11,7 @@ const API = '*/api';
 
 // In-memory clone to allow mutations (invitations) in the session
 let businesses = [...mockBusinesses];
+const businessReportCounts = new Map<number, number>([[4, 1]]);
 
 export const businessesHandlers = [
   // GET /api/businesses (list with search, status, zone filter)
@@ -18,10 +21,10 @@ export const businessesHandlers = [
     const zoneId = url.searchParams.get('zoneId');
     const status = url.searchParams.get('status');
 
-    let filtered = [...businesses];
+    let base = [...businesses];
 
     if (search) {
-      filtered = filtered.filter(
+      base = base.filter(
         (b) =>
           b.name.toLowerCase().includes(search) ||
           b.taxCode.includes(search) ||
@@ -30,27 +33,41 @@ export const businessesHandlers = [
     }
 
     if (zoneId && zoneId !== 'all') {
-      filtered = filtered.filter((b) => b.zoneId === Number(zoneId));
+      base = base.filter((b) => b.zoneId === Number(zoneId));
     }
 
-    if (status && status !== 'all') {
-      filtered = filtered.filter((b) => b.invitationStatus === status);
-    }
-
-    const total = filtered.length;
     const stats = {
-      total: businesses.length,
-      uninvited: businesses.filter((b) => b.invitationStatus === 'uninvited')
-        .length,
-      invited: businesses.filter(
+      total: base.length,
+      uninvited: base.filter((b) => b.invitationStatus === 'uninvited').length,
+      pending: base.filter(
         (b) =>
           b.invitationStatus === 'invited' || b.invitationStatus === 'expired',
       ).length,
-      active: businesses.filter(
+      activated: base.filter(
         (b) =>
           b.invitationStatus === 'active' || b.invitationStatus === 'onboarded',
       ).length,
+      disabled: base.filter((b) => b.invitationStatus === 'disabled').length,
     };
+
+    const matchesStatus = (business: Business) => {
+      if (!status || status === 'all') return true;
+      if (status === 'pending') {
+        return (
+          business.invitationStatus === 'invited' ||
+          business.invitationStatus === 'expired'
+        );
+      }
+      if (status === 'activated') {
+        return (
+          business.invitationStatus === 'active' ||
+          business.invitationStatus === 'onboarded'
+        );
+      }
+      return business.invitationStatus === status;
+    };
+    const filtered = base.filter(matchesStatus);
+    const total = filtered.length;
 
     const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
     const limit = Math.min(
@@ -116,6 +133,83 @@ export const businessesHandlers = [
     );
   }),
 
+  // PATCH /api/businesses/:id (update business)
+  http.patch(`${API}/businesses/:id`, async ({ params, request }) => {
+    const id = Number(params.id);
+    const business = businesses.find((item) => item.id === id);
+    if (!business) {
+      return HttpResponse.json(
+        {
+          error: { code: 'NOT_FOUND', message: BUSINESS_MESSAGES.api.notFound },
+        },
+        { status: 404 },
+      );
+    }
+
+    const body = (await request.json()) as Partial<{
+      name: string;
+      email: string | null;
+      phone: string | null;
+      address: string | null;
+      operatingStatus: Business['operatingStatus'];
+      isFdi: boolean;
+      reportCycleTypeId: number | null;
+    }>;
+
+    const updatedBusiness = {
+      ...business,
+      ...(body.name === undefined ? {} : { name: body.name }),
+      ...(body.email === undefined ? {} : { email: body.email }),
+      ...(body.phone === undefined ? {} : { phone: body.phone }),
+      ...(body.address === undefined ? {} : { address: body.address }),
+      ...(body.operatingStatus === undefined
+        ? {}
+        : { operatingStatus: body.operatingStatus }),
+      ...(body.isFdi === undefined ? {} : { isFdi: body.isFdi }),
+      ...(body.reportCycleTypeId === undefined
+        ? {}
+        : { reportCycleTypeId: body.reportCycleTypeId }),
+    };
+    businesses = businesses.map((item) =>
+      item.id === id ? updatedBusiness : item,
+    );
+
+    return HttpResponse.json({ data: updatedBusiness });
+  }),
+
+  // DELETE /api/businesses/:id (soft-delete business)
+  http.delete(`${API}/businesses/:id`, ({ params }) => {
+    const id = Number(params.id);
+    const business = businesses.find((item) => item.id === id);
+    if (!business) {
+      return HttpResponse.json(
+        {
+          error: { code: 'NOT_FOUND', message: BUSINESS_MESSAGES.api.notFound },
+        },
+        { status: 404 },
+      );
+    }
+    if (
+      business.invitationStatus !== 'uninvited' ||
+      (businessReportCounts.get(id) ?? 0) > 0
+    ) {
+      return HttpResponse.json(
+        {
+          error: {
+            code: 'CONFLICT',
+            message: BUSINESS_MESSAGES.api.deletionBlocked,
+          },
+        },
+        { status: 409 },
+      );
+    }
+
+    businesses = businesses.filter((item) => item.id !== id);
+    return HttpResponse.json({
+      data: { id, deletedAt: new Date().toISOString() },
+    });
+  }),
+
   // POST /api/businesses/:id/invitation
   http.post(`${API}/businesses/:id/invitation`, ({ params }) => {
     const id = Number(params.id);
@@ -126,7 +220,7 @@ export const businessesHandlers = [
         {
           error: {
             code: 'NOT_FOUND',
-            message: 'Doanh nghiệp không tồn tại.',
+            message: BUSINESS_MESSAGES.api.notFound,
           },
         },
         { status: 404 },
@@ -138,8 +232,7 @@ export const businessesHandlers = [
         {
           error: {
             code: 'VALIDATION_ERROR',
-            message:
-              'Doanh nghiệp chưa có email liên hệ để nhận thư kích hoạt.',
+            message: BUSINESS_MESSAGES.invitationNoEmail,
           },
         },
         { status: 400 },
@@ -231,6 +324,17 @@ export const businessesHandlers = [
   }),
 ];
 
-export function resetMockBusinesses() {
-  businesses = [...mockBusinesses];
+export function setMockBusinessReportCount(
+  businessId: number,
+  reportCount: number,
+) {
+  businessReportCounts.set(businessId, reportCount);
 }
+
+export function resetBusinessesMockState() {
+  businesses = [...mockBusinesses];
+  businessReportCounts.clear();
+  businessReportCounts.set(4, 1);
+}
+
+export const resetMockBusinesses = resetBusinessesMockState;
