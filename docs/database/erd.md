@@ -221,6 +221,9 @@ failed failed
     Int id "🗝️"
     Int business_id 
     Int period_id 
+    String reporter_name "❓"
+    String reporter_title "❓"
+    String reporter_phone "❓"
     Int submitted_by "❓"
     ReportStatus status 
     DateTime submitted_at "❓"
