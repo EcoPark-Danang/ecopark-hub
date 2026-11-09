@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { BUSINESS_MESSAGES } from '@/features/businesses/messages';
 import { sendInvitationResponseSchema } from '@/features/businesses/schemas';
 import { ApiError } from '@/lib/api/errors';
 import { serverFetch } from '@/lib/api/server';
@@ -19,7 +20,7 @@ export async function POST(
       throw new ApiError({
         status: 400,
         code: 'VALIDATION_ERROR',
-        message: 'Mã doanh nghiệp không hợp lệ.',
+        message: BUSINESS_MESSAGES.api.invalidId,
       });
     }
 

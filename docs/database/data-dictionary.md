@@ -94,6 +94,10 @@ Danh mục doanh nghiệp đang hoạt động trong các KCN.
 | `updated_at`           | `timestamp`    | DEFAULT now()                | Thời điểm cập nhật                                  |
 | `deleted_at`           | `timestamp`    | NULL                         | Thời điểm soft delete                               |
 
+Quy tắc quản trị: `tax_code` và `zone_id` không được thay đổi trong luồng cập
+nhật doanh nghiệp hiện tại. Chỉ `admin` được soft delete; doanh nghiệp đã liên
+kết tài khoản hoặc đã có báo cáo không được xóa.
+
 ### 2.3. `users`
 
 Tài khoản đăng nhập hệ thống — dùng chung cho cả 5 vai trò.

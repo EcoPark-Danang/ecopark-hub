@@ -13,6 +13,12 @@ export const USERS = {
     password: 'Officer@12345',
     home: '/quan-tri',
   },
+  data_entry: {
+    email: 'data-entry@ecopark.local',
+    taxCode: null,
+    password: 'DataEntry@12345',
+    home: '/quan-tri',
+  },
   viewer: {
     email: 'viewer@ecopark.local',
     taxCode: null,

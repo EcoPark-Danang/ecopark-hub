@@ -89,6 +89,7 @@ describe('API liveness, errors, and documentation', () => {
       ['/api/auth/password-reset/request', 'post'],
       ['/api/auth/password-reset', 'post'],
       ['/api/businesses', 'post'],
+      ['/api/businesses/{id}', 'patch'],
       ['/api/users', 'post'],
       ['/api/users/{id}', 'patch'],
     ] as const;
@@ -149,6 +150,20 @@ describe('API liveness, errors, and documentation', () => {
         `GET ${path} filters should be optional`,
       ).toBe(true);
     }
+  });
+
+  it('keeps business operating-status Swagger metadata aligned with its domain values', async () => {
+    const response = await request(app.getHttpServer()).get('/api/docs-json');
+    const schemas = response.body.components.schemas as Record<
+      string,
+      { properties?: Record<string, { enum?: string[] }> }
+    >;
+    expect(
+      schemas.CreateBusinessRequestDto?.properties?.operatingStatus?.enum,
+    ).toEqual(['active', 'temporarily_closed', 'closed']);
+    expect(
+      schemas.UpdateBusinessRequestDto?.properties?.operatingStatus?.enum,
+    ).toEqual(['active', 'temporarily_closed', 'closed']);
   });
 
   it('documents canonical error responses for auth boundaries', async () => {

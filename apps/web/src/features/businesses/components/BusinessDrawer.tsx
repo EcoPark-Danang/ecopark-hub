@@ -8,9 +8,11 @@ import {
   KeyRound,
   Mail,
   MapPin,
+  Pencil,
   Phone,
   Send,
   ShieldCheck,
+  Trash2,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
@@ -32,6 +34,10 @@ type BusinessDrawerProps = {
   open: boolean;
   onOpenChangeAction: (open: boolean) => void;
   onSendInvitationClickAction: (business: Business) => void;
+  canEdit: boolean;
+  canDelete: boolean;
+  onEditClickAction: (business: Business) => void;
+  onDeleteClickAction: (business: Business) => void;
 };
 
 export function BusinessDrawer({
@@ -39,6 +45,10 @@ export function BusinessDrawer({
   open,
   onOpenChangeAction,
   onSendInvitationClickAction,
+  canEdit,
+  canDelete,
+  onEditClickAction,
+  onDeleteClickAction,
 }: BusinessDrawerProps) {
   if (!business) {
     return null;
@@ -77,6 +87,33 @@ export function BusinessDrawer({
               <span>{business.zoneName}</span>
             </SheetDescription>
           </div>
+          {canEdit || canDelete ? (
+            <div className="flex flex-wrap gap-2 pt-1">
+              {canEdit ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() => onEditClickAction(business)}
+                >
+                  <Pencil className="size-3.5" />
+                  Chỉnh sửa
+                </Button>
+              ) : null}
+              {canDelete ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="gap-1.5 border-destructive/30 text-destructive hover:bg-destructive/10"
+                  onClick={() => onDeleteClickAction(business)}
+                >
+                  <Trash2 className="size-3.5" />
+                  Xóa
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
         </SheetHeader>
 
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">

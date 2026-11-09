@@ -14,20 +14,38 @@ export class AccountTokensRepository {
     expiresAt: Date,
     createdById: number | null,
   ): Promise<void> {
-    await this.prisma.$transaction(async (transaction) => {
-      await transaction.accountToken.updateMany({
-        where: { userId, purpose, consumedAt: null, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
-      await transaction.accountToken.create({
-        data: {
-          userId,
-          purpose,
-          tokenHash,
-          expiresAt,
-          ...(createdById === null ? {} : { createdById }),
-        },
-      });
+    await this.prisma.$transaction((transaction) =>
+      this.issueInTransaction(
+        transaction,
+        userId,
+        purpose,
+        tokenHash,
+        expiresAt,
+        createdById,
+      ),
+    );
+  }
+
+  async issueInTransaction(
+    transaction: Prisma.TransactionClient,
+    userId: number,
+    purpose: 'activation' | 'password_reset',
+    tokenHash: string,
+    expiresAt: Date,
+    createdById: number | null,
+  ): Promise<void> {
+    await transaction.accountToken.updateMany({
+      where: { userId, purpose, consumedAt: null, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    await transaction.accountToken.create({
+      data: {
+        userId,
+        purpose,
+        tokenHash,
+        expiresAt,
+        ...(createdById === null ? {} : { createdById }),
+      },
     });
   }
 

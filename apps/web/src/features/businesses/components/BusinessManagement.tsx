@@ -13,21 +13,36 @@ import {
 } from '@/components/shared/data-table';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import {
+  canCreateBusiness,
+  canDeleteBusiness,
+  canUpdateBusiness,
+} from '@/lib/auth/permissions';
+import type { Role } from '@/types/role';
 
 import {
   useBusinesses,
+  useDeleteBusiness,
   useSendBulkInvitations,
   useSendInvitation,
+  useUpdateBusiness,
 } from '../hooks/useBusinesses';
+import type { UpdateBusinessInput } from '../schemas';
 import type { Business } from '../types';
 import { BulkInvitationDialog } from './BulkInvitationDialog';
 import { BusinessDrawer } from './BusinessDrawer';
 import { BusinessFilters } from './BusinessFilters';
 import { BusinessStatsCards } from './BusinessStatsCards';
 import { BusinessTable } from './BusinessTable';
+import { DeleteBusinessDialog } from './DeleteBusinessDialog';
+import { EditBusinessDialog } from './EditBusinessDialog';
 import { SendInvitationDialog } from './SendInvitationDialog';
 
-export function BusinessManagement() {
+type BusinessManagementProps = { role?: Role };
+
+export function BusinessManagement({
+  role = 'admin',
+}: BusinessManagementProps) {
   // Search & Filter state
   const [search, setSearch] = useState('');
   const [zoneId, setZoneId] = useState('all');
@@ -47,6 +62,10 @@ export function BusinessManagement() {
   const [businessToInvite, setBusinessToInvite] = useState<Business | null>(
     null,
   );
+  const [businessToEdit, setBusinessToEdit] = useState<Business | null>(null);
+  const [businessToDelete, setBusinessToDelete] = useState<Business | null>(
+    null,
+  );
   const [isBulkDialogOpen, setIsBulkDialogOpen] = useState(false);
 
   // Queries & Mutations
@@ -60,6 +79,8 @@ export function BusinessManagement() {
 
   const sendInvitationMutation = useSendInvitation();
   const sendBulkMutation = useSendBulkInvitations();
+  const updateBusinessMutation = useUpdateBusiness();
+  const deleteBusinessMutation = useDeleteBusiness();
 
   const businesses = useMemo(() => data?.items ?? [], [data?.items]);
   const stats = useMemo(
@@ -67,8 +88,9 @@ export function BusinessManagement() {
       data?.stats ?? {
         total: 0,
         uninvited: 0,
-        invited: 0,
-        active: 0,
+        pending: 0,
+        activated: 0,
+        disabled: 0,
       },
     [data?.stats],
   );
@@ -124,6 +146,23 @@ export function BusinessManagement() {
     });
   };
 
+  const handleUpdateBusiness = (input: UpdateBusinessInput) => {
+    if (!businessToEdit) return;
+    updateBusinessMutation.mutate(
+      { id: businessToEdit.id, input },
+      { onSuccess: () => setBusinessToEdit(null) },
+    );
+  };
+
+  const handleDeleteBusiness = (business: Business) => {
+    deleteBusinessMutation.mutate(business.id, {
+      onSuccess: () => {
+        setBusinessToDelete(null);
+        setSelectedBusinessForDrawer(null);
+      },
+    });
+  };
+
   const selectedBusinessesList = useMemo(
     () => businesses.filter((b) => selectedIds.includes(b.id)),
     [businesses, selectedIds],
@@ -149,19 +188,21 @@ export function BusinessManagement() {
               />
               <span className="hidden sm:inline">Làm mới</span>
             </Button>
-            <Button asChild size="sm" className="gap-1.5">
-              <Link href="/quan-tri/doanh-nghiep/tao-moi">
-                <Plus className="size-4" />
-                <span>Thêm doanh nghiệp</span>
-              </Link>
-            </Button>
+            {canCreateBusiness(role) ? (
+              <Button asChild size="sm" className="gap-1.5">
+                <Link href="/quan-tri/doanh-nghiep/tao-moi">
+                  <Plus className="size-4" />
+                  <span>Thêm doanh nghiệp</span>
+                </Link>
+              </Button>
+            ) : null}
           </div>
         }
       />
 
       {isLoading ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, index) => (
+          {Array.from({ length: 5 }).map((_, index) => (
             <Skeleton
               key={`kpi-skeleton-${index}`}
               className="h-24 rounded-xl"
@@ -274,6 +315,51 @@ export function BusinessManagement() {
         onSendInvitationClickAction={(business) =>
           setBusinessToInvite(business)
         }
+        canEdit={
+          selectedBusinessForDrawer
+            ? canUpdateBusiness(
+                role,
+                selectedBusinessForDrawer.invitationStatus,
+              )
+            : false
+        }
+        canDelete={
+          selectedBusinessForDrawer
+            ? canDeleteBusiness(
+                role,
+                selectedBusinessForDrawer.invitationStatus,
+              )
+            : false
+        }
+        onEditClickAction={(business) => {
+          setSelectedBusinessForDrawer(null);
+          setBusinessToEdit(business);
+        }}
+        onDeleteClickAction={(business) => {
+          setSelectedBusinessForDrawer(null);
+          setBusinessToDelete(business);
+        }}
+      />
+
+      <EditBusinessDialog
+        key={businessToEdit?.id ?? 'edit-business-dialog'}
+        business={businessToEdit}
+        open={Boolean(businessToEdit)}
+        onOpenChangeAction={(open) => {
+          if (!open) setBusinessToEdit(null);
+        }}
+        onSubmitAction={handleUpdateBusiness}
+        isPending={updateBusinessMutation.isPending}
+      />
+
+      <DeleteBusinessDialog
+        business={businessToDelete}
+        open={Boolean(businessToDelete)}
+        onOpenChangeAction={(open) => {
+          if (!open) setBusinessToDelete(null);
+        }}
+        onConfirmAction={handleDeleteBusiness}
+        isPending={deleteBusinessMutation.isPending}
       />
     </div>
   );

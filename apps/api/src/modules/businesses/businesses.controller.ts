@@ -1,19 +1,26 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Inject,
   Param,
   ParseIntPipe,
+  Patch,
   Post,
   Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiBody, ApiQuery, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiExtraModels,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
 
 import type { Request } from 'express';
-import { z } from 'zod';
 
 import { ERROR_CATALOG } from '@ecopark-hub/api-contract';
 
@@ -21,33 +28,45 @@ import { JwtAuthGuard } from '@shared/auth/jwt-auth.guard.js';
 import { Roles } from '@shared/auth/roles.decorator.js';
 import { RolesGuard } from '@shared/auth/roles.guard.js';
 import { envelope } from '@shared/dto/api-response.js';
+import { AppError } from '@shared/errors/app-error.js';
 import { ErrorCode } from '@shared/errors/error-code.js';
-import { offsetPaginationQuerySchema } from '@shared/pagination/pagination-query.dto.js';
 import {
   ApiCommonErrorResponses,
   ApiErrorResponse,
 } from '@shared/swagger/api-error-response.decorator.js';
 
+import {
+  BUSINESS_INVITATION_FILTERS,
+  BUSINESS_QUERY_LIMITS,
+} from './businesses.constants.js';
 import { BusinessesService } from './businesses.service.js';
-import { CreateBusinessRequestDto } from './businesses.swagger.js';
+import {
+  CreateBusinessRequestDto,
+  UpdateBusinessRequestDto,
+} from './businesses.swagger.js';
+import {
+  type BusinessesQueryDto,
+  businessesQuerySchema,
+} from './dto/businesses-query.dto.js';
+import {
+  type CreateBusinessDto,
+  createBusinessSchema,
+} from './dto/create-business.dto.js';
+import {
+  type UpdateBusinessDto,
+  updateBusinessSchema,
+} from './dto/update-business.dto.js';
 
-const businessSchema = z.object({
-  name: z.string().trim().min(2),
-  taxCode: z.string().regex(/^\d{10}(-\d{3})?$/),
-  email: z.email(),
-  phone: z.string().min(1),
-  address: z.string().min(1),
-  zoneId: z.number().int().positive(),
-  operatingStatus: z.enum(['active', 'temporarily_closed', 'closed']),
-  isFdi: z.boolean().optional(),
-  reportCycleTypeId: z.number().int().positive().optional(),
-});
+type AuthenticatedRequest = Request & {
+  user?: { sub?: number; role?: string };
+};
 
-type AuthenticatedRequest = Request & { user?: { sub?: number } };
+type Actor = { id: number; role: string };
 
 @Controller('businesses')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @ApiTags('businesses')
+@ApiExtraModels(CreateBusinessRequestDto, UpdateBusinessRequestDto)
 @ApiBearerAuth('accessToken')
 @ApiCommonErrorResponses()
 @ApiErrorResponse({
@@ -63,49 +82,48 @@ export class BusinessesController {
   @Post()
   @Roles('admin', 'data_entry')
   @ApiBody({ type: CreateBusinessRequestDto })
-  async create(@Req() request: AuthenticatedRequest, @Body() input: unknown) {
-    const actorId = request.user?.sub;
-    if (!actorId) {
-      throw new Error('Authenticated user is missing.');
-    }
+  async create(
+    @Req() request: AuthenticatedRequest,
+    @Body({ schema: createBusinessSchema }) input: CreateBusinessDto,
+  ) {
     return envelope(
-      await this.businesses.create(businessSchema.parse(input), actorId),
+      await this.businesses.create(input, this.requireActor(request).id),
     );
   }
 
   @Get()
   @Roles('admin', 'data_entry', 'officer', 'viewer')
   @ApiQuery({ name: 'search', required: false, type: String })
-  @ApiQuery({ name: 'zoneId', required: false, type: Number, minimum: 1 })
-  @ApiQuery({ name: 'status', required: false, type: String })
+  @ApiQuery({
+    name: 'zoneId',
+    required: false,
+    type: Number,
+    minimum: BUSINESS_QUERY_LIMITS.minId,
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    enum: BUSINESS_INVITATION_FILTERS,
+  })
   @ApiQuery({
     name: 'page',
     required: false,
     type: Number,
-    minimum: 1,
-    default: 1,
+    minimum: BUSINESS_QUERY_LIMITS.minPage,
+    default: BUSINESS_QUERY_LIMITS.defaultPage,
   })
   @ApiQuery({
     name: 'limit',
     required: false,
     type: Number,
-    minimum: 1,
-    maximum: 100,
-    default: 20,
+    minimum: BUSINESS_QUERY_LIMITS.minLimit,
+    maximum: BUSINESS_QUERY_LIMITS.maxLimit,
+    default: BUSINESS_QUERY_LIMITS.defaultLimit,
   })
   async findAll(
-    @Query('search') search?: string,
-    @Query('zoneId') zoneId?: string,
-    @Query('status') status?: string,
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
+    @Query({ schema: businessesQuerySchema }) query: BusinessesQueryDto,
   ) {
-    const result = await this.businesses.findAll({
-      search,
-      zoneId: zoneId ? Number(zoneId) : undefined,
-      status,
-      ...offsetPaginationQuerySchema.parse({ page, limit }),
-    });
+    const result = await this.businesses.findAll(query);
     const { pagination, ...data } = result;
     return envelope(data, { pagination });
   }
@@ -116,10 +134,46 @@ export class BusinessesController {
     @Req() request: AuthenticatedRequest,
     @Param('id', ParseIntPipe) businessId: number,
   ) {
+    return envelope(
+      await this.businesses.invite(businessId, this.requireActor(request).id),
+    );
+  }
+
+  @Patch(':id')
+  @Roles('admin', 'data_entry')
+  @ApiBody({ type: UpdateBusinessRequestDto })
+  async update(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) businessId: number,
+    @Body({ schema: updateBusinessSchema }) input: UpdateBusinessDto,
+  ) {
+    const actor = this.requireActor(request);
+    return envelope(
+      await this.businesses.update(businessId, input, actor.id, actor.role),
+    );
+  }
+
+  @Delete(':id')
+  @Roles('admin')
+  async remove(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) businessId: number,
+  ) {
+    return envelope(
+      await this.businesses.remove(businessId, this.requireActor(request).id),
+    );
+  }
+
+  private requireActor(request: AuthenticatedRequest): Actor {
     const actorId = request.user?.sub;
-    if (!actorId) {
-      throw new Error('Authenticated user is missing.');
+    const role = request.user?.role;
+    if (!actorId || !role) {
+      throw new AppError({
+        code: ErrorCode.UNAUTHORIZED,
+        message: ERROR_CATALOG.UNAUTHORIZED.message,
+        status: 401,
+      });
     }
-    return envelope(await this.businesses.invite(businessId, actorId));
+    return { id: actorId, role };
   }
 }

@@ -8,6 +8,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../src/app.js';
 import { PrismaService } from '../src/infrastructure/prisma/prisma.service.js';
+import { AccountTokensRepository } from '../src/modules/account-tokens/account-tokens.repository.js';
+import { PasswordService } from '../src/modules/auth/password.service.js';
 import { BusinessesRepository } from '../src/modules/businesses/businesses.repository.js';
 
 describe('API database readiness and seed', () => {
@@ -92,6 +94,137 @@ describe('API database readiness and seed', () => {
 
       expect(response.status, path).toBe(200);
       expect(response.body.error, path).toBeUndefined();
+    }
+  });
+
+  it('enforces business mutation roles over real HTTP', async () => {
+    const password = 'DirectAuth-2026!';
+    const suffix = randomUUID();
+    const target = await prisma().business.create({
+      data: {
+        name: 'HTTP Authorization Target',
+        taxCode: `3${suffix.replace(/\D/g, '').padEnd(9, '0').slice(0, 9)}`,
+        zoneId: 1,
+        operatingStatus: 'active',
+        createdById: 1,
+        updatedById: 1,
+      },
+    });
+    const businessOwner = await prisma().business.create({
+      data: {
+        name: 'HTTP Authorization Business Owner',
+        taxCode: `2${suffix.replace(/\D/g, '').padEnd(9, '1').slice(0, 9)}`,
+        email: `http-business-${suffix}@ecopark.local`,
+        zoneId: 1,
+        operatingStatus: 'active',
+        createdById: 1,
+        updatedById: 1,
+      },
+    });
+    const passwordHash = await new PasswordService().hash(password);
+    const staffUsers = await Promise.all(
+      (['data_entry', 'officer', 'viewer'] as const).map((role) =>
+        prisma().user.create({
+          data: {
+            email: `http-${role}-${suffix}@ecopark.local`,
+            passwordHash,
+            fullName: `HTTP ${role}`,
+            role,
+            status: 'active',
+          },
+        }),
+      ),
+    );
+    const businessUser = await prisma().user.create({
+      data: {
+        email: `http-business-user-${suffix}@ecopark.local`,
+        passwordHash,
+        fullName: 'HTTP Business User',
+        role: 'business',
+        status: 'active',
+        businessId: businessOwner.id,
+      },
+    });
+
+    const loginStaff = async (email: string, loginPassword = password) => {
+      const response = await request(app.getHttpServer())
+        .post('/api/auth/login')
+        .send({ type: 'staff', email, password: loginPassword });
+      expect(response.status).toBe(201);
+      return response.body.data.accessToken as string;
+    };
+    const loginBusiness = async () => {
+      const response = await request(app.getHttpServer())
+        .post('/api/auth/login')
+        .send({
+          type: 'business',
+          taxCode: businessOwner.taxCode,
+          password,
+        });
+      expect(response.status).toBe(201);
+      return response.body.data.accessToken as string;
+    };
+
+    try {
+      const adminToken = await loginStaff(
+        process.env.SEED_ADMIN_EMAIL ?? 'admin@ecopark.local',
+        process.env.SEED_ADMIN_PASSWORD ?? 'change-me-in-local',
+      );
+      const dataEntryToken = await loginStaff(staffUsers[0]!.email);
+      const officerToken = await loginStaff(staffUsers[1]!.email);
+      const viewerToken = await loginStaff(staffUsers[2]!.email);
+      const businessToken = await loginBusiness();
+
+      for (const [role, token] of [
+        ['officer', officerToken],
+        ['viewer', viewerToken],
+        ['business', businessToken],
+      ] as const) {
+        const patchResponse = await request(app.getHttpServer())
+          .patch(`/api/businesses/${target.id}`)
+          .set('Authorization', `Bearer ${token}`)
+          .send({ name: `${role} must not update` });
+        expect(patchResponse.status, `${role} PATCH`).toBe(403);
+
+        const deleteResponse = await request(app.getHttpServer())
+          .delete(`/api/businesses/${target.id}`)
+          .set('Authorization', `Bearer ${token}`);
+        expect(deleteResponse.status, `${role} DELETE`).toBe(403);
+      }
+
+      await expect(
+        request(app.getHttpServer())
+          .patch(`/api/businesses/${target.id}`)
+          .set('Authorization', `Bearer ${dataEntryToken}`)
+          .send({ name: 'Data Entry Updated' }),
+      ).resolves.toMatchObject({ status: 200 });
+      await expect(
+        request(app.getHttpServer())
+          .patch(`/api/businesses/${target.id}`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ name: 'Admin Updated' }),
+      ).resolves.toMatchObject({ status: 200 });
+      await expect(
+        request(app.getHttpServer())
+          .delete(`/api/businesses/${target.id}`)
+          .set('Authorization', `Bearer ${adminToken}`),
+      ).resolves.toMatchObject({ status: 200 });
+    } finally {
+      await prisma().authSession.deleteMany({
+        where: {
+          userId: {
+            in: [...staffUsers.map((user) => user.id), businessUser.id],
+          },
+        },
+      });
+      await prisma().user.deleteMany({
+        where: {
+          id: { in: [...staffUsers.map((user) => user.id), businessUser.id] },
+        },
+      });
+      await prisma().business.deleteMany({
+        where: { id: { in: [target.id, businessOwner.id] } },
+      });
     }
   });
 
@@ -259,7 +392,11 @@ describe('API database readiness and seed', () => {
         .fn()
         .mockRejectedValue(new Error('audit write failed')),
     };
-    const repository = new BusinessesRepository(prisma(), audit as never);
+    const repository = new BusinessesRepository(
+      prisma(),
+      audit as never,
+      {} as never,
+    );
 
     await expect(
       repository.createWithAudit(
@@ -269,6 +406,7 @@ describe('API database readiness and seed', () => {
           zoneId: 1,
           operatingStatus: 'active',
         },
+        1,
         {
           actorId: 1,
           action: 'business.created',
@@ -280,6 +418,279 @@ describe('API database readiness and seed', () => {
     await expect(prisma().business.count({ where: { taxCode } })).resolves.toBe(
       0,
     );
+  });
+
+  it('updates and soft-deletes an uninvited business with audit-backed repository methods', async () => {
+    const taxCode = `8${randomUUID().replace(/\D/g, '').padEnd(9, '0').slice(0, 9)}`;
+    const business = await prisma().business.create({
+      data: {
+        name: 'CRUD Integration Business',
+        taxCode,
+        zoneId: 1,
+        operatingStatus: 'active',
+        createdById: 1,
+        updatedById: 1,
+      },
+    });
+    const recordInTransaction = vi.fn().mockResolvedValue(undefined);
+    const repository = new BusinessesRepository(
+      prisma(),
+      {
+        recordInTransaction,
+      } as never,
+      {} as never,
+    );
+
+    try {
+      await repository.updateWithAudit(
+        business.id,
+        { name: 'CRUD Integration Business Updated' },
+        1,
+        { requireNoUser: false },
+        { actorId: 1, action: 'business.updated', entityType: 'business' },
+      );
+      await expect(
+        prisma().business.findUnique({ where: { id: business.id } }),
+      ).resolves.toMatchObject({ name: 'CRUD Integration Business Updated' });
+
+      const deleted = await repository.softDeleteWithAudit(business.id, 1, {
+        actorId: 1,
+        action: 'business.deleted',
+        entityType: 'business',
+      });
+      expect(deleted.status).toBe('deleted');
+      if (deleted.status === 'deleted') {
+        expect(deleted.deletedAt).toBeInstanceOf(Date);
+      }
+      await expect(
+        prisma().business.findFirst({
+          where: { id: business.id, deletedAt: null },
+        }),
+      ).resolves.toBeNull();
+      expect(recordInTransaction).toHaveBeenNthCalledWith(
+        1,
+        expect.anything(),
+        expect.objectContaining({
+          actorId: 1,
+          action: 'business.updated',
+          entityType: 'business',
+          entityId: business.id,
+        }),
+      );
+      expect(recordInTransaction).toHaveBeenNthCalledWith(
+        2,
+        expect.anything(),
+        expect.objectContaining({
+          actorId: 1,
+          action: 'business.deleted',
+          entityType: 'business',
+          entityId: business.id,
+        }),
+      );
+    } finally {
+      await prisma().business.delete({ where: { id: business.id } });
+    }
+  });
+
+  it('commits invitation user, token, and audit atomically and blocks linked deletion', async () => {
+    const taxCode = `5${randomUUID().replace(/\D/g, '').padEnd(9, '0').slice(0, 9)}`;
+    const business = await prisma().business.create({
+      data: {
+        name: 'Invitation Atomicity Business',
+        taxCode,
+        email: `invite-${randomUUID()}@ecopark.local`,
+        zoneId: 1,
+        operatingStatus: 'active',
+        createdById: 1,
+        updatedById: 1,
+      },
+    });
+    const audit = { recordInTransaction: vi.fn().mockResolvedValue(undefined) };
+    const repository = new BusinessesRepository(
+      prisma(),
+      audit as never,
+      new AccountTokensRepository(prisma()),
+    );
+    const rawToken = `raw-${randomUUID()}`;
+    const tokenHash = randomUUID().replace(/-/g, '').padEnd(64, '0');
+
+    try {
+      const invitation = await repository.inviteWithAudit({
+        businessId: business.id,
+        actorId: 1,
+        rawToken,
+        tokenHash,
+        expiresAt: new Date(Date.now() + 86_400_000),
+        event: {
+          actorId: 1,
+          action: 'business.invitation_sent',
+          entityType: 'business',
+        },
+      });
+      expect(invitation.status).toBe('sent');
+      const user = await prisma().user.findUnique({
+        where: { businessId: business.id },
+      });
+      expect(user).toMatchObject({ email: business.email, role: 'business' });
+      await expect(
+        prisma().accountToken.findFirst({
+          where: { userId: user!.id, tokenHash },
+        }),
+      ).resolves.toMatchObject({ purpose: 'activation' });
+      expect(audit.recordInTransaction).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ entityId: business.id, actorId: 1 }),
+      );
+
+      await expect(
+        repository.updateWithAudit(
+          business.id,
+          { name: 'Should Not Update' },
+          1,
+          { requireNoUser: true },
+          { actorId: 1, action: 'business.updated', entityType: 'business' },
+        ),
+      ).resolves.toEqual({ status: 'forbidden' });
+      await expect(
+        repository.softDeleteWithAudit(business.id, 1, {
+          actorId: 1,
+          action: 'business.deleted',
+          entityType: 'business',
+        }),
+      ).resolves.toEqual({ status: 'blocked', reason: 'linked_user' });
+    } finally {
+      await prisma().accountToken.deleteMany({ where: { tokenHash } });
+      await prisma().user.deleteMany({ where: { businessId: business.id } });
+      await prisma().business.delete({ where: { id: business.id } });
+    }
+  });
+
+  it('rolls back invitation user and token when audit write fails', async () => {
+    const taxCode = `4${randomUUID().replace(/\D/g, '').padEnd(9, '0').slice(0, 9)}`;
+    const business = await prisma().business.create({
+      data: {
+        name: 'Invitation Rollback Business',
+        taxCode,
+        email: `rollback-${randomUUID()}@ecopark.local`,
+        zoneId: 1,
+        operatingStatus: 'active',
+        createdById: 1,
+        updatedById: 1,
+      },
+    });
+    const repository = new BusinessesRepository(
+      prisma(),
+      {
+        recordInTransaction: vi
+          .fn()
+          .mockRejectedValue(new Error('audit invitation failed')),
+      } as never,
+      new AccountTokensRepository(prisma()),
+    );
+    const tokenHash = randomUUID().replace(/-/g, '').padEnd(64, '1');
+
+    try {
+      await expect(
+        repository.inviteWithAudit({
+          businessId: business.id,
+          actorId: 1,
+          rawToken: `raw-${randomUUID()}`,
+          tokenHash,
+          expiresAt: new Date(Date.now() + 86_400_000),
+          event: {
+            actorId: 1,
+            action: 'business.invitation_sent',
+            entityType: 'business',
+          },
+        }),
+      ).rejects.toThrow('audit invitation failed');
+      await expect(
+        prisma().user.findUnique({ where: { businessId: business.id } }),
+      ).resolves.toBeNull();
+      await expect(
+        prisma().accountToken.findFirst({ where: { tokenHash } }),
+      ).resolves.toBeNull();
+    } finally {
+      await prisma().business.delete({ where: { id: business.id } });
+    }
+  });
+
+  it('rolls back a business update when its audit write fails', async () => {
+    const taxCode = `7${randomUUID().replace(/\D/g, '').padEnd(9, '0').slice(0, 9)}`;
+    const business = await prisma().business.create({
+      data: {
+        name: 'Update Rollback Business',
+        taxCode,
+        zoneId: 1,
+        operatingStatus: 'active',
+        createdById: 1,
+        updatedById: 1,
+      },
+    });
+    const repository = new BusinessesRepository(
+      prisma(),
+      {
+        recordInTransaction: vi
+          .fn()
+          .mockRejectedValue(new Error('audit update failed')),
+      } as never,
+      {} as never,
+    );
+
+    try {
+      await expect(
+        repository.updateWithAudit(
+          business.id,
+          { name: 'Should Roll Back' },
+          1,
+          { requireNoUser: false },
+          { actorId: 1, action: 'business.updated', entityType: 'business' },
+        ),
+      ).rejects.toThrow('audit update failed');
+      await expect(
+        prisma().business.findUnique({ where: { id: business.id } }),
+      ).resolves.toMatchObject({ name: 'Update Rollback Business' });
+    } finally {
+      await prisma().business.delete({ where: { id: business.id } });
+    }
+  });
+
+  it('rolls back a business soft delete when its audit write fails', async () => {
+    const taxCode = `6${randomUUID().replace(/\D/g, '').padEnd(9, '0').slice(0, 9)}`;
+    const business = await prisma().business.create({
+      data: {
+        name: 'Delete Rollback Business',
+        taxCode,
+        zoneId: 1,
+        operatingStatus: 'active',
+        createdById: 1,
+        updatedById: 1,
+      },
+    });
+    const repository = new BusinessesRepository(
+      prisma(),
+      {
+        recordInTransaction: vi
+          .fn()
+          .mockRejectedValue(new Error('audit delete failed')),
+      } as never,
+      {} as never,
+    );
+
+    try {
+      await expect(
+        repository.softDeleteWithAudit(business.id, 1, {
+          actorId: 1,
+          action: 'business.deleted',
+          entityType: 'business',
+        }),
+      ).rejects.toThrow('audit delete failed');
+      await expect(
+        prisma().business.findUnique({ where: { id: business.id } }),
+      ).resolves.toMatchObject({ deletedAt: null });
+    } finally {
+      await prisma().business.delete({ where: { id: business.id } });
+    }
   });
 
   function prisma(): PrismaService {

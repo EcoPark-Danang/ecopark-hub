@@ -7,6 +7,10 @@ export const PERMISSIONS = [
   'reports:review',
   'reports:submit',
   'catalog:view',
+  'businesses:view',
+  'businesses:create',
+  'businesses:update',
+  'businesses:delete',
   'users:manage',
   'system:configure',
   'profile:view',
@@ -20,6 +24,10 @@ const MATRIX: Record<Role, ReadonlySet<Permission>> = {
     'dashboard:view',
     'reports:review',
     'catalog:view',
+    'businesses:view',
+    'businesses:create',
+    'businesses:update',
+    'businesses:delete',
     'users:manage',
     'system:configure',
     'profile:view',
@@ -29,17 +37,22 @@ const MATRIX: Record<Role, ReadonlySet<Permission>> = {
     'dashboard:view',
     'reports:review',
     'catalog:view',
+    'businesses:view',
     'profile:view',
     'profile:update',
   ]),
   viewer: new Set<Permission>([
     'dashboard:view',
     'catalog:view',
+    'businesses:view',
     'profile:view',
   ]),
   data_entry: new Set<Permission>([
     'dashboard:view',
     'catalog:view',
+    'businesses:view',
+    'businesses:create',
+    'businesses:update',
     'profile:view',
     'profile:update',
   ]),
@@ -102,6 +115,28 @@ export function canAccessPath(role: Role, pathname: string): boolean {
 
 export function canEditProfile(role: Role): boolean {
   return hasPermission(role, 'profile:update');
+}
+
+type BusinessLifecycleStatus =
+  'uninvited' | 'invited' | 'expired' | 'active' | 'onboarded' | 'disabled';
+
+export function canCreateBusiness(role: Role): boolean {
+  return hasPermission(role, 'businesses:create');
+}
+
+export function canUpdateBusiness(
+  role: Role,
+  status: BusinessLifecycleStatus,
+): boolean {
+  if (!hasPermission(role, 'businesses:update')) return false;
+  return role === 'admin' || status === 'uninvited';
+}
+
+export function canDeleteBusiness(
+  role: Role,
+  status: BusinessLifecycleStatus,
+): boolean {
+  return hasPermission(role, 'businesses:delete') && status === 'uninvited';
 }
 
 export function shouldShowDashboardLink(role: Role): boolean {

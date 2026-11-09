@@ -14,11 +14,14 @@ import { toUserError } from '@/lib/api/error-presentation';
 import {
   type FetchBusinessesParams,
   createBusiness,
+  deleteBusiness,
   fetchBusinesses,
   sendBulkBusinessInvitations,
   sendBusinessInvitation,
+  updateBusiness,
 } from '../api/businesses.api';
-import type { CreateBusinessInput } from '../schemas';
+import { BUSINESS_MESSAGES } from '../messages';
+import type { CreateBusinessInput, UpdateBusinessInput } from '../schemas';
 import type { Business } from '../types';
 
 export const BUSINESSES_QUERY_KEY = ['businesses'] as const;
@@ -37,13 +40,48 @@ export function useCreateBusiness() {
   return useMutation({
     mutationFn: (input: CreateBusinessInput) => createBusiness(input),
     onSuccess: (data) => {
-      toast.success('Đã thêm doanh nghiệp thành công', {
-        description: `Doanh nghiệp "${data.name}" đã được lưu vào hệ thống.`,
+      toast.success(BUSINESS_MESSAGES.toast.createSuccess, {
+        description: BUSINESS_MESSAGES.describeCreated(data.name),
       });
       void queryClient.invalidateQueries({ queryKey: BUSINESSES_QUERY_KEY });
     },
     onError: (error) => {
-      toast.error('Không thể tạo doanh nghiệp', {
+      toast.error(BUSINESS_MESSAGES.toast.createError, {
+        description: toUserError(error, 'form').message,
+      });
+    },
+  });
+}
+
+export function useUpdateBusiness() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ id, input }: { id: number; input: UpdateBusinessInput }) =>
+      updateBusiness(id, input),
+    onSuccess: () => {
+      toast.success(BUSINESS_MESSAGES.toast.updateSuccess);
+      void queryClient.invalidateQueries({ queryKey: BUSINESSES_QUERY_KEY });
+    },
+    onError: (error) => {
+      toast.error(BUSINESS_MESSAGES.toast.updateError, {
+        description: toUserError(error, 'form').message,
+      });
+    },
+  });
+}
+
+export function useDeleteBusiness() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: number) => deleteBusiness(id),
+    onSuccess: () => {
+      toast.success(BUSINESS_MESSAGES.toast.deleteSuccess);
+      void queryClient.invalidateQueries({ queryKey: BUSINESSES_QUERY_KEY });
+    },
+    onError: (error) => {
+      toast.error(BUSINESS_MESSAGES.toast.deleteError, {
         description: toUserError(error, 'form').message,
       });
     },
@@ -57,13 +95,16 @@ export function useSendInvitation() {
     mutationFn: ({ business }: { business: Business }) =>
       sendBusinessInvitation(business.id),
     onSuccess: (_, { business }) => {
-      toast.success('Đã gửi email kích hoạt', {
-        description: `Liên kết kích hoạt ${INVITATION_EXPIRY_HOURS} giờ đã được gửi tới ${business.email ?? business.name}.`,
+      toast.success(BUSINESS_MESSAGES.toast.invitationSuccess, {
+        description: BUSINESS_MESSAGES.describeInvitationSent(
+          INVITATION_EXPIRY_HOURS,
+          business.email ?? business.name,
+        ),
       });
       void queryClient.invalidateQueries({ queryKey: BUSINESSES_QUERY_KEY });
     },
     onError: (error) => {
-      toast.error('Gửi email kích hoạt thất bại', {
+      toast.error(BUSINESS_MESSAGES.toast.invitationError, {
         description: toUserError(error, 'form').message,
       });
     },
@@ -77,15 +118,17 @@ export function useSendBulkInvitations() {
     mutationFn: (businessIds: number[]) =>
       sendBulkBusinessInvitations(businessIds),
     onSuccess: (result) => {
-      toast.success('Hoàn thành gửi lời mời hàng loạt', {
-        description: `Đã gửi thành công ${result.sentCount}/${result.total} doanh nghiệp.${
-          result.failedCount > 0 ? ` Thất bại: ${result.failedCount}.` : ''
-        }`,
+      toast.success(BUSINESS_MESSAGES.toast.bulkInvitationSuccess, {
+        description: BUSINESS_MESSAGES.describeBulkInvitation(
+          result.sentCount,
+          result.total,
+          result.failedCount,
+        ),
       });
       void queryClient.invalidateQueries({ queryKey: BUSINESSES_QUERY_KEY });
     },
     onError: (error) => {
-      toast.error('Gửi email hàng loạt thất bại', {
+      toast.error(BUSINESS_MESSAGES.toast.bulkInvitationError, {
         description: toUserError(error, 'form').message,
       });
     },

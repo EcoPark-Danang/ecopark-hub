@@ -166,8 +166,10 @@ disabled database session must fail with `401`.
 ## Pagination and query ownership
 
 Collection endpoints validate pagination at the HTTP boundary and pass typed
-query values to services. Services build business filters; repositories turn
-those filters into `where`, `skip`, `take`, `count`, and relation predicates.
+query values to services. Services create typed query intent; repositories turn
+that intent into `where`, `skip`, `take`, `count`, and relation predicates.
+This keeps relation/token lifecycle semantics out of services while preserving
+a persistence-free service boundary.
 Do not load an unbounded collection into a service merely to slice it in
 memory. See [pagination.md](pagination.md) and the endpoint inventory for the
 current REST contract.
