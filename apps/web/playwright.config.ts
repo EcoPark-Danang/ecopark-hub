@@ -18,6 +18,7 @@ export default defineConfig({
     env: {
       API_INTERNAL_URL: 'http://localhost:3000/api',
       NEXT_PUBLIC_USE_MOCK_API: 'true',
+      MSW_ENABLED: 'true',
     },
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],

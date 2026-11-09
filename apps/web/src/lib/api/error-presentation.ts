@@ -30,7 +30,7 @@ export function toUserError(
   const fieldIssues = error.details?.issues ?? [];
 
   return {
-    message: messageFor(code, context, retryAfterSeconds),
+    message: messageFor(code, context, retryAfterSeconds, error.message),
     fieldIssues,
     ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
     retryable: ERROR_CATALOG[code]?.retryable ?? error.status >= 500,
@@ -41,6 +41,7 @@ function messageFor(
   code: ErrorCode,
   context: ErrorPresentationContext,
   retryAfterSeconds: number | undefined,
+  errorMessage: string,
 ): string {
   if (code === 'INVALID_CREDENTIALS' && context === 'login') {
     return 'Email hoặc mật khẩu không đúng.';
@@ -66,6 +67,10 @@ function messageFor(
 
   if (code === 'FORBIDDEN') {
     return 'Bạn không có quyền thực hiện thao tác này.';
+  }
+
+  if (code === 'CONFLICT') {
+    return errorMessage || ERROR_CATALOG[code].message;
   }
 
   return ERROR_CATALOG[code]?.message ?? GENERIC_ERROR.message;

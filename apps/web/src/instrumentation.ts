@@ -3,7 +3,7 @@ export async function register(): Promise<void> {
     return;
   }
 
-  if (process.env.NEXT_PUBLIC_USE_MOCK_API !== 'true') {
+  if (process.env.MSW_ENABLED !== 'true') {
     return;
   }
 

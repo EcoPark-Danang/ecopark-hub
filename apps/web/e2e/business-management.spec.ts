@@ -75,7 +75,7 @@ test('officer can inspect businesses but has no mutation actions', async ({
   await expect(
     page.getByRole('link', { name: 'Thêm doanh nghiệp' }),
   ).not.toBeVisible();
-  await page.getByText('Công ty Cổ phần Nhựa & Bao bì Tân Á').click();
+  await page.getByText('Công ty TNHH Cơ khí Chính xác Minh Phát').click();
   await expect(
     page.getByRole('button', { name: 'Chỉnh sửa' }),
   ).not.toBeVisible();
@@ -85,7 +85,7 @@ test('officer can inspect businesses but has no mutation actions', async ({
 test('business users are redirected away from internal business management', async ({
   page,
 }) => {
-  await login(page, 'business', '/quan-tri/doanh-nghiep');
+  await login(page, 'business', '/quan-tri/doanh-nghiep', '/doanh-nghiep');
   await expect(page).toHaveURL(/\/doanh-nghiep/);
   await expect(page.getByText('Quản lý Doanh nghiệp')).not.toBeVisible();
 });

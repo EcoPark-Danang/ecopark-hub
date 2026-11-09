@@ -39,6 +39,7 @@ export async function login(
   page: Page,
   role: MockRole,
   next?: string,
+  expectedPath?: string,
 ): Promise<void> {
   const user = USERS[role];
   await page.goto(
@@ -66,5 +67,10 @@ export async function login(
   }
   await page.getByLabel(/^Mật khẩu truy cập/).fill(user.password);
   await page.getByRole('button', { name: 'Đăng nhập' }).click();
-  await page.waitForURL((url) => url.pathname === (next ?? user.home));
+  await page.waitForURL(
+    (url) => url.pathname === (expectedPath ?? next ?? user.home),
+    {
+      waitUntil: 'commit',
+    },
+  );
 }

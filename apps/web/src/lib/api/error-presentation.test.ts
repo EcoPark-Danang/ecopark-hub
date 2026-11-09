@@ -80,4 +80,18 @@ describe('toUserError', () => {
       ).message,
     ).toBe('Hệ thống đang gặp sự cố. Vui lòng thử lại sau.');
   });
+
+  it('preserves domain-specific conflict messages', () => {
+    expect(
+      toUserError(
+        new ApiError({
+          status: 409,
+          code: 'CONFLICT',
+          message:
+            'Không thể xóa doanh nghiệp đã liên kết tài khoản hoặc có báo cáo.',
+        }),
+        'form',
+      ).message,
+    ).toBe('Không thể xóa doanh nghiệp đã liên kết tài khoản hoặc có báo cáo.');
+  });
 });
