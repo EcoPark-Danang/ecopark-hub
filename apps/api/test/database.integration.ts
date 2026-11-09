@@ -14,6 +14,12 @@ import { BusinessesRepository } from '../src/modules/businesses/businesses.repos
 
 describe('API database readiness and seed', () => {
   let app: INestApplication<App>;
+  let loginRequestSequence = 0;
+
+  const nextLoginClientIp = () => {
+    loginRequestSequence += 1;
+    return `198.51.100.${loginRequestSequence}`;
+  };
 
   beforeAll(async () => {
     if (!process.env.DATABASE_URL) {
@@ -21,6 +27,7 @@ describe('API database readiness and seed', () => {
     }
 
     app = await createApp();
+    app.getHttpAdapter().getInstance().set('trust proxy', true);
     await app.init();
   });
 
@@ -64,6 +71,7 @@ describe('API database readiness and seed', () => {
 
     const response = await request(app.getHttpServer())
       .post('/api/auth/login')
+      .set('x-forwarded-for', nextLoginClientIp())
       .send({ type: 'staff', email, password });
 
     expect(response.status).toBe(201);
@@ -79,6 +87,7 @@ describe('API database readiness and seed', () => {
     const password = process.env.SEED_ADMIN_PASSWORD ?? 'change-me-in-local';
     const login = await request(app.getHttpServer())
       .post('/api/auth/login')
+      .set('x-forwarded-for', nextLoginClientIp())
       .send({ type: 'staff', email, password });
     const accessToken = login.body.data.accessToken as string;
 
@@ -149,6 +158,7 @@ describe('API database readiness and seed', () => {
     const loginStaff = async (email: string, loginPassword = password) => {
       const response = await request(app.getHttpServer())
         .post('/api/auth/login')
+        .set('x-forwarded-for', nextLoginClientIp())
         .send({ type: 'staff', email, password: loginPassword });
       expect(response.status).toBe(201);
       return response.body.data.accessToken as string;
@@ -156,6 +166,7 @@ describe('API database readiness and seed', () => {
     const loginBusiness = async () => {
       const response = await request(app.getHttpServer())
         .post('/api/auth/login')
+        .set('x-forwarded-for', nextLoginClientIp())
         .send({
           type: 'business',
           taxCode: businessOwner.taxCode,
@@ -231,6 +242,7 @@ describe('API database readiness and seed', () => {
   it('returns the standard validation contract for invalid query and body input', async () => {
     const invalidLogin = await request(app.getHttpServer())
       .post('/api/auth/login')
+      .set('x-forwarded-for', nextLoginClientIp())
       .send({ type: 'staff', email: 'not-an-email', password: '' });
     expect(invalidLogin.status).toBe(400);
     expect(invalidLogin.body).toMatchObject({
@@ -244,6 +256,7 @@ describe('API database readiness and seed', () => {
     const password = process.env.SEED_ADMIN_PASSWORD ?? 'change-me-in-local';
     const login = await request(app.getHttpServer())
       .post('/api/auth/login')
+      .set('x-forwarded-for', nextLoginClientIp())
       .send({ type: 'staff', email, password });
     const accessToken = login.body.data.accessToken as string;
 
