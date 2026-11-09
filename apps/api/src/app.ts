@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
+import compression from 'compression';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 
@@ -13,6 +14,7 @@ export async function createApp(): Promise<INestApplication> {
   const configService = app.get(ConfigService);
 
   app.use(helmet());
+  app.use(compression({ threshold: 1024 }));
   app
     .getHttpAdapter()
     .getInstance()
