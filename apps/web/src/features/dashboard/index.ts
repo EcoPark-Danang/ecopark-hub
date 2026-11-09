@@ -1,4 +1,6 @@
 export { DashboardPlaceholder } from './components/DashboardPlaceholder';
+export { DashboardPageContent } from './components/DashboardPageContent';
+export { DashboardPageSkeleton } from './components/DashboardPageSkeleton';
 export { DataEntryWorkspace } from './components/DataEntryWorkspace';
 export { KpiCard } from './components/KpiCard';
 export { OfficerWorkspace } from './components/OfficerWorkspace';
