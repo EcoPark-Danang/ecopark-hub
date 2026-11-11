@@ -1,0 +1,48 @@
+import { z } from 'zod';
+
+const nonNegativeNumber = z
+  .number()
+  .finite()
+  .nonnegative('Không được nhỏ hơn 0');
+
+export const step1GeneralProductionSchema = z.object({
+  // Thông tin chung doanh nghiệp (báo cáo cũ - bước 1)
+  businessName: z.string().trim().min(1, 'Vui lòng nhập tên doanh nghiệp'),
+  taxCode: z
+    .string()
+    .trim()
+    .regex(/^\d{10}(\d{3})?$/, 'Mã số thuế gồm 10 hoặc 13 chữ số'),
+  industrialPark: z.string().min(1, 'Vui lòng chọn khu công nghiệp'),
+  address: z.string().trim().min(1, 'Vui lòng nhập địa chỉ'),
+  contactName: z.string().trim().min(1, 'Vui lòng nhập họ và tên'),
+  titleDepartment: z.string().trim().optional(),
+  phone: z.string().trim().min(1, 'Vui lòng nhập số điện thoại'),
+  email: z.string().trim().email('Email công vụ không hợp lệ'),
+
+  // Thông tin sản xuất & năng lượng (báo cáo cũ - bước 2)
+  productionField: z.string().trim().min(1, 'Vui lòng nhập lĩnh vực sản xuất'),
+  totalEmployees: nonNegativeNumber,
+  officialEmployees: nonNegativeNumber,
+  seasonalEmployees: nonNegativeNumber.optional(),
+  otherEmployees: nonNegativeNumber.optional(),
+  materials: z.string().trim().min(1, 'Vui lòng nhập vật liệu chính'),
+  capacity: z.string().trim().min(1, 'Vui lòng nhập công suất nhà máy'),
+  cleanWaterSource: z.string().trim().min(1, 'Vui lòng nhập nguồn nước'),
+  cleanWaterMonthly: nonNegativeNumber,
+  gridElectricityMonthly: nonNegativeNumber,
+  renewableElectricityMonthly: nonNegativeNumber.optional(),
+  boilerCapacity: nonNegativeNumber.optional(),
+  coalMonthly: nonNegativeNumber.optional(),
+  biomassMonthly: nonNegativeNumber.optional(),
+  lpgMonthly: nonNegativeNumber.optional(),
+  dieselMonthly: nonNegativeNumber.optional(),
+  otherFuelName: z.string().trim().optional(),
+  otherFuelMonthly: nonNegativeNumber.optional(),
+  electricityCostMonthly: nonNegativeNumber,
+  fuelCostMonthly: nonNegativeNumber.optional(),
+  recycledRevenueMonthly: nonNegativeNumber.optional(),
+});
+
+export type Step1GeneralProductionValues = z.infer<
+  typeof step1GeneralProductionSchema
+>;

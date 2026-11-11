@@ -95,7 +95,7 @@ describe('AppSidebar', () => {
     ).toHaveAttribute('href', '/doanh-nghiep');
     expect(screen.getByRole('link', { name: 'Nộp báo cáo' })).toHaveAttribute(
       'href',
-      '/doanh-nghiep/bao-cao/nop-bao-cao',
+      '/doanh-nghiep/bao-cao/nop-bao-cao-6-buoc',
     );
   });
 
