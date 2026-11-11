@@ -21,10 +21,9 @@ import {
 import {
   ReportActionBar,
   ReportFieldError,
-  ReportFieldLabel,
   ReportFilePicker,
   ReportRadioGroup,
-  ReportSection,
+  ReportSubsection,
 } from './ReportFormPrimitives';
 import { ReportFormShell } from './ReportFormShell';
 import { ReportNumberField } from './ReportNumberField';
@@ -108,10 +107,21 @@ export function ReportWastewaterStep() {
     control: form.control,
     name: 'pollutants',
   });
-  const dischargeMode = useWatch({
-    control: form.control,
-    name: 'dischargeMode',
-  });
+  const [dischargeMode, processRowValues, wastewaterFlow, treatmentCapacity] =
+    useWatch({
+      control: form.control,
+      name: [
+        'dischargeMode',
+        'processRows',
+        'wastewaterFlow',
+        'treatmentCapacity',
+      ],
+    });
+  const processShare = processRowValues.reduce(
+    (total, row) =>
+      total + (Number.isFinite(row.percentage) ? row.percentage : 0),
+    0,
+  );
 
   const selectFile = (nextFile: File | undefined) => {
     setFileError(undefined);
@@ -143,47 +153,56 @@ export function ReportWastewaterStep() {
       />
       <FormProvider {...form}>
         <ReportStepForm onSubmit={form.handleSubmit(continueToNextStep)}>
-          <ReportSection title="Thông tin dòng thải & hệ thống xử lý">
-            <div className="grid gap-4 sm:grid-cols-2">
+          <ReportWastewaterTables
+            appendPollutant={pollutants.append}
+            appendProcess={processRows.append}
+            appendTreatment={treatmentSystems.append}
+            pollutantFields={pollutants.fields}
+            processFields={processRows.fields}
+            processIntro={
+              <div className="grid gap-4 sm:grid-cols-2">
+                <ReportNumberField<WastewaterReportValues>
+                  label="Lưu lượng nước thải trung bình"
+                  name="wastewaterFlow"
+                  required
+                  unit="m³/ngày"
+                />
+                <ReportTextField<WastewaterReportValues>
+                  label="Giấy phép xả thải / GPMT số"
+                  name="dischargePermit"
+                  required
+                />
+              </div>
+            }
+            processSummary={`Tổng: ${processShare}% (${wastewaterFlow ?? 0} m³/ngày)`}
+            register={form.register}
+            removePollutant={pollutants.remove}
+            removeProcess={processRows.remove}
+            removeTreatment={treatmentSystems.remove}
+            treatmentFields={treatmentSystems.fields}
+            treatmentIntro={
               <ReportNumberField<WastewaterReportValues>
-                label="Lưu lượng nước thải trung bình"
-                name="wastewaterFlow"
-                required
-                unit="m³/ngày"
+                inputClassName="sm:max-w-[calc(50%-0.5rem)]"
+                label="Tổng công suất hệ thống xử lý nước thải"
+                name="treatmentCapacity"
+                unit="m³/ngày đêm"
               />
-              <ReportTextField<WastewaterReportValues>
-                label="Giấy phép xả thải / GPMT số"
-                name="dischargePermit"
-                required
-              />
-            </div>
-            <ReportNumberField<WastewaterReportValues>
-              label="Tổng công suất hệ thống xử lý nước thải"
-              name="treatmentCapacity"
-              unit="m³/ngày đêm"
-            />
-            <ReportWastewaterTables
-              appendPollutant={pollutants.append}
-              appendProcess={processRows.append}
-              appendTreatment={treatmentSystems.append}
-              pollutantFields={pollutants.fields}
-              processFields={processRows.fields}
-              register={form.register}
-              removePollutant={pollutants.remove}
-              removeProcess={processRows.remove}
-              removeTreatment={treatmentSystems.remove}
-              treatmentFields={treatmentSystems.fields}
-            />
-          </ReportSection>
+            }
+            treatmentSummary={`Tổng công suất: ${treatmentCapacity ?? 0} m³/ngày đêm`}
+          />
 
-          <ReportSection title="Chi phí & Hiện trạng đấu nối">
+          <ReportSubsection
+            aside={<span className="text-rose-500">*</span>}
+            title="4. Chi phí vận hành & Hiện trạng đấu nối nước thải"
+          >
             <ReportNumberField<WastewaterReportValues>
+              inputClassName="sm:max-w-[calc(50%-0.5rem)]"
               label="Chi phí vận hành trung bình"
               name="operatingCost"
               unit="VNĐ/m³"
             />
             <ReportRadioGroup
-              label="Phương thức đấu nối xả thải hiện tại"
+              label="Phương thức đấu nối xả thải hiện tại:"
               name="dischargeMode"
               onChange={(value) =>
                 form.setValue(
@@ -197,22 +216,24 @@ export function ReportWastewaterStep() {
                   value: 'direct_treatment_plant',
                 },
                 { label: 'Không đấu nối', value: 'no_connection' },
-                { label: 'Xả ra nguồn tiếp nhận', value: 'receiving_water' },
+                {
+                  label: 'Xả thải nước sau xử lí ra nguồn tiếp nhận',
+                  value: 'receiving_water',
+                },
               ]}
-              required
+              orientation="vertical"
               value={dischargeMode}
             />
-          </ReportSection>
+          </ReportSubsection>
 
-          <ReportSection title="Hồ sơ quan trắc & kết quả phân tích đính kèm">
-            <ReportFieldLabel>Hồ sơ quan trắc gần nhất</ReportFieldLabel>
+          <ReportSubsection title="5. Hồ sơ quan trắc & kết quả phân tích đính kèm">
             <ReportFilePicker
               file={file}
               onFileChange={selectFile}
               onRemove={() => setFile(undefined)}
             />
             <ReportFieldError message={fileError} />
-          </ReportSection>
+          </ReportSubsection>
 
           {saved ? (
             <p className="text-sm text-emerald-700" role="status">

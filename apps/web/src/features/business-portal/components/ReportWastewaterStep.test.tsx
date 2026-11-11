@@ -37,6 +37,26 @@ describe('ReportWastewaterStep', () => {
     );
   });
 
+  it('orders the five numbered sections as designed with live summaries', () => {
+    render(<ReportWastewaterStep />);
+
+    const headings = screen
+      .getAllByRole('heading', { level: 2 })
+      .map((heading) => heading.textContent)
+      .filter((text) => /^\d\. /.test(text ?? ''));
+    expect(headings).toEqual([
+      '1. Lưu lượng nước thải phát sinh & Phân bổ theo công đoạn',
+      '2. Công suất & Phân bổ hệ thống xử lý nước thải tại chỗ',
+      '3. Nồng độ đặc trưng chất ô nhiễm (Dòng vào & Dòng ra)',
+      '4. Chi phí vận hành & Hiện trạng đấu nối nước thải',
+      '5. Hồ sơ quan trắc & kết quả phân tích đính kèm',
+    ]);
+    expect(screen.getByText('Tổng: 70% (280 m³/ngày)')).toBeInTheDocument();
+    expect(
+      screen.getByText('Tổng công suất: 400 m³/ngày đêm'),
+    ).toBeInTheDocument();
+  });
+
   it('adds and removes a process row locally', async () => {
     const user = userEvent.setup();
     render(<ReportWastewaterStep />);

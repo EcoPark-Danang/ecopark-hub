@@ -73,6 +73,28 @@ export function ReportSection({
   );
 }
 
+export function ReportSubsection({
+  title,
+  aside,
+  children,
+}: {
+  title: string;
+  aside?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-slate-100 pb-2">
+        <h2 className="text-sm font-bold text-slate-900">{title}</h2>
+        {aside ? (
+          <div className="text-xs font-semibold text-emerald-700">{aside}</div>
+        ) : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 export function ReportUnitInput({
   unit,
   containerClassName,
