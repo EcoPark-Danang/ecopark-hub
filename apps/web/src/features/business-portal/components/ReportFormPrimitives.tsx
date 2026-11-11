@@ -75,10 +75,14 @@ export function ReportSection({
 
 export function ReportUnitInput({
   unit,
+  containerClassName,
   ...props
-}: InputHTMLAttributes<HTMLInputElement> & { unit: string }) {
+}: InputHTMLAttributes<HTMLInputElement> & {
+  unit: string;
+  containerClassName?: string | undefined;
+}) {
   return (
-    <div className="relative">
+    <div className={cn('relative', containerClassName)}>
       <Input {...props} className="pr-24" />
       <span className="absolute inset-y-0 right-0 flex items-center rounded-r-md border-l bg-muted px-3 text-xs text-muted-foreground">
         {unit}
@@ -95,6 +99,7 @@ export function ReportRadioGroup({
   onChange,
   required = false,
   help,
+  orientation = 'horizontal',
 }: {
   label: string;
   name: string;
@@ -103,7 +108,10 @@ export function ReportRadioGroup({
   onChange: (value: string) => void;
   required?: boolean;
   help?: string;
+  orientation?: 'horizontal' | 'vertical';
 }) {
+  const vertical = orientation === 'vertical';
+
   return (
     <fieldset className="space-y-2">
       <legend>
@@ -111,10 +119,19 @@ export function ReportRadioGroup({
           {label}
         </ReportFieldLabel>
       </legend>
-      <div className="flex flex-wrap gap-5 pt-1">
+      <div
+        className={cn(
+          'pt-1',
+          vertical ? 'flex flex-col gap-2' : 'flex flex-wrap gap-5',
+        )}
+      >
         {options.map((option) => (
           <label
-            className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700 hover:text-emerald-700"
+            className={cn(
+              'inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700 hover:text-emerald-700',
+              vertical &&
+                'w-fit py-1 has-[:checked]:font-medium has-[:checked]:text-emerald-700',
+            )}
             key={option.value}
           >
             <input
@@ -139,45 +156,80 @@ export function ReportCheckboxGroup({
   value,
   onChange,
   help,
+  required = false,
+  columns = 2,
+  renderAddon,
+  addonPlacement = 'inline',
+  error,
 }: {
   label: string;
   options: readonly { label: string; value: string }[];
   value: readonly string[];
   onChange: (value: string[]) => void;
   help?: string;
+  required?: boolean;
+  columns?: 1 | 2;
+  renderAddon?: (optionValue: string) => ReactNode;
+  addonPlacement?: 'inline' | 'below';
+  error?: string | undefined;
 }) {
   const selectedValues = new Set(value);
 
   return (
     <fieldset className="space-y-2">
       <legend>
-        <ReportFieldLabel help={help}>{label}</ReportFieldLabel>
+        <ReportFieldLabel help={help} required={required}>
+          {label}
+        </ReportFieldLabel>
       </legend>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div
+        className={cn(
+          'grid gap-x-2.5 gap-y-2 pt-1',
+          columns === 2 && 'sm:grid-cols-2',
+        )}
+      >
         {options.map((option) => {
           const checked = selectedValues.has(option.value);
+          const addon = renderAddon?.(option.value);
+          const inline = Boolean(addon) && addonPlacement === 'inline';
           return (
-            <label
-              className="inline-flex cursor-pointer items-start gap-2 text-sm text-slate-700 hover:text-emerald-700"
+            <div
+              className={cn(
+                'py-1',
+                inline ? 'flex items-center gap-2' : 'space-y-2',
+              )}
               key={option.value}
             >
-              <input
-                checked={checked}
-                className="mt-0.5 size-4 accent-emerald-600"
-                onChange={() =>
-                  onChange(
-                    checked
-                      ? value.filter((item) => item !== option.value)
-                      : [...value, option.value],
-                  )
-                }
-                type="checkbox"
-              />
-              <span>{option.label}</span>
-            </label>
+              <label
+                className={cn(
+                  'inline-flex cursor-pointer items-start gap-2 text-sm text-slate-700 hover:text-emerald-700',
+                  inline && 'shrink-0',
+                )}
+              >
+                <input
+                  checked={checked}
+                  className="mt-0.5 size-4 accent-emerald-600"
+                  onChange={() =>
+                    onChange(
+                      checked
+                        ? value.filter((item) => item !== option.value)
+                        : [...value, option.value],
+                    )
+                  }
+                  type="checkbox"
+                />
+                <span>{option.label}</span>
+              </label>
+              {addon && addonPlacement === 'below' ? (
+                <div className="pl-6">{addon}</div>
+              ) : (
+                addon
+              )}
+            </div>
           );
         })}
       </div>
+      <ReportFieldError message={error} />
     </fieldset>
   );
 }

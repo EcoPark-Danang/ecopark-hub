@@ -17,6 +17,7 @@ export function ReportNumberField<Values extends FieldValues>({
   placeholder = '0',
   required = false,
   help,
+  inputClassName,
 }: {
   name: FieldPath<Values>;
   label: string;
@@ -24,6 +25,7 @@ export function ReportNumberField<Values extends FieldValues>({
   placeholder?: string;
   required?: boolean;
   help?: string;
+  inputClassName?: string;
 }) {
   const { register } = useFormContext<Values>();
   const { errors } = useFormState({ name });
@@ -36,6 +38,7 @@ export function ReportNumberField<Values extends FieldValues>({
         {label}
       </ReportFieldLabel>
       <ReportUnitInput
+        containerClassName={inputClassName}
         id={id}
         placeholder={placeholder}
         type="number"

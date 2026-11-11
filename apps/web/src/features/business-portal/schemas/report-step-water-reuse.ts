@@ -29,9 +29,9 @@ export const waterReuseReportSchema = z.object({
     'not_ready',
   ]),
   obstacles: z.array(
-    z.enum(['investment_cost', 'quality_stability', 'technology', 'standards']),
+    z.enum(['investment_cost', 'quality_stability', 'technology', 'other']),
   ),
-  symbiosisEnabled: z.boolean(),
+  obstaclesOther: z.string(),
 });
 
 export type WaterReuseReportValues = z.infer<typeof waterReuseReportSchema>;

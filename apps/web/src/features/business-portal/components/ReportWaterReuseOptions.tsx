@@ -1,11 +1,14 @@
 'use client';
 
+import { useFormContext, useFormState, useWatch } from 'react-hook-form';
+
+import { Input } from '@/components/ui/input';
+
 import type { WaterReuseReportValues } from '../schemas/report-step-water-reuse';
-import {
-  ReportCheckboxGroup,
-  ReportRadioGroup,
-  ReportSection,
-} from './ReportFormPrimitives';
+import { ReportCheckboxGroup, ReportRadioGroup } from './ReportFormPrimitives';
+import { ReportNumberField } from './ReportNumberField';
+
+type QualityStandard = WaterReuseReportValues['qualityStandards'][number];
 
 const PURPOSE_OPTIONS = [
   { label: 'Vệ sinh sàn xưởng & rửa bãi', value: 'floor_cleaning' },
@@ -13,7 +16,7 @@ const PURPOSE_OPTIONS = [
   { label: 'Làm mát tháp giải nhiệt', value: 'cooling_tower' },
   { label: 'Cấp lại dây chuyền chính', value: 'main_production' },
   { label: 'Hồ điều hòa & Nước cứu hỏa', value: 'fire_water' },
-  { label: 'Khác', value: 'other' },
+  { label: 'Khác:', value: 'other' },
 ] as const;
 
 const QUALITY_OPTIONS = [
@@ -27,6 +30,26 @@ const QUALITY_OPTIONS = [
   },
   { label: 'Yêu cầu chất lượng đặc thù khác', value: 'special' },
 ] as const;
+
+const QUALITY_INPUTS = {
+  pollutant_parameters: {
+    name: 'pollutantQuality',
+    ariaLabel: 'Thông số chất lượng ô nhiễm mong muốn',
+    placeholder: 'Ví dụ: TSS ≤ 10 mg/L, BOD₅ ≤ 15 mg/L, COD ≤ 30 mg/L...',
+  },
+  industry_standard: {
+    name: 'industryQuality',
+    ariaLabel: 'Quy chuẩn hoặc tiêu chuẩn nội bộ áp dụng',
+    placeholder:
+      'Ví dụ: QCVN 40:2011/BTNMT (Cột A), QCVN 08-MT:2015/BTNMT, tiêu chuẩn làm mát tuần hoàn...',
+  },
+  special: {
+    name: 'specialQuality',
+    ariaLabel: 'Chi tiết yêu cầu chất lượng đặc thù',
+    placeholder:
+      'Ghi rõ các chỉ tiêu đặc thù khác (Độ dẫn điện EC, TDS, độ cứng, kim loại nặng...)...',
+  },
+} as const satisfies Record<QualityStandard, unknown>;
 
 const READINESS_OPTIONS = [
   {
@@ -55,70 +78,123 @@ const OBSTACLE_OPTIONS = [
       'Thiếu công nghệ / giải pháp kỹ thuật phù hợp với đặc thù dòng nước thải',
     value: 'technology',
   },
-  {
-    label:
-      'Vướng mắc tiêu chuẩn nghiệm thu và trách nhiệm liên đới môi trường khi xảy ra sự cố',
-    value: 'standards',
-  },
+  { label: 'Khác:', value: 'other' },
 ] as const;
 
-type Props = {
-  purposes: WaterReuseReportValues['reusePurposes'];
-  qualityStandards: WaterReuseReportValues['qualityStandards'];
-  pilotReadiness: WaterReuseReportValues['pilotReadiness'];
-  obstacles: WaterReuseReportValues['obstacles'];
-  onPurposesChange: (value: string[]) => void;
-  onQualityChange: (value: string[]) => void;
-  onReadinessChange: (value: string) => void;
-  onObstaclesChange: (value: string[]) => void;
-};
+export function ReportWaterReuseOptions() {
+  const { control, register, setValue } =
+    useFormContext<WaterReuseReportValues>();
+  const { errors } = useFormState({ control });
+  const [purposes, qualityStandards, pilotReadiness, obstacles] = useWatch({
+    control,
+    name: ['reusePurposes', 'qualityStandards', 'pilotReadiness', 'obstacles'],
+  });
 
-export function ReportWaterReuseOptions({
-  purposes,
-  qualityStandards,
-  pilotReadiness,
-  obstacles,
-  onPurposesChange,
-  onQualityChange,
-  onReadinessChange,
-  onObstaclesChange,
-}: Props) {
   return (
-    <>
-      <ReportSection title="Mục đích & chất lượng nước tái sử dụng">
-        <ReportCheckboxGroup
-          label="Mục đích tái sử dụng nước sau xử lý"
-          onChange={onPurposesChange}
-          options={PURPOSE_OPTIONS}
-          value={purposes}
-        />
-        <ReportCheckboxGroup
-          label="Chất lượng nước tái sử dụng mong muốn"
-          onChange={onQualityChange}
-          options={QUALITY_OPTIONS}
-          value={qualityStandards}
-        />
-      </ReportSection>
-      <ReportSection title="Mức độ sẵn sàng thí điểm">
-        <ReportRadioGroup
-          label="DN có sẵn sàng tham gia thí điểm mô hình tuần hoàn nước thải?"
-          name="pilotReadiness"
-          onChange={onReadinessChange}
-          options={READINESS_OPTIONS}
-          required
-          value={pilotReadiness}
-        />
-      </ReportSection>
-      {pilotReadiness === 'not_ready' ? (
-        <ReportSection title="Các trở ngại / khó khăn lớn nhất">
-          <ReportCheckboxGroup
-            label="Lý do DN chưa sẵn sàng tái sử dụng nước"
-            onChange={onObstaclesChange}
-            options={OBSTACLE_OPTIONS}
-            value={obstacles}
-          />
-        </ReportSection>
-      ) : null}
-    </>
+    <div className="space-y-7">
+      <ReportNumberField<WaterReuseReportValues>
+        inputClassName="max-w-[340px]"
+        label="1. Lưu lượng mong muốn tái sử dụng (ước tính)"
+        name="reuseVolume"
+        required
+        unit="m³/ngày"
+      />
+
+      <ReportCheckboxGroup
+        error={errors.reusePurposes?.message}
+        label="2. Mục đích tái sử dụng nước sau xử lý"
+        onChange={(value) =>
+          setValue(
+            'reusePurposes',
+            value as WaterReuseReportValues['reusePurposes'],
+            { shouldValidate: true },
+          )
+        }
+        options={PURPOSE_OPTIONS}
+        renderAddon={(value) =>
+          value === 'other' ? (
+            <Input
+              aria-label="Mục đích tái sử dụng khác"
+              className="h-8 flex-1"
+              placeholder="Ghi rõ mục đích..."
+              {...register('reusePurposeOther')}
+            />
+          ) : null
+        }
+        required
+        value={purposes}
+      />
+
+      <ReportCheckboxGroup
+        addonPlacement="below"
+        columns={1}
+        error={errors.qualityStandards?.message}
+        label="3. Chất lượng nước tái sử dụng mong muốn"
+        onChange={(value) =>
+          setValue(
+            'qualityStandards',
+            value as WaterReuseReportValues['qualityStandards'],
+            { shouldValidate: true },
+          )
+        }
+        options={QUALITY_OPTIONS}
+        renderAddon={(value) => {
+          const input = QUALITY_INPUTS[value as QualityStandard];
+          return (
+            <Input
+              aria-label={input.ariaLabel}
+              className="h-9"
+              placeholder={input.placeholder}
+              {...register(input.name)}
+            />
+          );
+        }}
+        required
+        value={qualityStandards}
+      />
+
+      <ReportNumberField<WaterReuseReportValues>
+        inputClassName="max-w-[224px]"
+        label="4. Chi phí tối đa DN chấp nhận chi trả cho nước tái sử dụng"
+        name="maxReuseCost"
+        required
+        unit="VNĐ/m³"
+      />
+
+      <ReportRadioGroup
+        label="5. DN có sẵn sàng tham gia thí điểm mô hình tuần hoàn nước thải?"
+        name="pilotReadiness"
+        onChange={(value) =>
+          setValue(
+            'pilotReadiness',
+            value as WaterReuseReportValues['pilotReadiness'],
+          )
+        }
+        options={READINESS_OPTIONS}
+        orientation="vertical"
+        required
+        value={pilotReadiness}
+      />
+
+      <ReportCheckboxGroup
+        columns={1}
+        label="6. Các trở ngại / khó khăn lớn nhất của DN đối với việc tái sử dụng nước"
+        onChange={(value) =>
+          setValue('obstacles', value as WaterReuseReportValues['obstacles'])
+        }
+        options={OBSTACLE_OPTIONS}
+        renderAddon={(value) =>
+          value === 'other' ? (
+            <Input
+              aria-label="Trở ngại khác"
+              className="h-9 flex-1"
+              placeholder="Nhập lý do / trở ngại khác..."
+              {...register('obstaclesOther')}
+            />
+          ) : null
+        }
+        value={obstacles}
+      />
+    </div>
   );
 }

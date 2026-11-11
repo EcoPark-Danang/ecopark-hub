@@ -16,7 +16,7 @@ describe('waterReuseReportSchema', () => {
         maxReuseCost: 7500,
         pilotReadiness: 'support_needed',
         obstacles: [],
-        symbiosisEnabled: true,
+        obstaclesOther: '',
       }).success,
     ).toBe(true);
   });
