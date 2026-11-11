@@ -84,8 +84,8 @@ export function Step5ByproductExchange() {
         'solid-waste',
       ]}
       currentStep="byproduct-exchange"
-      description="Thu thập mạng lưới tuần hoàn nguyên liệu thứ cấp và cơ hội cộng sinh công nghiệp trong KCN."
-      title="Phiếu Khảo Sát Chuyển Đổi KCN Sinh Thái 2026"
+      description="Hiện trạng trao đổi phụ phẩm và cộng sinh công nghiệp trong KCN."
+      title="Báo Cáo Hiện Trạng Môi Trường & Xử Lý Chất Thải Doanh Nghiệp"
     >
       <FormProvider {...form}>
         <ReportStepForm onSubmit={form.handleSubmit(continueToNextStep)}>

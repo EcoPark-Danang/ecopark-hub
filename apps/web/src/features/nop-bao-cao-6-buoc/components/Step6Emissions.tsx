@@ -96,8 +96,8 @@ export function Step6Emissions() {
         'byproduct-exchange',
       ]}
       currentStep="emissions"
-      description="Thu thập nguồn phát sinh, nồng độ ô nhiễm và giải pháp giảm phát thải khí nhà kính."
-      title="Phiếu Khảo Sát Chuyển Đổi KCN Sinh Thái 2026"
+      description="Hiện trạng phát sinh khí thải và giải pháp giảm phát thải khí nhà kính."
+      title="Báo Cáo Hiện Trạng Môi Trường & Xử Lý Chất Thải Doanh Nghiệp"
     >
       <FormProvider {...form}>
         <ReportStepForm onSubmit={form.handleSubmit(continueToNextStep)}>

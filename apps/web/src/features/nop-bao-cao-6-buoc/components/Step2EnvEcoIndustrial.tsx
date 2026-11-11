@@ -107,7 +107,7 @@ export function Step2EnvEcoIndustrial() {
     <ReportFormShell
       completedSteps={['general-production']}
       currentStep="environment-eco-industrial"
-      description="Thực trạng quản lý môi trường và mức độ sẵn sàng tham gia mô hình KCN sinh thái của doanh nghiệp."
+      description="Hiện trạng quản lý môi trường và mức độ sẵn sàng chuyển đổi mô hình KCN sinh thái."
       alert={
         <ReportInfoAlert>
           Vui lòng cung cấp chính xác tình trạng hồ sơ pháp lý, các chứng nhận
@@ -115,7 +115,7 @@ export function Step2EnvEcoIndustrial() {
           ứng tiêu chí sinh thái công nghiệp theo Nghị định 35/2022/NĐ-CP.
         </ReportInfoAlert>
       }
-      title="Khảo sát KCN Sinh thái Đà Nẵng"
+      title="Báo Cáo Hiện Trạng Môi Trường & Xử Lý Chất Thải Doanh Nghiệp"
     >
       <FormProvider {...form}>
         <ReportStepForm

@@ -70,7 +70,7 @@ export function Step1GeneralProduction() {
     <ReportFormShell
       completedSteps={[]}
       currentStep="general-production"
-      description="Thông tin chung doanh nghiệp và thông tin sản xuất, năng lượng phục vụ chuyển đổi mô hình KCN sinh thái tại TP Đà Nẵng."
+      description="Thông tin chung doanh nghiệp và tình hình sản xuất, sử dụng năng lượng."
       alert={
         <ReportInfoAlert>
           Vui lòng cung cấp dữ liệu định mức thực tế trung bình trong 12 tháng
@@ -78,7 +78,7 @@ export function Step1GeneralProduction() {
           phát thải theo tiêu chuẩn ISO 14064-1.
         </ReportInfoAlert>
       }
-      title="Khảo sát KCN Sinh thái Đà Nẵng"
+      title="Báo Cáo Hiện Trạng Môi Trường & Xử Lý Chất Thải Doanh Nghiệp"
     >
       <FormProvider {...form}>
         <ReportStepForm onSubmit={form.handleSubmit(continueToNextStep)}>

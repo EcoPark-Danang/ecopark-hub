@@ -165,14 +165,14 @@ export function Step3WastewaterReuse() {
     <ReportFormShell
       completedSteps={['general-production', 'environment-eco-industrial']}
       currentStep="wastewater-reuse"
-      description="Hiện trạng quản lý, xử lý nước thải và nhu cầu tái sử dụng nước thải sau xử lý của doanh nghiệp."
+      description="Hiện trạng xử lý nước thải và nhu cầu tái sử dụng nước thải sau xử lý."
       alert={
         <ReportInfoAlert>
           Vui lòng ước tính theo công suất trung bình gần nhất và lựa chọn các
           tiêu chuẩn chất lượng phù hợp với mục đích sử dụng dự kiến.
         </ReportInfoAlert>
       }
-      title="Phiếu Khảo Sát Chuyển Đổi KCN Sinh Thái 2026"
+      title="Báo Cáo Hiện Trạng Môi Trường & Xử Lý Chất Thải Doanh Nghiệp"
     >
       <FormProvider {...form}>
         <ReportStepForm onSubmit={form.handleSubmit(continueToNextStep)}>

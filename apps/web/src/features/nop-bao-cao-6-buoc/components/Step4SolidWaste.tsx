@@ -115,8 +115,8 @@ export function Step4SolidWaste() {
         'wastewater-reuse',
       ]}
       currentStep="solid-waste"
-      description="Thu thập khối lượng, phân loại, lưu giữ và phương thức xử lý chất thải rắn của doanh nghiệp."
-      title="Phiếu Khảo Sát Chuyển Đổi KCN Sinh Thái 2026"
+      description="Hiện trạng phát sinh, phân loại và xử lý chất thải rắn."
+      title="Báo Cáo Hiện Trạng Môi Trường & Xử Lý Chất Thải Doanh Nghiệp"
     >
       <FormProvider {...form}>
         <ReportStepForm onSubmit={form.handleSubmit(continueToNextStep)}>
