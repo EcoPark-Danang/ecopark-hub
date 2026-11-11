@@ -81,8 +81,9 @@ const DEFAULT_VALUES: SolidWasteReportValues = {
 };
 
 export function Step4SolidWaste() {
-  const { continueToNextStep, isPending, isSaving, saveDraft, saved } =
-    useReportActions(REPORT_STEP_HREFS['byproduct-exchange']);
+  const { continueToNextStep, isPending } = useReportActions(
+    REPORT_STEP_HREFS['byproduct-exchange'],
+  );
   const form = useForm<SolidWasteReportValues>({
     defaultValues: DEFAULT_VALUES,
     mode: 'onBlur',
@@ -220,17 +221,10 @@ export function Step4SolidWaste() {
               </div>
             </div>
           </ReportSection>
-          {saved ? (
-            <p className="text-sm text-emerald-700" role="status">
-              Đã lưu bản nháp trên giao diện
-            </p>
-          ) : null}
           <ReportActionBar
             backHref={REPORT_STEP_HREFS['wastewater-reuse'] as Route}
             continueLabel="Tiếp tục"
             isPending={isPending}
-            isSaving={isSaving}
-            onSave={saveDraft}
           />
         </ReportStepForm>
       </FormProvider>

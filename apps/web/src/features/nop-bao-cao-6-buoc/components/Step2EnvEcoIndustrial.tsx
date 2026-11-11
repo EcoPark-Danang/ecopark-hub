@@ -48,8 +48,9 @@ const DEFAULT_VALUES: Step2EnvEcoIndustrialValues = {
 export function Step2EnvEcoIndustrial() {
   const [file, setFile] = useState<File>();
   const [fileError, setFileError] = useState<string>();
-  const { continueToNextStep, isPending, isSaving, saveDraft, saved } =
-    useReportActions(REPORT_STEP_HREFS['wastewater-reuse']);
+  const { continueToNextStep, isPending } = useReportActions(
+    REPORT_STEP_HREFS['wastewater-reuse'],
+  );
   const form = useForm<Step2EnvEcoIndustrialValues>({
     defaultValues: DEFAULT_VALUES,
     mode: 'onBlur',
@@ -365,17 +366,10 @@ export function Step2EnvEcoIndustrial() {
             />
           </ReportSection>
 
-          {saved ? (
-            <p className="text-sm text-emerald-700" role="status">
-              Đã lưu bản nháp trên giao diện
-            </p>
-          ) : null}
           <ReportActionBar
             backHref={REPORT_STEP_HREFS['general-production'] as Route}
             continueLabel="Tiếp tục"
             isPending={isPending}
-            isSaving={isSaving}
-            onSave={saveDraft}
           />
         </ReportStepForm>
       </FormProvider>

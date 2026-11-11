@@ -111,8 +111,9 @@ export function Step3WastewaterReuse() {
         }),
   );
   const [fileError, setFileError] = useState<string>();
-  const { continueToNextStep, isPending, isSaving, saveDraft, saved } =
-    useReportActions(REPORT_STEP_HREFS['solid-waste']);
+  const { continueToNextStep, isPending } = useReportActions(
+    REPORT_STEP_HREFS['solid-waste'],
+  );
   const form = useForm<Step3WastewaterReuseValues>({
     defaultValues: DEFAULT_VALUES,
     mode: 'onBlur',
@@ -371,17 +372,10 @@ export function Step3WastewaterReuse() {
             </div>
           </ReportSection>
 
-          {saved ? (
-            <p className="text-sm text-emerald-700" role="status">
-              Đã lưu bản nháp trên giao diện
-            </p>
-          ) : null}
           <ReportActionBar
             backHref={REPORT_STEP_HREFS['environment-eco-industrial'] as Route}
             continueLabel="Tiếp tục"
             isPending={isPending}
-            isSaving={isSaving}
-            onSave={saveDraft}
           />
         </ReportStepForm>
       </FormProvider>

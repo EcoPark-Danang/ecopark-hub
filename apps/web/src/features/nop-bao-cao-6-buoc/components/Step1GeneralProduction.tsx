@@ -57,8 +57,9 @@ const DEFAULT_VALUES: Step1GeneralProductionValues = {
 };
 
 export function Step1GeneralProduction() {
-  const { continueToNextStep, isPending, isSaving, saveDraft, saved } =
-    useReportActions(REPORT_STEP_HREFS['environment-eco-industrial']);
+  const { continueToNextStep, isPending } = useReportActions(
+    REPORT_STEP_HREFS['environment-eco-industrial'],
+  );
   const form = useForm<Step1GeneralProductionValues>({
     defaultValues: DEFAULT_VALUES,
     mode: 'onBlur',
@@ -298,17 +299,7 @@ export function Step1GeneralProduction() {
             />
           </ReportSection>
 
-          {saved ? (
-            <p className="text-sm text-emerald-700" role="status">
-              Đã lưu bản nháp trên giao diện
-            </p>
-          ) : null}
-          <ReportActionBar
-            continueLabel="Tiếp tục"
-            isPending={isPending}
-            isSaving={isSaving}
-            onSave={saveDraft}
-          />
+          <ReportActionBar continueLabel="Tiếp tục" isPending={isPending} />
         </ReportStepForm>
       </FormProvider>
     </ReportFormShell>

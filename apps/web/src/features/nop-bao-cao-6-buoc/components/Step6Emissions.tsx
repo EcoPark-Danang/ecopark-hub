@@ -63,8 +63,9 @@ const DEFAULT_VALUES: EmissionsReportValues = {
 };
 
 export function Step6Emissions() {
-  const { continueToNextStep, isPending, isSaving, saveDraft, saved } =
-    useReportActions(REPORT_STEP_HREFS.emissions);
+  const { continueToNextStep, isPending } = useReportActions(
+    REPORT_STEP_HREFS.emissions,
+  );
   const form = useForm<EmissionsReportValues>({
     defaultValues: DEFAULT_VALUES,
     mode: 'onBlur',
@@ -260,17 +261,10 @@ export function Step6Emissions() {
               />
             </div>
           </ReportSection>
-          {saved ? (
-            <p className="text-sm text-emerald-700" role="status">
-              Đã lưu bản nháp trên giao diện
-            </p>
-          ) : null}
           <ReportActionBar
             backHref={REPORT_STEP_HREFS['byproduct-exchange'] as Route}
             continueLabel="Hoàn tất & Nộp Báo Cáo"
             isPending={isPending}
-            isSaving={isSaving}
-            onSave={saveDraft}
           />
         </ReportStepForm>
       </FormProvider>

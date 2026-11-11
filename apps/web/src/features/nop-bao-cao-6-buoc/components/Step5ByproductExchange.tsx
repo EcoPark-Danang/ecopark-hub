@@ -53,8 +53,9 @@ const DEFAULT_VALUES: ByproductExchangeReportValues = {
 };
 
 export function Step5ByproductExchange() {
-  const { continueToNextStep, isPending, isSaving, saveDraft, saved } =
-    useReportActions(REPORT_STEP_HREFS.emissions);
+  const { continueToNextStep, isPending } = useReportActions(
+    REPORT_STEP_HREFS.emissions,
+  );
   const form = useForm<ByproductExchangeReportValues>({
     defaultValues: DEFAULT_VALUES,
     mode: 'onBlur',
@@ -178,17 +179,10 @@ export function Step5ByproductExchange() {
               value={features}
             />
           </ReportSection>
-          {saved ? (
-            <p className="text-sm text-emerald-700" role="status">
-              Đã lưu bản nháp trên giao diện
-            </p>
-          ) : null}
           <ReportActionBar
             backHref={REPORT_STEP_HREFS['solid-waste'] as Route}
             continueLabel="Tiếp tục"
             isPending={isPending}
-            isSaving={isSaving}
-            onSave={saveDraft}
           />
         </ReportStepForm>
       </FormProvider>
