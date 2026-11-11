@@ -1,0 +1,106 @@
+import type {
+  FieldArrayWithId,
+  UseFieldArrayAppend,
+  UseFieldArrayRemove,
+  UseFormRegister,
+} from 'react-hook-form';
+
+import type { WastewaterReportValues } from '../schemas/report-step-wastewater';
+
+type PollutantField = FieldArrayWithId<
+  WastewaterReportValues,
+  'pollutants',
+  'id'
+>;
+
+export function ReportWastewaterPollutantTable({
+  fields,
+  register,
+  append,
+  remove,
+}: {
+  fields: PollutantField[];
+  register: UseFormRegister<WastewaterReportValues>;
+  append: UseFieldArrayAppend<WastewaterReportValues, 'pollutants'>;
+  remove: UseFieldArrayRemove;
+}) {
+  return (
+    <div className="space-y-2">
+      <div className="overflow-x-auto rounded border border-slate-100">
+        <table className="w-full min-w-[720px] text-left text-xs">
+          <thead className="border-b border-slate-100 bg-muted text-muted-foreground">
+            <tr>
+              <th className="px-3 py-2">Chỉ tiêu / Thông số</th>
+              <th className="w-16 px-3 py-2">Đơn vị</th>
+              <th className="w-24 px-3 py-2">Đầu vào</th>
+              <th className="w-24 px-3 py-2">Sau xử lý</th>
+              <th className="px-3 py-2">Quy chuẩn</th>
+              <th className="w-16 px-3 py-2 text-center">Xóa</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {fields.map((field, index) => (
+              <tr key={field.id}>
+                <td className="px-3 py-2">
+                  <input
+                    className="w-full rounded border px-1.5 py-1 text-xs"
+                    {...register(`pollutants.${index}.parameter` as const)}
+                  />
+                </td>
+                <td className="px-3 py-2">
+                  <input
+                    className="w-14 rounded border px-1.5 py-1 text-xs"
+                    {...register(`pollutants.${index}.unit` as const)}
+                  />
+                </td>
+                <td className="px-3 py-2">
+                  <input
+                    className="w-20 rounded border px-1.5 py-1 text-xs"
+                    {...register(`pollutants.${index}.influent` as const)}
+                  />
+                </td>
+                <td className="px-3 py-2">
+                  <input
+                    className="w-20 rounded border px-1.5 py-1 text-xs"
+                    {...register(`pollutants.${index}.effluent` as const)}
+                  />
+                </td>
+                <td className="px-3 py-2">
+                  <input
+                    className="w-full rounded border px-1.5 py-1 text-xs"
+                    {...register(`pollutants.${index}.standard` as const)}
+                  />
+                </td>
+                <td className="px-3 py-2 text-center">
+                  <button
+                    aria-label={`Xóa chỉ tiêu ${field.parameter || 'mới'}`}
+                    className="text-slate-400 hover:text-red-500"
+                    onClick={() => remove(index)}
+                    type="button"
+                  >
+                    ×
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <button
+        className="w-full rounded border border-dashed px-3 py-2 text-sm text-emerald-700 hover:border-emerald-600"
+        onClick={() =>
+          append({
+            parameter: '',
+            unit: 'mg/L',
+            influent: '',
+            effluent: '',
+            standard: '',
+          })
+        }
+        type="button"
+      >
+        + Thêm chỉ tiêu ô nhiễm khác
+      </button>
+    </div>
+  );
+}

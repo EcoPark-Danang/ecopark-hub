@@ -1,10 +1,12 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import { useState } from 'react';
 
+import type { Route } from 'next';
 import Link from 'next/link';
 
-import { AlertTriangle, ClipboardCheck, Search } from 'lucide-react';
+import { AlertTriangle, ClipboardCheck, FileText, Search } from 'lucide-react';
 
 import { EmptyState } from '@/components/shared/EmptyState';
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -15,6 +17,7 @@ import { WorkspaceKpiGrid } from './WorkspaceKpiGrid';
 import { WorkspaceSection } from './WorkspaceSection';
 
 export type OfficerWorkspaceProps = {
+  createReport: { label: ReactNode; href: Route };
   queue: string[];
   overdue: string[];
   anomalies: { label: string; severity: 'Cao' | 'Trung bình' | 'Thấp' }[];
@@ -26,6 +29,7 @@ export function OfficerWorkspace({
   overdue,
   anomalies,
   filters,
+  createReport,
 }: OfficerWorkspaceProps) {
   const [selectedFilters, setSelectedFilters] = useState<
     Record<string, string>
@@ -34,7 +38,17 @@ export function OfficerWorkspace({
   return (
     <div>
       <PageHeader
-        actions={<Badge variant="secondary">Cán bộ quản lý</Badge>}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="secondary">Cán bộ quản lý</Badge>
+            <Button asChild size="sm" variant="outline">
+              <Link href={createReport.href}>
+                <FileText aria-hidden="true" className="size-4" />
+                {createReport.label}
+              </Link>
+            </Button>
+          </div>
+        }
         description="Tập trung vào báo cáo cần duyệt và các tín hiệu bất thường cần kiểm tra."
         title="Công việc cần xử lý"
       />

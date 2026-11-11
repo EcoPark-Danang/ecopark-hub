@@ -21,7 +21,7 @@ describe('BusinessWorkspace', () => {
     expect(screen.getByText(/Đang ở bước: Năng lượng/)).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Tiếp tục báo cáo' }),
-    ).toHaveAttribute('href', '/doanh-nghiep/bao-cao/nop/nang-luong');
+    ).toHaveAttribute('href', '/doanh-nghiep/bao-cao/nop-bao-cao/3');
     expect(screen.getByRole('progressbar')).toHaveAttribute(
       'aria-valuenow',
       '22',
@@ -51,7 +51,7 @@ describe('BusinessWorkspace', () => {
 
     expect(screen.getByRole('link', { name: 'Nộp báo cáo' })).toHaveAttribute(
       'href',
-      '/doanh-nghiep/bao-cao/nop/xac-nhan-va-nop',
+      '/doanh-nghiep/bao-cao/nop-bao-cao/9',
     );
   });
 });

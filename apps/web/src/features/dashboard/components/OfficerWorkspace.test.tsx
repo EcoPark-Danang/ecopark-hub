@@ -1,3 +1,5 @@
+import type { Route } from 'next';
+
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -8,6 +10,10 @@ describe('OfficerWorkspace', () => {
     render(
       <OfficerWorkspace
         anomalies={[{ label: 'Xả thải vượt ngưỡng', severity: 'Cao' }]}
+        createReport={{
+          href: '/doanh-nghiep/bao-cao/nop-bao-cao/1' as Route,
+          label: 'Tạo báo cáo doanh nghiệp',
+        }}
         filters={['Khu công nghiệp', 'Mức độ']}
         overdue={['Công ty Minh Phát']}
         queue={['Báo cáo Quý III/2026']}
@@ -29,5 +35,8 @@ describe('OfficerWorkspace', () => {
       'href',
       '/bao-cao/duyet',
     );
+    expect(
+      screen.getByRole('link', { name: 'Tạo báo cáo doanh nghiệp' }),
+    ).toHaveAttribute('href', '/doanh-nghiep/bao-cao/nop-bao-cao/1');
   });
 });

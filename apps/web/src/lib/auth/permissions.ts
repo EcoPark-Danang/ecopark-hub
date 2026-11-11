@@ -4,6 +4,7 @@ import { isInternalRole } from '@/types/role';
 export const PERMISSIONS = [
   'dashboard:view',
   'portal:view',
+  'reports:create',
   'reports:review',
   'reports:submit',
   'catalog:view',
@@ -35,6 +36,7 @@ const MATRIX: Record<Role, ReadonlySet<Permission>> = {
   ]),
   officer: new Set<Permission>([
     'dashboard:view',
+    'reports:create',
     'reports:review',
     'catalog:view',
     'businesses:view',
@@ -49,6 +51,7 @@ const MATRIX: Record<Role, ReadonlySet<Permission>> = {
   ]),
   data_entry: new Set<Permission>([
     'dashboard:view',
+    'reports:create',
     'catalog:view',
     'businesses:view',
     'businesses:create',
@@ -97,6 +100,16 @@ export function canAccessPath(role: Role, pathname: string): boolean {
     );
 
   if (!matchingPrefix) return true;
+
+  if (
+    pathname === '/doanh-nghiep/bao-cao/nop-bao-cao' ||
+    pathname.startsWith('/doanh-nghiep/bao-cao/nop-bao-cao/')
+  ) {
+    return (
+      role === 'business' ||
+      (role !== 'viewer' && hasPermission(role, 'reports:create'))
+    );
+  }
 
   if (
     pathname === '/quan-tri/doanh-nghiep/tao-moi' ||

@@ -46,10 +46,10 @@ export function BusinessWorkspace({
   const actionLabel =
     reportStatus === 'Sẵn sàng nộp' ? 'Nộp báo cáo' : 'Tiếp tục báo cáo';
   const reportHref =
-    `/doanh-nghiep/bao-cao/nop/${currentStep?.routeSegment ?? 'thong-tin-chung'}` as Route;
+    `/doanh-nghiep/bao-cao/nop-bao-cao/${currentStep?.routeSegment ?? '1'}` as Route;
 
   return (
-    <div>
+    <>
       <PageHeader
         actions={<Badge variant="secondary">Doanh nghiệp</Badge>}
         description="Quản lý thông tin của doanh nghiệp và hoàn tất báo cáo môi trường theo từng bước."
@@ -176,6 +176,6 @@ export function BusinessWorkspace({
           )}
         </CardContent>
       </Card>
-    </div>
+    </>
   );
 }
