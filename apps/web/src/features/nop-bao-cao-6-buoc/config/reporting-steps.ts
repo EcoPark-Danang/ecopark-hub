@@ -2,7 +2,7 @@ export const REPORTING_STEPS = [
   {
     key: 'general-production',
     label: 'Thông tin chung & sản xuất',
-    displayLabel: 'Thông tin chung DN & Thông tin sản xuất',
+    displayLabel: 'Thông tin Doanh nghiệp',
     routeSegment: '1',
   },
   {
@@ -14,13 +14,13 @@ export const REPORTING_STEPS = [
   {
     key: 'wastewater-reuse',
     label: 'Nước thải & tái sử dụng',
-    displayLabel: 'Quản lý nước thải & Tái sử dụng nước thải',
+    displayLabel: 'Quản lý nước thải',
     routeSegment: '3',
   },
   {
     key: 'solid-waste',
     label: 'Chất thải rắn',
-    displayLabel: 'Quản lý CTR',
+    displayLabel: 'Quản lý Chất thải rắn',
     routeSegment: '4',
   },
   {

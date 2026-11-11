@@ -166,29 +166,31 @@ export function Step1GeneralProduction() {
               placeholder="Nhập các lĩnh vực hoạt động sản xuất chính của doanh nghiệp"
               required
             />
-            <ReportNumberField<Step1GeneralProductionValues>
-              help="Tổng quy mô nhân sự hiện tại của toàn bộ cơ sở/doanh nghiệp"
-              label="Tổng số lao động/nhân viên"
-              name="totalEmployees"
-              required
-              unit="người"
-            />
-            <ReportNumberField<Step1GeneralProductionValues>
-              label="Công nhân chính thức"
-              name="officialEmployees"
-              required
-              unit="người"
-            />
-            <ReportNumberField<Step1GeneralProductionValues>
-              label="Công nhân thời vụ"
-              name="seasonalEmployees"
-              unit="người"
-            />
-            <ReportNumberField<Step1GeneralProductionValues>
-              label="Lao động khác"
-              name="otherEmployees"
-              unit="người"
-            />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <ReportNumberField<Step1GeneralProductionValues>
+                help="Tổng quy mô nhân sự hiện tại của toàn bộ cơ sở/doanh nghiệp"
+                label="Tổng số nhân viên"
+                name="totalEmployees"
+                required
+                unit="người"
+              />
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Công nhân chính thức"
+                name="officialEmployees"
+                required
+                unit="người"
+              />
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Công nhân thời vụ"
+                name="seasonalEmployees"
+                unit="người"
+              />
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Lao động khác"
+                name="otherEmployees"
+                unit="người"
+              />
+            </div>
           </ReportSection>
 
           <ReportSection title="3. Nguyên vật liệu & Công suất thiết kế">
@@ -207,57 +209,61 @@ export function Step1GeneralProduction() {
           </ReportSection>
 
           <ReportSection title="4. Nước & Điện năng sử dụng (TB/tháng)">
-            <ReportTextField<Step1GeneralProductionValues>
-              label="Nguồn nước"
-              name="cleanWaterSource"
-              placeholder="Nguồn nước (vd: Thủy cục KCN)"
-              required
-            />
-            <ReportNumberField<Step1GeneralProductionValues>
-              label="Nước sạch sử dụng"
-              name="cleanWaterMonthly"
-              required
-              unit="m³/tháng"
-            />
-            <ReportNumberField<Step1GeneralProductionValues>
-              label="Điện lưới quốc gia (EVN)"
-              name="gridElectricityMonthly"
-              required
-              unit="kWh/tháng"
-            />
-            <ReportNumberField<Step1GeneralProductionValues>
-              label="Điện tái tạo tự dùng"
-              name="renewableElectricityMonthly"
-              unit="kWh/tháng"
-            />
-            <ReportNumberField<Step1GeneralProductionValues>
-              label="Công suất lò hơi"
-              name="boilerCapacity"
-              unit="tấn/giờ"
-            />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <ReportTextField<Step1GeneralProductionValues>
+                label="Nguồn nước"
+                name="cleanWaterSource"
+                placeholder="Nguồn nước (vd: Thủy cục KCN)"
+                required
+              />
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Nước sạch sử dụng"
+                name="cleanWaterMonthly"
+                required
+                unit="m³/tháng"
+              />
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Điện lưới quốc gia (EVN)"
+                name="gridElectricityMonthly"
+                required
+                unit="kWh/tháng"
+              />
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Điện tái tạo tự dùng"
+                name="renewableElectricityMonthly"
+                unit="kWh/tháng"
+              />
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Công suất lò hơi"
+                name="boilerCapacity"
+                unit="tấn/giờ"
+              />
+            </div>
           </ReportSection>
 
           <ReportSection title="5. Nhiên liệu đốt trực tiếp (TB/tháng)">
-            <ReportNumberField<Step1GeneralProductionValues>
-              label="Than đá"
-              name="coalMonthly"
-              unit="tấn/tháng"
-            />
-            <ReportNumberField<Step1GeneralProductionValues>
-              label="Sinh khối (Viên nén/Trấu)"
-              name="biomassMonthly"
-              unit="tấn/tháng"
-            />
-            <ReportNumberField<Step1GeneralProductionValues>
-              label="Khí dầu mỏ hóa lỏng (LPG/Gas)"
-              name="lpgMonthly"
-              unit="kg/tháng"
-            />
-            <ReportNumberField<Step1GeneralProductionValues>
-              label="Dầu máy phát / xe nâng (DO / FO)"
-              name="dieselMonthly"
-              unit="lít/tháng"
-            />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Than đá"
+                name="coalMonthly"
+                unit="tấn/tháng"
+              />
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Sinh khối (Viên nén/Trấu)"
+                name="biomassMonthly"
+                unit="tấn/tháng"
+              />
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Khí dầu mỏ hóa lỏng (LPG/Gas)"
+                name="lpgMonthly"
+                unit="kg/tháng"
+              />
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Dầu máy phát / xe nâng (DO / FO)"
+                name="dieselMonthly"
+                unit="lít/tháng"
+              />
+            </div>
             <div className="grid gap-2 sm:grid-cols-3">
               <ReportFieldStack>
                 <ReportFieldLabel htmlFor="report-otherFuelName">

@@ -325,7 +325,7 @@ export function ReportActionBar({
   onSave?: () => void;
 }) {
   return (
-    <div className="flex flex-col gap-3 border-t border-slate-100 pt-6 sm:flex-row sm:items-center">
+    <div className="flex flex-col gap-3 pt-6 sm:flex-row sm:items-center">
       {backHref || onSave ? (
         <div className="flex w-full items-center gap-3 sm:w-auto">
           {backHref ? (
