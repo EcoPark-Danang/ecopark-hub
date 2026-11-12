@@ -10,7 +10,11 @@ import {
   useWatch,
 } from 'react-hook-form';
 
-import { ReportExchangeTables } from '@/features/business-portal/components/ReportExchangeTables';
+import { Input } from '@/components/ui/input';
+import {
+  ReportDemandTable,
+  ReportExchangePartnersTable,
+} from '@/features/business-portal/components/ReportExchangeTables';
 import {
   ReportActionBar,
   ReportCheckboxGroup,
@@ -47,9 +51,11 @@ const DEFAULT_VALUES: ByproductExchangeReportValues = {
     },
   ],
   barriers: ['legal', 'quality', 'data'],
+  barrierOther: '',
   barrierNotes: '',
   sharePublic: true,
   platformFeatures: ['matching', 'pricing', 'ghg'],
+  platformFeatureOther: '',
 };
 
 export function Step5ByproductExchange() {
@@ -106,18 +112,24 @@ export function Step5ByproductExchange() {
               value={hasExchanged}
             />
             {hasExchanged === 'yes' ? (
-              <ReportExchangeTables
-                appendDemand={demands.append}
+              <ReportExchangePartnersTable
                 appendPartner={partners.append}
-                demandFields={demands.fields}
                 partnerFields={partners.fields}
                 register={form.register}
-                removeDemand={demands.remove}
                 removePartner={partners.remove}
               />
             ) : null}
           </ReportSection>
-          <ReportSection title="2. Đánh giá trở ngại & rào cản">
+          <ReportSection title="2. Nhu cầu nhận nguyên liệu thứ cấp của DN">
+            <ReportDemandTable
+              appendDemand={demands.append}
+              demandFields={demands.fields}
+              register={form.register}
+              removeDemand={demands.remove}
+              showTitle={false}
+            />
+          </ReportSection>
+          <ReportSection title="3. Đánh giá trở ngại & rào cản">
             <ReportCheckboxGroup
               label="Các rào cản khi tham gia trao đổi phế phẩm"
               onChange={(value) =>
@@ -131,7 +143,18 @@ export function Step5ByproductExchange() {
                 { label: 'Kỹ thuật & Tiêu chuẩn chất lượng', value: 'quality' },
                 { label: 'Chi phí Logistics & lưu kho', value: 'logistics' },
                 { label: 'Thiếu thông tin kết nối Cung - Cầu', value: 'data' },
+                { label: 'Khác:', value: 'other' },
               ]}
+              renderAddon={(value) =>
+                value === 'other' ? (
+                  <Input
+                    aria-label="Rào cản khác"
+                    className="h-8 flex-1"
+                    placeholder="Ghi rõ rào cản khác..."
+                    {...form.register('barrierOther')}
+                  />
+                ) : null
+              }
               value={barriers}
             />
             <ReportTextareaField<ByproductExchangeReportValues>
@@ -140,7 +163,7 @@ export function Step5ByproductExchange() {
               placeholder="Kính đề xuất Ban quản lý..."
             />
           </ReportSection>
-          <ReportSection title="3. Sẵn sàng chia sẻ dữ liệu & mạng lưới cộng sinh">
+          <ReportSection title="4. Sẵn sàng chia sẻ dữ liệu & mạng lưới cộng sinh">
             <label className="flex items-center justify-between gap-4 rounded-lg bg-emerald-50 p-3 text-sm">
               <span>
                 Sẵn sàng chia sẻ công khai dữ liệu Cung - Cầu lên Sàn Giao Dịch
@@ -175,7 +198,18 @@ export function Step5ByproductExchange() {
                   label: 'e-Manifest & truy xuất nguồn gốc',
                   value: 'manifest',
                 },
+                { label: 'Khác:', value: 'other' },
               ]}
+              renderAddon={(value) =>
+                value === 'other' ? (
+                  <Input
+                    aria-label="Tính năng khác"
+                    className="h-8 flex-1"
+                    placeholder="Ghi rõ tính năng mong muốn khác..."
+                    {...form.register('platformFeatureOther')}
+                  />
+                ) : null
+              }
               value={features}
             />
           </ReportSection>

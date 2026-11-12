@@ -18,10 +18,14 @@ export const byproductExchangeReportSchema = z.object({
   hasExchanged: z.enum(['yes', 'no']),
   exchangePartners: z.array(partner),
   demandRows: z.array(demand).min(1),
-  barriers: z.array(z.enum(['legal', 'quality', 'logistics', 'data'])),
+  barriers: z.array(z.enum(['legal', 'quality', 'logistics', 'data', 'other'])),
+  barrierOther: z.string().trim().optional(),
   barrierNotes: z.string(),
   sharePublic: z.boolean(),
-  platformFeatures: z.array(z.enum(['matching', 'pricing', 'ghg', 'manifest'])),
+  platformFeatures: z.array(
+    z.enum(['matching', 'pricing', 'ghg', 'manifest', 'other']),
+  ),
+  platformFeatureOther: z.string().trim().optional(),
 });
 
 export type ByproductExchangeReportValues = z.infer<
