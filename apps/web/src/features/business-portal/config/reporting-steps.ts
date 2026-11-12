@@ -1,13 +1,40 @@
 export const REPORTING_STEPS = [
-  { key: 'general', label: 'Thông tin chung', routeSegment: 'thong-tin-chung' },
-  { key: 'materials', label: 'Nguyên liệu', routeSegment: 'nguyen-lieu' },
-  { key: 'energy', label: 'Năng lượng', routeSegment: 'nang-luong' },
-  { key: 'water', label: 'Nước', routeSegment: 'nuoc' },
-  { key: 'wastewater', label: 'Nước thải', routeSegment: 'nuoc-thai' },
-  { key: 'emissions', label: 'Khí thải', routeSegment: 'khi-thai' },
-  { key: 'waste', label: 'Chất thải', routeSegment: 'chat-thai' },
-  { key: 'compliance', label: 'Tuân thủ', routeSegment: 'tuan-thu' },
-  { key: 'review', label: 'Xác nhận và nộp', routeSegment: 'xac-nhan-va-nop' },
+  {
+    key: 'general-production',
+    label: 'Thông tin chung & sản xuất',
+    displayLabel: 'Thông tin Doanh nghiệp',
+    routeSegment: '1',
+  },
+  {
+    key: 'environment-eco-industrial',
+    label: 'Quản lý MT & KCN sinh thái',
+    displayLabel: 'Quản lý MT & Mô hình KCN sinh thái',
+    routeSegment: '2',
+  },
+  {
+    key: 'wastewater-reuse',
+    label: 'Nước thải & tái sử dụng',
+    displayLabel: 'Quản lý nước thải',
+    routeSegment: '3',
+  },
+  {
+    key: 'solid-waste',
+    label: 'Chất thải rắn',
+    displayLabel: 'Quản lý Chất thải rắn',
+    routeSegment: '4',
+  },
+  {
+    key: 'byproduct-exchange',
+    label: 'Trao đổi phụ phẩm',
+    displayLabel: 'Trao đổi phụ phẩm',
+    routeSegment: '5',
+  },
+  {
+    key: 'emissions',
+    label: 'Khí thải',
+    displayLabel: 'Quản lý khí thải',
+    routeSegment: '6',
+  },
 ] as const;
 
 export type ReportingStepKey = (typeof REPORTING_STEPS)[number]['key'];

@@ -22,6 +22,13 @@ describe('permission matrix', () => {
     expect(hasPermission('admin', 'portal:view')).toBe(false);
   });
 
+  it('grants report creation to business, data entry, and officers only', () => {
+    expect(hasPermission('business', 'reports:submit')).toBe(true);
+    expect(hasPermission('data_entry', 'reports:create')).toBe(true);
+    expect(hasPermission('officer', 'reports:create')).toBe(true);
+    expect(hasPermission('viewer', 'reports:create')).toBe(false);
+  });
+
   it('allows only admins to manage users and configure the system', () => {
     expect(hasPermission('admin', 'users:manage')).toBe(true);
     expect(hasPermission('officer', 'users:manage')).toBe(false);
@@ -51,7 +58,18 @@ describe('permission matrix', () => {
     expect(canAccessPath('business', '/doanh-nghiep')).toBe(true);
     expect(canAccessPath('officer', '/doanh-nghiep')).toBe(false);
     expect(canAccessPath('viewer', '/quan-tri/ho-so')).toBe(true);
-    expect(canAccessPath('business', '/doanh-nghiep/bao-cao/nop')).toBe(true);
+    expect(canAccessPath('business', '/doanh-nghiep/bao-cao/nop-bao-cao')).toBe(
+      true,
+    );
+    expect(
+      canAccessPath('data_entry', '/doanh-nghiep/bao-cao/nop-bao-cao/1'),
+    ).toBe(true);
+    expect(
+      canAccessPath('officer', '/doanh-nghiep/bao-cao/nop-bao-cao/1'),
+    ).toBe(true);
+    expect(canAccessPath('viewer', '/doanh-nghiep/bao-cao/nop-bao-cao/1')).toBe(
+      false,
+    );
     expect(canAccessPath('business', '/doanh-nghiep/bao-cao/lich-su')).toBe(
       true,
     );

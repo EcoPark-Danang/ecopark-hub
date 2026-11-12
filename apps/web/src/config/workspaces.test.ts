@@ -55,7 +55,7 @@ describe('role workspaces', () => {
       mode: 'business',
       primaryAction: {
         label: 'Tiếp tục báo cáo',
-        href: '/doanh-nghiep/bao-cao/nop',
+        href: '/doanh-nghiep/bao-cao/nop-bao-cao',
         kind: 'primary',
       },
     });

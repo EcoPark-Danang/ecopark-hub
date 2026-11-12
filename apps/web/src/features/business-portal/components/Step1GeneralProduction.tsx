@@ -1,0 +1,348 @@
+'use client';
+
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Controller, FormProvider, useForm } from 'react-hook-form';
+
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+
+import { useReportActions } from '../hooks/useReportActions';
+import { REPORT_STEP_HREFS } from '../report-form-helpers';
+import {
+  type Step1GeneralProductionValues,
+  step1GeneralProductionSchema,
+} from '../schemas/step1-general-production';
+import {
+  ReportActionBar,
+  ReportFieldError,
+  ReportFieldLabel,
+  ReportFieldStack,
+  ReportInfoAlert,
+  ReportSection,
+} from './ReportFormPrimitives';
+import { ReportFormShell } from './ReportFormShell';
+import { ReportNumberField } from './ReportNumberField';
+import { ReportStepForm } from './ReportStepLayout';
+import { ReportTextField } from './ReportTextField';
+import { ReportTextareaField } from './ReportTextareaField';
+
+const DEFAULT_VALUES: Step1GeneralProductionValues = {
+  businessName: '',
+  taxCode: '',
+  industrialPark: '',
+  address: '',
+  contactName: '',
+  titleDepartment: '',
+  phone: '',
+  productionField: '',
+  totalEmployees: 0,
+  officialEmployees: 0,
+  seasonalEmployees: undefined,
+  otherEmployees: undefined,
+  materials: '',
+  capacity: '',
+  cleanWaterSource: '',
+  cleanWaterMonthly: 0,
+  gridElectricityMonthly: 0,
+  renewableElectricityMonthly: undefined,
+  boilerCapacity: undefined,
+  coalMonthly: undefined,
+  biomassMonthly: undefined,
+  lpgMonthly: undefined,
+  dieselMonthly: undefined,
+  otherFuelName: '',
+  otherFuelMonthly: undefined,
+  electricityCostMonthly: 0,
+  fuelCostMonthly: undefined,
+  recycledRevenueMonthly: undefined,
+};
+
+const EMPTY_SELECT_VALUE = '__empty__';
+
+export function Step1GeneralProduction() {
+  const { continueToNextStep, isPending } = useReportActions(
+    REPORT_STEP_HREFS['environment-eco-industrial'],
+  );
+  const form = useForm<Step1GeneralProductionValues>({
+    defaultValues: DEFAULT_VALUES,
+    mode: 'onBlur',
+    resolver: zodResolver(step1GeneralProductionSchema),
+  });
+
+  return (
+    <ReportFormShell
+      completedSteps={[]}
+      currentStep="general-production"
+      description="Thông tin chung doanh nghiệp và tình hình sản xuất, sử dụng năng lượng."
+      alert={
+        <ReportInfoAlert>
+          Vui lòng cung cấp dữ liệu định mức thực tế trung bình trong 12 tháng
+          gần nhất. Các số liệu này là căn cứ tính toán hạn ngạch và cường độ
+          phát thải theo tiêu chuẩn ISO 14064-1.
+        </ReportInfoAlert>
+      }
+      title="Báo Cáo Hiện Trạng Môi Trường & Xử Lý Chất Thải Doanh Nghiệp"
+    >
+      <FormProvider {...form}>
+        <ReportStepForm onSubmit={form.handleSubmit(continueToNextStep)}>
+          <ReportSection title="1. Thông tin chung doanh nghiệp">
+            <ReportTextField<Step1GeneralProductionValues>
+              label="Tên Đơn vị / Doanh nghiệp (DN)"
+              name="businessName"
+              placeholder="VD: Công ty TNHH Sản xuất & Công nghệ Xanh Đà Nẵng"
+              required
+            />
+            <ReportTextField<Step1GeneralProductionValues>
+              label="Mã số thuế / Mã số doanh nghiệp"
+              name="taxCode"
+              placeholder="Nhập 10 hoặc 13 chữ số"
+              required
+            />
+            <ReportFieldStack>
+              <ReportFieldLabel htmlFor="report-industrialPark" required>
+                Khu công nghiệp trực thuộc
+              </ReportFieldLabel>
+              <Controller
+                control={form.control}
+                name="industrialPark"
+                render={({ field }) => (
+                  <Select
+                    onValueChange={(value) =>
+                      field.onChange(value === EMPTY_SELECT_VALUE ? '' : value)
+                    }
+                    value={field.value}
+                  >
+                    <SelectTrigger
+                      className="w-full"
+                      id="report-industrialPark"
+                      onBlur={field.onBlur}
+                      ref={field.ref}
+                    >
+                      <SelectValue placeholder="-- Vui lòng chọn KCN --" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={EMPTY_SELECT_VALUE}>
+                        -- Vui lòng chọn KCN --
+                      </SelectItem>
+                      <SelectItem value="hoa-khanh">
+                        Khu Công nghiệp Hòa Khánh
+                      </SelectItem>
+                      <SelectItem value="hoa-khanh-mr">
+                        Khu Công nghiệp Hòa Khánh Mở rộng
+                      </SelectItem>
+                      <SelectItem value="lien-chieu">
+                        Khu Công nghiệp Liên Chiểu
+                      </SelectItem>
+                      <SelectItem value="hoa-cam">
+                        Khu Công nghiệp Hòa Cầm
+                      </SelectItem>
+                      <SelectItem value="da-nang">
+                        Khu Công nghiệp Đà Nẵng (An Đồn)
+                      </SelectItem>
+                      <SelectItem value="dich-vu-thuy-san">
+                        KCN Dịch vụ Thủy sản Đà Nẵng
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+              <ReportFieldError
+                message={form.formState.errors.industrialPark?.message}
+              />
+            </ReportFieldStack>
+            <ReportTextField<Step1GeneralProductionValues>
+              label="Địa chỉ trụ sở / nhà xưởng trong KCN"
+              name="address"
+              placeholder="VD: Đường số 3, KCN Hòa Khánh, Phường Hòa Khánh Bắc, Quận Liên Chiểu"
+              required
+            />
+            <ReportTextField<Step1GeneralProductionValues>
+              label="Họ và tên người cung cấp thông tin"
+              name="contactName"
+              placeholder="Nhập họ và tên người đại diện điền khảo sát"
+              required
+            />
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <ReportTextField<Step1GeneralProductionValues>
+                  help="Bộ phận chuyên trách về môi trường, kỹ thuật hoặc ban giám đốc điều hành"
+                  label="Chức danh / Phòng ban"
+                  name="titleDepartment"
+                  placeholder="VD: Trưởng phòng An toàn - Môi trường / Quản đốc xưởng"
+                />
+              </div>
+              <ReportTextField<Step1GeneralProductionValues>
+                label="Số điện thoại liên hệ / Hotline"
+                name="phone"
+                placeholder="09xx xxx xxx"
+                required
+                type="tel"
+              />
+            </div>
+          </ReportSection>
+
+          <ReportSection title="2. Lĩnh vực & Nhân lực">
+            <ReportTextareaField<Step1GeneralProductionValues>
+              help="Lĩnh vực đăng ký hoạt động mã ngành theo giấy phép đầu tư"
+              label="Lĩnh vực sản xuất chính"
+              name="productionField"
+              placeholder="Nhập các lĩnh vực hoạt động sản xuất chính của doanh nghiệp"
+              required
+            />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <ReportNumberField<Step1GeneralProductionValues>
+                help="Tổng quy mô nhân sự hiện tại của toàn bộ cơ sở/doanh nghiệp"
+                label="Tổng số nhân viên"
+                name="totalEmployees"
+                required
+                unit="người"
+              />
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Công nhân chính thức"
+                name="officialEmployees"
+                required
+                unit="người"
+              />
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Công nhân thời vụ"
+                name="seasonalEmployees"
+                unit="người"
+              />
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Lao động khác"
+                name="otherEmployees"
+                unit="người"
+              />
+            </div>
+          </ReportSection>
+
+          <ReportSection title="3. Nguyên vật liệu & Công suất thiết kế">
+            <ReportTextareaField<Step1GeneralProductionValues>
+              label="Vật liệu chính TB/tháng"
+              name="materials"
+              placeholder="Ví dụ: Thép cán nóng (350 tấn/tháng)"
+              required
+            />
+            <ReportTextField<Step1GeneralProductionValues>
+              label="Công suất nhà máy"
+              name="capacity"
+              placeholder="Ví dụ: 25.000 sản phẩm/ngày"
+              required
+            />
+          </ReportSection>
+
+          <ReportSection title="4. Nước & Điện năng sử dụng (TB/tháng)">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <ReportTextField<Step1GeneralProductionValues>
+                label="Nguồn nước"
+                name="cleanWaterSource"
+                placeholder="Nguồn nước (vd: Thủy cục KCN)"
+                required
+              />
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Nước sạch sử dụng"
+                name="cleanWaterMonthly"
+                required
+                unit="m³/tháng"
+              />
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Điện lưới quốc gia (EVN)"
+                name="gridElectricityMonthly"
+                required
+                unit="kWh/tháng"
+              />
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Điện tái tạo tự dùng"
+                name="renewableElectricityMonthly"
+                unit="kWh/tháng"
+              />
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Công suất lò hơi"
+                name="boilerCapacity"
+                unit="tấn/giờ"
+              />
+            </div>
+          </ReportSection>
+
+          <ReportSection title="5. Nhiên liệu đốt trực tiếp (TB/tháng)">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Than đá"
+                name="coalMonthly"
+                unit="tấn/tháng"
+              />
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Sinh khối (Viên nén/Trấu)"
+                name="biomassMonthly"
+                unit="tấn/tháng"
+              />
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Khí dầu mỏ hóa lỏng (LPG/Gas)"
+                name="lpgMonthly"
+                unit="kg/tháng"
+              />
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Dầu máy phát / xe nâng (DO / FO)"
+                name="dieselMonthly"
+                unit="lít/tháng"
+              />
+            </div>
+            <div className="grid gap-2 sm:grid-cols-3">
+              <ReportFieldStack>
+                <ReportFieldLabel htmlFor="report-otherFuelName">
+                  Nhiên liệu khác (nếu có)
+                </ReportFieldLabel>
+                <input
+                  className="h-10 w-full rounded-md border border-input bg-background px-3.5 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  id="report-otherFuelName"
+                  placeholder="Tên nhiên liệu"
+                  {...form.register('otherFuelName')}
+                />
+              </ReportFieldStack>
+              <div className="sm:col-span-2">
+                <ReportNumberField<Step1GeneralProductionValues>
+                  label="Số lượng tiêu thụ"
+                  name="otherFuelMonthly"
+                  unit="đơn vị/tháng"
+                />
+              </div>
+            </div>
+          </ReportSection>
+
+          <ReportSection title="6. Chi phí năng lượng ước tính (VND/tháng)">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Chi phí tiền điện"
+                name="electricityCostMonthly"
+                // required
+                unit="VND/tháng"
+              />
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Chi phí mua nhiên liệu đốt"
+                name="fuelCostMonthly"
+                unit="VND/tháng"
+              />
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Doanh thu phụ phẩm / tái chế"
+                name="recycledRevenueMonthly"
+                unit="VND/tháng"
+              />
+            </div>
+            <ReportTextField<Step1GeneralProductionValues>
+              label="Thiệt hại môi trường (nếu có)"
+              name="environmentalDamageCost"
+              placeholder="Mô tả hoặc ước tính chi phí thiệt hại môi trường (nếu có)"
+            />
+          </ReportSection>
+
+          <ReportActionBar continueLabel="Tiếp tục" isPending={isPending} />
+        </ReportStepForm>
+      </FormProvider>
+    </ReportFormShell>
+  );
+}

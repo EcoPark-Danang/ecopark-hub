@@ -117,3 +117,90 @@
     @apply bg-background font-sans text-foreground antialiased;
   }
 }
+
+@layer components {
+  .report-form-shell {
+    --report-page: #f0f2f5;
+    --report-card: #ffffff;
+    --report-muted-surface: #f8fafc;
+    --report-input: #ffffff;
+    --report-text: #1e293b;
+    --report-muted-text: #64748b;
+    --report-subtle-text: #94a3b8;
+    --report-border: #e2e8f0;
+    background-color: var(--report-page) !important;
+    color: var(--report-text) !important;
+  }
+
+  .dark .report-form-shell {
+    --report-page: #080d1d;
+    --report-card: #111a2e;
+    --report-muted-surface: #17253c;
+    --report-input: #0d1628;
+    --report-text: #e5eefc;
+    --report-muted-text: #a9b8cf;
+    --report-subtle-text: #8192ad;
+    --report-border: rgb(148 163 184 / 22%);
+    color-scheme: dark;
+  }
+
+  .report-form-shell [class~='bg-white'] {
+    background-color: var(--report-card) !important;
+  }
+
+  .report-form-shell [class~='bg-slate-50'],
+  .report-form-shell [class~='bg-slate-100'] {
+    background-color: var(--report-muted-surface) !important;
+  }
+
+  .report-form-shell input:not([type='checkbox']):not([type='radio']),
+  .report-form-shell select,
+  .report-form-shell textarea {
+    background-color: var(--report-input) !important;
+    border-color: var(--report-border) !important;
+    color: var(--report-text) !important;
+  }
+
+  .report-form-shell input::placeholder,
+  .report-form-shell textarea::placeholder {
+    color: var(--report-subtle-text);
+  }
+
+  .dark .report-form-shell [class~='text-slate-900'],
+  .dark .report-form-shell [class~='text-slate-800'] {
+    color: var(--report-text) !important;
+  }
+
+  .dark .report-form-shell [class~='text-slate-700'],
+  .dark .report-form-shell [class~='text-slate-600'] {
+    color: var(--report-muted-text) !important;
+  }
+
+  .dark .report-form-shell [class~='text-slate-500'],
+  .dark .report-form-shell [class~='text-slate-400'] {
+    color: var(--report-subtle-text) !important;
+  }
+
+  .dark .report-form-shell [class~='border-slate-100'],
+  .dark .report-form-shell [class~='border-slate-200'],
+  .dark .report-form-shell [class~='border-slate-300'] {
+    border-color: var(--report-border) !important;
+  }
+
+  .dark .report-form-shell [class~='bg-emerald-50'] {
+    background-color: rgb(6 78 59 / 35%) !important;
+  }
+
+  .dark .report-form-shell [class~='text-emerald-900'] {
+    color: #a7f3d0 !important;
+  }
+
+  .dark .report-form-shell [class~='border-emerald-200'] {
+    border-color: rgb(52 211 153 / 40%) !important;
+  }
+
+  .dark .report-form-shell [class~='divide-slate-100'] > :not(:last-child),
+  .dark .report-form-shell [class~='divide-slate-200'] > :not(:last-child) {
+    border-color: var(--report-border) !important;
+  }
+}

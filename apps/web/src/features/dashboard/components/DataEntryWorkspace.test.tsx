@@ -1,3 +1,5 @@
+import type { Route } from 'next';
+
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
@@ -16,6 +18,10 @@ describe('DataEntryWorkspace', () => {
             href: '/quan-tri/doanh-nghiep',
             label: 'Tra cứu trước khi tạo',
           },
+          report: {
+            href: '/doanh-nghiep/bao-cao/nop-bao-cao/1' as Route,
+            label: 'Tạo báo cáo doanh nghiệp',
+          },
         }}
         drafts={[]}
         recentRecords={[]}
@@ -33,6 +39,9 @@ describe('DataEntryWorkspace', () => {
     expect(
       screen.getByRole('link', { name: 'Tra cứu trước khi tạo' }),
     ).toHaveAttribute('href', '/quan-tri/doanh-nghiep');
+    expect(
+      screen.getByRole('link', { name: 'Tạo báo cáo doanh nghiệp' }),
+    ).toHaveAttribute('href', '/doanh-nghiep/bao-cao/nop-bao-cao/1');
     expect(headings).toEqual(
       expect.arrayContaining([
         'Bản nháp gần đây',
@@ -53,6 +62,10 @@ describe('DataEntryWorkspace', () => {
           lookup: {
             href: '/quan-tri/doanh-nghiep',
             label: 'Tra cứu trước khi tạo',
+          },
+          report: {
+            href: '/doanh-nghiep/bao-cao/nop-bao-cao/1' as Route,
+            label: 'Tạo báo cáo doanh nghiệp',
           },
         }}
         drafts={[]}

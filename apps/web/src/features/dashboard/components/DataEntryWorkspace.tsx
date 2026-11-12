@@ -3,7 +3,13 @@ import type { ReactNode } from 'react';
 import type { Route } from 'next';
 import Link from 'next/link';
 
-import { Building2, ClipboardList, FileWarning, Search } from 'lucide-react';
+import {
+  Building2,
+  ClipboardList,
+  FileText,
+  FileWarning,
+  Search,
+} from 'lucide-react';
 
 import { EmptyState } from '@/components/shared/EmptyState';
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -16,6 +22,7 @@ export type DataEntryWorkspaceProps = {
   actions: {
     create: { label: ReactNode; href: Route };
     lookup: { label: ReactNode; href: Route };
+    report: { label: ReactNode; href: Route };
   };
   recentRecords: string[];
   drafts: string[];
@@ -67,6 +74,22 @@ export function DataEntryWorkspace({
         >
           <p className="text-sm text-muted-foreground">
             Giảm hồ sơ trùng và bảo đảm dữ liệu mới được gắn đúng doanh nghiệp.
+          </p>
+        </WorkspaceActionCard>
+        <WorkspaceActionCard
+          action={
+            <Button asChild className="w-full" size="lg" variant="outline">
+              <Link href={actions.report.href}>
+                <FileText aria-hidden="true" className="size-4" />
+                {actions.report.label}
+              </Link>
+            </Button>
+          }
+          description="Khai báo thông tin môi trường của doanh nghiệp theo quy trình từng bước."
+          title="Tạo báo cáo doanh nghiệp"
+        >
+          <p className="text-sm text-muted-foreground">
+            Bắt đầu báo cáo mới hoặc tiếp tục hoàn thiện các bước đã có.
           </p>
         </WorkspaceActionCard>
       </div>

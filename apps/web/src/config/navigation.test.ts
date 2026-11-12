@@ -80,7 +80,7 @@ describe('navigation filtering', () => {
   it('shows the shared shell projection for business users', () => {
     expect(getNavigation('business').map((item) => item.href)).toEqual([
       '/doanh-nghiep',
-      '/doanh-nghiep/bao-cao/nop',
+      '/doanh-nghiep/bao-cao/nop-bao-cao',
       '/doanh-nghiep/bao-cao/lich-su',
       '/doanh-nghiep/ho-so',
     ]);
@@ -95,7 +95,9 @@ describe('navigation filtering', () => {
     expect(getPageTitle('/quan-tri/nguoi-dung')).toBe('Người Dùng');
     expect(getPageTitle('/quan-tri/ho-so')).toBe('Hồ sơ');
     expect(getPageTitle('/doanh-nghiep')).toBe('Thông Tin Doanh nghiệp');
-    expect(getPageTitle('/doanh-nghiep/bao-cao/nop')).toBe('Nộp báo cáo');
+    expect(getPageTitle('/doanh-nghiep/bao-cao/nop-bao-cao')).toBe(
+      'Nộp báo cáo',
+    );
   });
 
   it('resolves structured breadcrumbs for routes and nested routes', () => {

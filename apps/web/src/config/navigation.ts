@@ -169,7 +169,7 @@ const SECTION_DEFINITIONS: readonly NavigationSectionDefinition[] = [
         roles: ['admin', 'officer'],
       },
       {
-        href: '/doanh-nghiep/bao-cao/nop',
+        href: '/doanh-nghiep/bao-cao/nop-bao-cao',
         label: 'Nộp báo cáo',
         icon: 'fileCheck',
         permission: 'reports:submit',

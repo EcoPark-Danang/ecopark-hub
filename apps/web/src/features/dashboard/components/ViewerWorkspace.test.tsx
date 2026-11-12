@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { ViewerWorkspace } from './ViewerWorkspace';
@@ -22,5 +23,24 @@ describe('ViewerWorkspace', () => {
     expect(
       screen.queryByRole('button', { name: /tạo|sửa|xóa|duyệt|nộp/i }),
     ).not.toBeInTheDocument();
+  });
+
+  it('updates the selected lookup filter', async () => {
+    const user = userEvent.setup();
+
+    render(
+      <ViewerWorkspace
+        filters={['Khu công nghiệp']}
+        metrics={[]}
+        results={[]}
+      />,
+    );
+
+    await user.click(screen.getByRole('combobox', { name: 'Khu công nghiệp' }));
+    await user.click(screen.getByRole('option', { name: 'Tất cả' }));
+
+    expect(
+      screen.getByRole('combobox', { name: 'Khu công nghiệp' }),
+    ).toHaveTextContent('Tất cả');
   });
 });

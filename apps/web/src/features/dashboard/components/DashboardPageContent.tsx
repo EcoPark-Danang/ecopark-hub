@@ -1,3 +1,5 @@
+import type { Route } from 'next';
+
 import { SessionUnavailable } from '@/components/shared/SessionUnavailable';
 import { getRoleWorkspace } from '@/config/workspaces';
 import { getCurrentUser } from '@/lib/auth/current-user';
@@ -33,6 +35,10 @@ export async function DashboardPageContent() {
           lookup: {
             href: lookupAction.href,
             label: lookupAction.label,
+          },
+          report: {
+            href: '/doanh-nghiep/bao-cao/nop-bao-cao/1' as Route,
+            label: 'Tạo báo cáo doanh nghiệp',
           },
         }}
         drafts={[]}
@@ -74,6 +80,10 @@ export async function DashboardPageContent() {
       <OfficerWorkspace
         anomalies={[{ label: 'Xả thải vượt ngưỡng', severity: 'Cao' }]}
         filters={['Khu công nghiệp', 'Kỳ báo cáo', 'Mức độ', 'Trạng thái']}
+        createReport={{
+          href: '/doanh-nghiep/bao-cao/nop-bao-cao/1' as Route,
+          label: 'Tạo báo cáo doanh nghiệp',
+        }}
         overdue={['Công ty TNHH Minh Phát']}
         queue={['Báo cáo Quý III/2026']}
       />
