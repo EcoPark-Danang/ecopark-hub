@@ -18,6 +18,7 @@ export function ReportNumberField<Values extends FieldValues>({
   required = false,
   help,
   inputClassName,
+  step,
 }: {
   name: FieldPath<Values>;
   label: string;
@@ -26,6 +27,8 @@ export function ReportNumberField<Values extends FieldValues>({
   required?: boolean;
   help?: string;
   inputClassName?: string;
+  /** HTML step; omit for whole numbers, e.g. "0.01" to allow 2 decimals. */
+  step?: string | undefined;
 }) {
   const { register } = useFormContext<Values>();
   const { errors } = useFormState({ name });
@@ -41,6 +44,7 @@ export function ReportNumberField<Values extends FieldValues>({
         containerClassName={inputClassName}
         id={id}
         placeholder={placeholder}
+        step={step}
         type="number"
         unit={unit}
         {...register(name, {

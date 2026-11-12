@@ -192,6 +192,7 @@ export function Step6Emissions() {
                 <ReportNumberField<EmissionsReportValues>
                   label="Chi phí vận hành"
                   name="treatmentCost"
+                  step="0.01"
                   unit="tr.đ/tháng"
                 />
               </div>
@@ -268,6 +269,7 @@ export function Step6Emissions() {
                 <ReportNumberField<EmissionsReportValues>
                   label="Tiềm năng giảm phát thải ước tính"
                   name="reductionPotential"
+                  step="0.01"
                   unit="% ước tính"
                 />
               </div>
