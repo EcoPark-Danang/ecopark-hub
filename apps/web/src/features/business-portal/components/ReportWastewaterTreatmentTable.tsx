@@ -5,10 +5,10 @@ import type {
   UseFormRegister,
 } from 'react-hook-form';
 
-import type { WastewaterReportValues } from '../schemas/report-step-wastewater';
+import type { Step3WastewaterReuseValues } from '../schemas/step3-wastewater-reuse';
 
 type TreatmentField = FieldArrayWithId<
-  WastewaterReportValues,
+  Step3WastewaterReuseValues,
   'treatmentSystems',
   'id'
 >;
@@ -20,8 +20,8 @@ export function ReportWastewaterTreatmentTable({
   remove,
 }: {
   fields: TreatmentField[];
-  register: UseFormRegister<WastewaterReportValues>;
-  append: UseFieldArrayAppend<WastewaterReportValues, 'treatmentSystems'>;
+  register: UseFormRegister<Step3WastewaterReuseValues>;
+  append: UseFieldArrayAppend<Step3WastewaterReuseValues, 'treatmentSystems'>;
   remove: UseFieldArrayRemove;
 }) {
   return (

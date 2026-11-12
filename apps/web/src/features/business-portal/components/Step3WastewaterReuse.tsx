@@ -5,7 +5,6 @@ import { useState } from 'react';
 import type { Route } from 'next';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import type { UseFieldArrayAppend, UseFormRegister } from 'react-hook-form';
 import {
   FormProvider,
   useFieldArray,
@@ -16,7 +15,6 @@ import {
 import { useReportActions } from '../hooks/useReportActions';
 import { isAllowedReportFile } from '../report-form-helpers';
 import { REPORT_STEP_HREFS } from '../report-form-helpers';
-import type { WastewaterReportValues } from '../schemas/report-step-wastewater';
 import {
   type Step3WastewaterReuseValues,
   step3WastewaterReuseSchema,
@@ -44,12 +42,10 @@ const DEFAULT_VALUES: Step3WastewaterReuseValues = {
     {
       stage: 'Làm mát máy móc / Trao đổi nhiệt',
       percentage: 45,
-      characteristic: '',
     },
     {
       stage: 'Tẩy rửa máy móc & Súc bồn',
       percentage: 25,
-      characteristic: '',
     },
   ],
   treatmentCapacity: 400,
@@ -198,26 +194,10 @@ export function Step3WastewaterReuse() {
       <FormProvider {...form}>
         <ReportStepForm onSubmit={form.handleSubmit(continueToNextStep)}>
           <ReportWastewaterTables
-            appendPollutant={
-              pollutants.append as unknown as UseFieldArrayAppend<
-                WastewaterReportValues,
-                'pollutants'
-              >
-            }
-            appendProcess={
-              processRows.append as unknown as UseFieldArrayAppend<
-                WastewaterReportValues,
-                'processRows'
-              >
-            }
-            appendTreatment={
-              treatmentSystems.append as unknown as UseFieldArrayAppend<
-                WastewaterReportValues,
-                'treatmentSystems'
-              >
-            }
+            appendPollutant={pollutants.append}
+            appendProcess={processRows.append}
+            appendTreatment={treatmentSystems.append}
             pollutantFields={pollutants.fields}
-            processColumns="basic"
             processFields={processRows.fields}
             processIntro={
               <div className="space-y-4">
@@ -234,9 +214,7 @@ export function Step3WastewaterReuse() {
               </div>
             }
             processSummary={`Tổng: ${processShare}% (${wastewaterFlow ?? 0} m³/ngày)`}
-            register={
-              form.register as unknown as UseFormRegister<WastewaterReportValues>
-            }
+            register={form.register}
             removePollutant={pollutants.remove}
             removeProcess={processRows.remove}
             removeTreatment={treatmentSystems.remove}

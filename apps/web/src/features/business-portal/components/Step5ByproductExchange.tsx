@@ -39,8 +39,8 @@ const DEFAULT_VALUES: ByproductExchangeReportValues = {
       name: 'Công ty TNHH Cơ Khí Hoà Khánh',
       industry: 'Gia công cơ khí chính xác',
       volume: '14.5 tấn',
-      frequency: 'Định kỳ hàng tuần',
-      exchangeType: 'Mua bán thương mại',
+      frequency: 'weekly',
+      exchangeType: 'commercial',
     },
   ],
   demandRows: [
@@ -126,7 +126,6 @@ export function Step5ByproductExchange() {
               demandFields={demands.fields}
               register={form.register}
               removeDemand={demands.remove}
-              showTitle={false}
             />
           </ReportSection>
           <ReportSection title="3. Đánh giá trở ngại & rào cản">

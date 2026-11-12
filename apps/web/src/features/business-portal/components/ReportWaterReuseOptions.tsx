@@ -4,11 +4,11 @@ import { useFormContext, useFormState, useWatch } from 'react-hook-form';
 
 import { Input } from '@/components/ui/input';
 
-import type { WaterReuseReportValues } from '../schemas/report-step-water-reuse';
+import type { Step3WastewaterReuseValues } from '../schemas/step3-wastewater-reuse';
 import { ReportCheckboxGroup, ReportRadioGroup } from './ReportFormPrimitives';
 import { ReportNumberField } from './ReportNumberField';
 
-type QualityStandard = WaterReuseReportValues['qualityStandards'][number];
+type QualityStandard = Step3WastewaterReuseValues['qualityStandards'][number];
 
 const PURPOSE_OPTIONS = [
   { label: 'Vệ sinh sàn xưởng & rửa bãi', value: 'floor_cleaning' },
@@ -83,7 +83,7 @@ const OBSTACLE_OPTIONS = [
 
 export function ReportWaterReuseOptions() {
   const { control, register, setValue } =
-    useFormContext<WaterReuseReportValues>();
+    useFormContext<Step3WastewaterReuseValues>();
   const { errors } = useFormState({ control });
   const [purposes, qualityStandards, pilotReadiness, obstacles] = useWatch({
     control,
@@ -92,7 +92,7 @@ export function ReportWaterReuseOptions() {
 
   return (
     <div className="space-y-7">
-      <ReportNumberField<WaterReuseReportValues>
+      <ReportNumberField<Step3WastewaterReuseValues>
         inputClassName="max-w-[340px]"
         label="Lưu lượng mong muốn tái sử dụng (ước tính)"
         name="reuseVolume"
@@ -106,7 +106,7 @@ export function ReportWaterReuseOptions() {
         onChange={(value) =>
           setValue(
             'reusePurposes',
-            value as WaterReuseReportValues['reusePurposes'],
+            value as Step3WastewaterReuseValues['reusePurposes'],
             { shouldValidate: true },
           )
         }
@@ -133,7 +133,7 @@ export function ReportWaterReuseOptions() {
         onChange={(value) =>
           setValue(
             'qualityStandards',
-            value as WaterReuseReportValues['qualityStandards'],
+            value as Step3WastewaterReuseValues['qualityStandards'],
             { shouldValidate: true },
           )
         }
@@ -153,7 +153,7 @@ export function ReportWaterReuseOptions() {
         value={qualityStandards}
       />
 
-      <ReportNumberField<WaterReuseReportValues>
+      <ReportNumberField<Step3WastewaterReuseValues>
         inputClassName="max-w-[224px]"
         label="Chi phí tối đa DN chấp nhận chi trả cho nước tái sử dụng"
         name="maxReuseCost"
@@ -168,7 +168,7 @@ export function ReportWaterReuseOptions() {
           onChange={(value) =>
             setValue(
               'pilotReadiness',
-              value as WaterReuseReportValues['pilotReadiness'],
+              value as Step3WastewaterReuseValues['pilotReadiness'],
             )
           }
           options={READINESS_OPTIONS}
@@ -185,7 +185,7 @@ export function ReportWaterReuseOptions() {
               onChange={(value) =>
                 setValue(
                   'obstacles',
-                  value as WaterReuseReportValues['obstacles'],
+                  value as Step3WastewaterReuseValues['obstacles'],
                 )
               }
               options={OBSTACLE_OPTIONS}

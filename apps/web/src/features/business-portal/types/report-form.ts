@@ -9,5 +9,4 @@ export type ReportFormShellProps = {
   completedSteps: readonly ReportingStepKey[];
   children: ReactNode;
   alert?: ReactNode;
-  footer?: ReactNode;
 };

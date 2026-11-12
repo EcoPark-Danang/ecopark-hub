@@ -10,7 +10,6 @@ export function ReportFormShell({
   completedSteps,
   alert,
   children,
-  footer,
 }: ReportFormShellProps) {
   return (
     <main className="report-form-shell min-h-screen overflow-x-hidden bg-[#f0f2f5] px-4 py-8 text-slate-800 antialiased sm:px-6 lg:px-8">
@@ -28,11 +27,6 @@ export function ReportFormShell({
           />
           {alert}
           {children}
-          {footer ? (
-            <footer className="border-t border-slate-200/80 pt-8">
-              {footer}
-            </footer>
-          ) : null}
         </section>
       </div>
     </main>

@@ -1,7 +1,5 @@
 import { z } from 'zod';
 
-import { solidWasteReportSchema } from '@/features/business-portal/schemas/report-step-solid-waste';
-
 export const ORDINARY_WASTE_GROUPS = [
   { key: 'organic', label: 'Nhóm Hữu cơ' },
   { key: 'recyclable', label: 'Nhóm tái chế' },
@@ -12,26 +10,44 @@ export const ORDINARY_WASTE_GROUPS = [
 export type OrdinaryWasteGroupKey =
   (typeof ORDINARY_WASTE_GROUPS)[number]['key'];
 
-const ordinaryGroup = z.object({
-  rows: z.array(
-    z.object({
-      category: z.string().min(1),
-      amount: z.number().nonnegative(),
-      handling: z.string(),
-    }),
-  ),
+const wasteRow = z.object({
+  category: z.string().min(1),
+  amount: z.number().nonnegative(),
+  handling: z.string(),
 });
 
-export const step4SolidWasteSchema = solidWasteReportSchema
-  .omit({ ordinaryRows: true, ordinaryArea: true, hazardousArea: true })
-  .extend({
-    storageArea: z.number().nonnegative(),
-    ordinaryGroups: z.object({
-      organic: ordinaryGroup,
-      recyclable: ordinaryGroup,
-      productionScrap: ordinaryGroup,
-      other: ordinaryGroup,
-    }),
-  });
+const ordinaryGroup = z.object({
+  rows: z.array(wasteRow),
+});
+
+export const step4SolidWasteSchema = z.object({
+  ordinaryWaste: z.number().nonnegative(),
+  hazardousWaste: z.number().nonnegative(),
+  byproductWaste: z.number().nonnegative(),
+  ordinaryGroups: z.object({
+    organic: ordinaryGroup,
+    recyclable: ordinaryGroup,
+    productionScrap: ordinaryGroup,
+    other: ordinaryGroup,
+  }),
+  hazardousRows: z.array(wasteRow).min(1),
+  storageArea: z.number().nonnegative(),
+  equipment: z
+    .array(
+      z.object({
+        name: z.string().min(1),
+        ordinaryCount: z.number().nonnegative(),
+        hazardousCount: z.number().nonnegative(),
+        note: z.string(),
+      }),
+    )
+    .min(1),
+  ordinaryContract: z.enum(['signed', 'not_signed']),
+  ordinaryCollector: z.string(),
+  ordinaryFrequency: z.string(),
+  hazardousContract: z.enum(['signed', 'not_signed']),
+  hazardousCollector: z.string(),
+  hazardousFrequency: z.string(),
+});
 
 export type Step4SolidWasteValues = z.infer<typeof step4SolidWasteSchema>;

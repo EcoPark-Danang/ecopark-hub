@@ -4,11 +4,10 @@ export const emissionsReportSchema = z
   .object({
     hasEmission: z.enum(['yes', 'no']),
     emissionSources: z.array(
-      z.enum(['boiler', 'generator', 'coating', 'chemical', 'other']),
+      z.enum(['boiler', 'fuel_combustion', 'coating', 'chemical', 'other']),
     ),
     otherSource: z.string(),
     totalFlow: z.string(),
-    stackCount: z.number().nonnegative().optional(),
     pollutants: z
       .array(
         z.object({
@@ -18,21 +17,17 @@ export const emissionsReportSchema = z
         }),
       )
       .min(1),
-    treatmentStatus: z.enum(['has_system', 'direct', 'not_applicable']),
+    treatmentStatus: z.enum(['has_system', 'direct']),
     treatmentTechnology: z.string(),
     treatmentEfficiency: z.number().min(0).max(100).optional(),
     treatmentCost: z.number().nonnegative().optional(),
-    ghgStatus: z.enum(['done', 'in_progress', 'no']),
+    ghgStatus: z.enum(['done', 'no']),
     ghgTotal: z.string(),
-    scope1: z.string().optional(),
-    scope2: z.string().optional(),
     solutions: z.array(
       z.enum([
-        'energy',
-        'heat',
-        'solar',
-        'biomass',
-        'combustion',
+        'energy_saving',
+        'heat_reuse',
+        'renewable_energy',
         'gas_recovery',
         'other',
         'none',
@@ -40,7 +35,6 @@ export const emissionsReportSchema = z
     ),
     otherSolution: z.string(),
     reductionPotential: z.number().min(0).max(100).optional(),
-    expectedReduction: z.string().optional(),
   })
   .superRefine((values, context) => {
     if (

@@ -4,7 +4,11 @@ import type {
   UseFormRegister,
 } from 'react-hook-form';
 
-import type { ByproductExchangeReportValues } from '../schemas/report-step-byproduct-exchange';
+import {
+  type ByproductExchangeReportValues,
+  EXCHANGE_FREQUENCY_OPTIONS,
+  EXCHANGE_TYPE_OPTIONS,
+} from '../schemas/report-step-byproduct-exchange';
 import { ReportTableHead } from './ReportTableHead';
 
 type Register = UseFormRegister<ByproductExchangeReportValues>;
@@ -36,8 +40,8 @@ export function ReportExchangePartnersTable({
               name: '',
               industry: '',
               volume: '',
-              frequency: 'Định kỳ hàng tháng',
-              exchangeType: 'Mua bán thương mại',
+              frequency: 'monthly',
+              exchangeType: 'commercial',
             })
           }
           type="button"
@@ -80,19 +84,21 @@ export function ReportExchangePartnersTable({
               className="rounded border px-2.5 py-1.5"
               {...register(`exchangePartners.${index}.frequency`)}
             >
-              <option>Định kỳ hàng tuần</option>
-              <option>Định kỳ hàng tháng</option>
-              <option>Theo đợt sản xuất</option>
-              <option>Không cố định</option>
+              {EXCHANGE_FREQUENCY_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
             </select>
             <select
               className="rounded border px-2.5 py-1.5 sm:col-span-2"
               {...register(`exchangePartners.${index}.exchangeType`)}
             >
-              <option>Mua bán thương mại</option>
-              <option>Miễn phí (cho tặng)</option>
-              <option>Hỗ trợ cước</option>
-              <option>Trao đổi bù trừ</option>
+              {EXCHANGE_TYPE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
             </select>
           </div>
         </div>
@@ -106,7 +112,6 @@ export function ReportDemandTable({
   demandFields,
   appendDemand,
   removeDemand,
-  showTitle = true,
 }: {
   register: Register;
   demandFields: readonly { id: string }[];
@@ -115,18 +120,10 @@ export function ReportDemandTable({
     'demandRows'
   >;
   removeDemand: UseFieldArrayRemove;
-  showTitle?: boolean;
 }) {
   return (
     <section className="space-y-3">
-      <div
-        className={`flex items-center ${showTitle ? 'justify-between' : 'justify-end'}`}
-      >
-        {showTitle ? (
-          <h3 className="text-sm font-semibold text-slate-800">
-            Nhu cầu nhận nguyên liệu thứ cấp của DN
-          </h3>
-        ) : null}
+      <div className="flex items-center justify-end">
         <button
           className="text-sm font-medium text-emerald-700"
           onClick={() =>

@@ -32,7 +32,7 @@ import { ReportTextField } from './ReportTextField';
 
 const DEFAULT_VALUES: EmissionsReportValues = {
   hasEmission: 'yes',
-  emissionSources: ['boiler', 'generator'],
+  emissionSources: ['boiler', 'fuel_combustion'],
   otherSource: '',
   totalFlow: '32,500',
   pollutants: [
@@ -54,7 +54,7 @@ const DEFAULT_VALUES: EmissionsReportValues = {
   treatmentCost: 38.5,
   ghgStatus: 'done',
   ghgTotal: '4,120.5',
-  solutions: ['energy', 'heat', 'solar'],
+  solutions: ['energy_saving', 'heat_reuse', 'renewable_energy'],
   otherSolution: '',
   reductionPotential: 15.5,
 };
@@ -126,7 +126,7 @@ export function Step6Emissions() {
               }}
               options={[
                 { label: 'Lò hơi', value: 'boiler' },
-                { label: 'Đốt nhiên liệu', value: 'generator' },
+                { label: 'Đốt nhiên liệu', value: 'fuel_combustion' },
                 { label: 'Sơn/phun phủ', value: 'coating' },
                 { label: 'Sản xuất hóa chất', value: 'chemical' },
                 { label: 'Nguồn khác', value: 'other' },
@@ -244,9 +244,9 @@ export function Step6Emissions() {
                 }
               }}
               options={[
-                { label: 'Tiết kiệm năng lượng', value: 'energy' },
-                { label: 'Tái sử dụng nhiệt', value: 'heat' },
-                { label: 'Năng lượng tái tạo', value: 'solar' },
+                { label: 'Tiết kiệm năng lượng', value: 'energy_saving' },
+                { label: 'Tái sử dụng nhiệt', value: 'heat_reuse' },
+                { label: 'Năng lượng tái tạo', value: 'renewable_energy' },
                 { label: 'Thu hồi khí', value: 'gas_recovery' },
                 { label: 'Khác', value: 'other' },
                 { label: 'Chưa thực hiện', value: 'none' },

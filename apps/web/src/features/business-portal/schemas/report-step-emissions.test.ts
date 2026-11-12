@@ -14,12 +14,9 @@ const validValues = {
   treatmentCost: 1,
   ghgStatus: 'done',
   ghgTotal: '1',
-  scope1: '1',
-  scope2: '1',
   solutions: [],
   otherSolution: '',
   reductionPotential: 10,
-  expectedReduction: '1',
 };
 
 describe('emissionsReportSchema', () => {
@@ -64,27 +61,32 @@ describe('emissionsReportSchema', () => {
   });
 
   it('rejects an efficiency outside the percentage range', () => {
-    expect(() =>
-      emissionsReportSchema.parse({
-        hasEmission: 'yes',
-        emissionSources: ['boiler'],
-        otherSource: '',
-        totalFlow: '1',
-        stackCount: 1,
-        pollutants: [{ parameter: 'TSP', concentration: '1', standard: '200' }],
-        treatmentStatus: 'has_system',
-        treatmentTechnology: '',
+    expect(
+      emissionsReportSchema.safeParse({
+        ...validValues,
         treatmentEfficiency: 120,
-        treatmentCost: 1,
-        ghgStatus: 'done',
-        ghgTotal: '1',
-        scope1: '1',
-        scope2: '1',
-        solutions: [],
-        otherSolution: '',
-        reductionPotential: 10,
-        expectedReduction: '1',
-      }),
-    ).toThrow();
+      }).success,
+    ).toBe(false);
+  });
+
+  it('rejects legacy option codes from the removed 9-step form', () => {
+    expect(
+      emissionsReportSchema.safeParse({
+        ...validValues,
+        emissionSources: ['generator'],
+      }).success,
+    ).toBe(false);
+    expect(
+      emissionsReportSchema.safeParse({
+        ...validValues,
+        solutions: ['biomass'],
+      }).success,
+    ).toBe(false);
+    expect(
+      emissionsReportSchema.safeParse({
+        ...validValues,
+        ghgStatus: 'in_progress',
+      }).success,
+    ).toBe(false);
   });
 });

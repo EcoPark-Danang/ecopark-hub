@@ -6,7 +6,7 @@ import type {
   UseFormRegister,
 } from 'react-hook-form';
 
-import type { WastewaterReportValues } from '../schemas/report-step-wastewater';
+import type { Step3WastewaterReuseValues } from '../schemas/step3-wastewater-reuse';
 import { ReportSubsection } from './ReportFormPrimitives';
 import { ReportWastewaterPollutantTable } from './ReportWastewaterPollutantTable';
 import { ReportWastewaterProcessTable } from './ReportWastewaterProcessTable';
@@ -23,13 +23,11 @@ export function ReportWastewaterTables({
   removeTreatment,
   appendPollutant,
   removePollutant,
-  processColumns,
   processIntro,
   processSummary,
   treatmentIntro,
   treatmentSummary,
 }: {
-  processColumns?: 'full' | 'basic' | undefined;
   processIntro?: ReactNode;
   processSummary?: ReactNode;
   treatmentIntro?: ReactNode;
@@ -41,15 +39,18 @@ export function ReportWastewaterTables({
   pollutantFields: Parameters<
     typeof ReportWastewaterPollutantTable
   >[0]['fields'];
-  register: UseFormRegister<WastewaterReportValues>;
-  appendProcess: UseFieldArrayAppend<WastewaterReportValues, 'processRows'>;
+  register: UseFormRegister<Step3WastewaterReuseValues>;
+  appendProcess: UseFieldArrayAppend<Step3WastewaterReuseValues, 'processRows'>;
   removeProcess: UseFieldArrayRemove;
   appendTreatment: UseFieldArrayAppend<
-    WastewaterReportValues,
+    Step3WastewaterReuseValues,
     'treatmentSystems'
   >;
   removeTreatment: UseFieldArrayRemove;
-  appendPollutant: UseFieldArrayAppend<WastewaterReportValues, 'pollutants'>;
+  appendPollutant: UseFieldArrayAppend<
+    Step3WastewaterReuseValues,
+    'pollutants'
+  >;
   removePollutant: UseFieldArrayRemove;
 }) {
   return (
@@ -61,7 +62,6 @@ export function ReportWastewaterTables({
         {processIntro}
         <ReportWastewaterProcessTable
           append={appendProcess}
-          columns={processColumns}
           fields={processFields}
           register={register}
           remove={removeProcess}

@@ -4,13 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { ReportFormShell } from './ReportFormShell';
 
 describe('ReportFormShell', () => {
-  it('renders the shared title, progress, slots, and footer once', () => {
+  it('renders the shared title, progress, and content once', () => {
     render(
       <ReportFormShell
         completedSteps={['general-production']}
         currentStep="environment-eco-industrial"
         description="Mô tả biểu mẫu"
-        footer={<p>Hướng dẫn kiểm tra</p>}
         title="Báo cáo kiểm kê"
       >
         <div>Form content</div>
@@ -22,7 +21,6 @@ describe('ReportFormShell', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Mô tả biểu mẫu')).toBeInTheDocument();
     expect(screen.getByText('Form content')).toBeInTheDocument();
-    expect(screen.getByText('Hướng dẫn kiểm tra')).toBeInTheDocument();
     expect(
       screen.getAllByRole('navigation', { name: 'Tiến trình biểu mẫu' }),
     ).toHaveLength(1);
