@@ -10,6 +10,7 @@ import {
   useWatch,
 } from 'react-hook-form';
 
+import { Input } from '@/components/ui/input';
 import { ReportEmissionsTable } from '@/features/business-portal/components/ReportEmissionsTable';
 import {
   ReportActionBar,
@@ -34,7 +35,6 @@ const DEFAULT_VALUES: EmissionsReportValues = {
   emissionSources: ['boiler', 'generator'],
   otherSource: '',
   totalFlow: '32,500',
-  stackCount: 2,
   pollutants: [
     { parameter: 'Bụi tổng (TSP)', concentration: '68.4', standard: '200' },
     {
@@ -54,12 +54,9 @@ const DEFAULT_VALUES: EmissionsReportValues = {
   treatmentCost: 38.5,
   ghgStatus: 'done',
   ghgTotal: '4,120.5',
-  scope1: '2,480.0',
-  scope2: '1,640.5',
   solutions: ['energy', 'heat', 'solar'],
   otherSolution: '',
   reductionPotential: 15.5,
-  expectedReduction: '638.7',
 };
 
 export function Step6Emissions() {
@@ -120,34 +117,37 @@ export function Step6Emissions() {
             />
             <ReportCheckboxGroup
               label="Nguồn phát sinh khí thải thực tế tại nhà máy"
-              onChange={(value) =>
-                form.setValue(
-                  'emissionSources',
-                  value as EmissionsReportValues['emissionSources'],
-                )
-              }
+              onChange={(value) => {
+                const next = value as EmissionsReportValues['emissionSources'];
+                form.setValue('emissionSources', next);
+                if (!next.includes('other')) {
+                  form.setValue('otherSource', '');
+                }
+              }}
               options={[
-                { label: 'Lò hơi công nghiệp', value: 'boiler' },
-                { label: 'Máy phát điện dự phòng', value: 'generator' },
-                { label: 'Dây chuyền sơn / phun phủ', value: 'coating' },
-                { label: 'Pha chế hóa chất / dung môi', value: 'chemical' },
+                { label: 'Lò hơi', value: 'boiler' },
+                { label: 'Đốt nhiên liệu', value: 'generator' },
+                { label: 'Sơn/phun phủ', value: 'coating' },
+                { label: 'Sản xuất hóa chất', value: 'chemical' },
                 { label: 'Nguồn khác', value: 'other' },
               ]}
+              renderAddon={(value) =>
+                value === 'other' ? (
+                  <Input
+                    aria-label="Nguồn phát sinh khác"
+                    className="h-8 flex-1"
+                    placeholder="Ghi rõ nguồn khác..."
+                    {...form.register('otherSource')}
+                  />
+                ) : null
+              }
               value={sources}
             />
             <div className="grid gap-4 sm:grid-cols-2">
               <ReportTextField<EmissionsReportValues>
-                label="Nguồn phát sinh khác"
-                name="otherSource"
-              />
-              <ReportTextField<EmissionsReportValues>
                 label="Ước tính lưu lượng khí thải tổng"
                 name="totalFlow"
-              />
-              <ReportNumberField<EmissionsReportValues>
-                label="Số lượng ống khói / điểm xả"
-                name="stackCount"
-                unit="Ống"
+                unit="Nm³/h"
               />
             </div>
           </ReportSection>
@@ -161,105 +161,117 @@ export function Step6Emissions() {
             <ReportRadioGroup
               label="Doanh nghiệp đã đầu tư hệ thống xử lý khí thải chuyên dụng chưa?"
               name="treatmentStatus"
-              onChange={(value) =>
-                form.setValue(
-                  'treatmentStatus',
-                  value as EmissionsReportValues['treatmentStatus'],
-                )
-              }
+              onChange={(value) => {
+                const next = value as EmissionsReportValues['treatmentStatus'];
+                form.setValue('treatmentStatus', next);
+                if (next !== 'has_system') {
+                  form.setValue('treatmentTechnology', '');
+                  form.setValue('treatmentEfficiency', undefined);
+                  form.setValue('treatmentCost', undefined);
+                  form.clearErrors(['treatmentEfficiency', 'treatmentCost']);
+                }
+              }}
               options={[
-                { label: 'Có hệ thống xử lý', value: 'has_system' },
-                { label: 'Chưa có / xả trực tiếp', value: 'direct' },
-                { label: 'Không áp dụng', value: 'not_applicable' },
+                { label: 'Có', value: 'has_system' },
+                { label: 'Không', value: 'direct' },
               ]}
               required
               value={treatmentStatus}
             />
-            <div className="grid gap-4 sm:grid-cols-3">
-              <ReportTextField<EmissionsReportValues>
-                label="Công nghệ áp dụng"
-                name="treatmentTechnology"
-              />
-              <ReportNumberField<EmissionsReportValues>
-                label="Hiệu suất ước tính"
-                name="treatmentEfficiency"
-                unit="%"
-              />
-              <ReportNumberField<EmissionsReportValues>
-                label="Chi phí vận hành"
-                name="treatmentCost"
-                unit="tr.đ/tháng"
-              />
-            </div>
+            {treatmentStatus === 'has_system' ? (
+              <div className="grid gap-4 sm:grid-cols-3">
+                <ReportTextField<EmissionsReportValues>
+                  label="Công nghệ áp dụng"
+                  name="treatmentTechnology"
+                />
+                <ReportNumberField<EmissionsReportValues>
+                  label="Hiệu suất ước tính"
+                  name="treatmentEfficiency"
+                  unit="%"
+                />
+                <ReportNumberField<EmissionsReportValues>
+                  label="Chi phí vận hành"
+                  name="treatmentCost"
+                  unit="tr.đ/tháng"
+                />
+              </div>
+            ) : null}
             <ReportRadioGroup
-              label="Doanh nghiệp đã tính toán phát thải khí nhà kính (tCO₂e) chưa?"
+              label="Doanh nghiệp đã tính toán phát thải khí nhà kính (tCO₂e) tương đương chưa?"
               name="ghgStatus"
-              onChange={(value) =>
-                form.setValue(
-                  'ghgStatus',
-                  value as EmissionsReportValues['ghgStatus'],
-                )
-              }
+              onChange={(value) => {
+                const next = value as EmissionsReportValues['ghgStatus'];
+                form.setValue('ghgStatus', next);
+                if (next !== 'done') {
+                  form.setValue('ghgTotal', '');
+                }
+              }}
               options={[
-                { label: 'Đã kiểm kê', value: 'done' },
-                { label: 'Đang triển khai', value: 'in_progress' },
-                { label: 'Chưa thực hiện', value: 'no' },
+                { label: 'Đã tính toán', value: 'done' },
+                { label: 'Chưa', value: 'no' },
               ]}
               required
               value={ghgStatus}
             />
-            <div className="grid gap-4 sm:grid-cols-3">
-              <ReportTextField<EmissionsReportValues>
-                label="Tổng GHG ước tính"
-                name="ghgTotal"
-              />
-              <ReportTextField<EmissionsReportValues>
-                label="Scope 1 (Trực tiếp)"
-                name="scope1"
-              />
-              <ReportTextField<EmissionsReportValues>
-                label="Scope 2 (Điện lưới)"
-                name="scope2"
-              />
-            </div>
+            {ghgStatus === 'done' ? (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <ReportTextField<EmissionsReportValues>
+                  label="Tổng ước tính"
+                  name="ghgTotal"
+                  unit=" tấn/năm"
+                />
+              </div>
+            ) : null}
           </ReportSection>
           <ReportSection title="3. Giải pháp giảm thiểu & tiềm năng giảm phát thải">
             <ReportCheckboxGroup
               label="Giải pháp đã hoặc đang áp dụng"
-              onChange={(value) =>
-                form.setValue(
-                  'solutions',
-                  value as EmissionsReportValues['solutions'],
-                )
-              }
+              onChange={(value) => {
+                const selected = value as EmissionsReportValues['solutions'];
+                const justSelectedNone =
+                  selected.includes('none') && !solutions.includes('none');
+                const next: EmissionsReportValues['solutions'] =
+                  justSelectedNone
+                    ? ['none']
+                    : selected.filter((item) => item !== 'none');
+                form.setValue('solutions', next);
+                if (next.includes('none')) {
+                  form.setValue('reductionPotential', undefined);
+                  form.clearErrors('reductionPotential');
+                }
+                if (!next.includes('other')) {
+                  form.setValue('otherSolution', '');
+                }
+              }}
               options={[
-                {
-                  label: 'Tiết kiệm năng lượng & biến tần VFD',
-                  value: 'energy',
-                },
-                { label: 'Thu hồi nhiệt thải lò hơi', value: 'heat' },
-                { label: 'Điện mặt trời áp mái', value: 'solar' },
-                { label: 'Chuyển đổi nhiên liệu Biomass', value: 'biomass' },
-                { label: 'Tối ưu hiệu suất đốt', value: 'combustion' },
-                { label: 'Giải pháp khác', value: 'other' },
+                { label: 'Tiết kiệm năng lượng', value: 'energy' },
+                { label: 'Tái sử dụng nhiệt', value: 'heat' },
+                { label: 'Năng lượng tái tạo', value: 'solar' },
+                { label: 'Thu hồi khí', value: 'gas_recovery' },
+                { label: 'Khác', value: 'other' },
+                { label: 'Chưa thực hiện', value: 'none' },
               ]}
+              renderAddon={(value) =>
+                value === 'other' ? (
+                  <Input
+                    aria-label="Giải pháp khác"
+                    className="h-8 flex-1"
+                    placeholder="Ghi rõ giải pháp khác..."
+                    {...form.register('otherSolution')}
+                  />
+                ) : null
+              }
               value={solutions}
             />
-            <ReportTextField<EmissionsReportValues>
-              label="Giải pháp khác"
-              name="otherSolution"
-            />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <ReportNumberField<EmissionsReportValues>
-                label="Tiềm năng giảm phát thải ước tính"
-                name="reductionPotential"
-                unit="% ước tính"
-              />
-              <ReportTextField<EmissionsReportValues>
-                label="Lượng phát thải kỳ vọng giảm"
-                name="expectedReduction"
-              />
-            </div>
+            {solutions.includes('none') ? null : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                <ReportNumberField<EmissionsReportValues>
+                  label="Tiềm năng giảm phát thải ước tính"
+                  name="reductionPotential"
+                  unit="% ước tính"
+                />
+              </div>
+            )}
           </ReportSection>
           <ReportActionBar
             backHref={REPORT_STEP_HREFS['byproduct-exchange'] as Route}

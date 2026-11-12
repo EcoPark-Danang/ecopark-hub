@@ -9,6 +9,7 @@ import {
   ReportFieldError,
   ReportFieldLabel,
   ReportFieldStack,
+  ReportUnitInput,
 } from './ReportFormPrimitives';
 
 export function ReportTextField<Values extends FieldValues>({
@@ -18,6 +19,7 @@ export function ReportTextField<Values extends FieldValues>({
   required = false,
   help,
   type = 'text',
+  unit,
 }: {
   name: FieldPath<Values>;
   label: string;
@@ -25,6 +27,7 @@ export function ReportTextField<Values extends FieldValues>({
   required?: boolean;
   help?: string;
   type?: 'email' | 'tel' | 'text';
+  unit?: string;
 }) {
   const { register } = useFormContext<Values>();
   const { errors } = useFormState({ name });
@@ -36,13 +39,24 @@ export function ReportTextField<Values extends FieldValues>({
       <ReportFieldLabel help={help} htmlFor={id} required={required}>
         {label}
       </ReportFieldLabel>
-      <Input
-        id={id}
-        placeholder={placeholder}
-        type={type}
-        {...register(name)}
-        aria-invalid={Boolean(error)}
-      />
+      {unit ? (
+        <ReportUnitInput
+          id={id}
+          placeholder={placeholder}
+          type={type}
+          unit={unit}
+          {...register(name)}
+          aria-invalid={Boolean(error)}
+        />
+      ) : (
+        <Input
+          id={id}
+          placeholder={placeholder}
+          type={type}
+          {...register(name)}
+          aria-invalid={Boolean(error)}
+        />
+      )}
       <ReportFieldError
         message={typeof error === 'string' ? error : undefined}
       />
