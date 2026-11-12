@@ -1,25 +1,22 @@
 'use client';
 
-import { useState } from 'react';
-
 import type { Route } from 'next';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { ChevronDown } from 'lucide-react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 
 import {
   ReportActionBar,
   ReportCheckboxGroup,
-  ReportFieldError,
   ReportFieldLabel,
   ReportFieldStack,
-  ReportFilePicker,
   ReportInfoAlert,
   ReportRadioGroup,
   ReportSection,
 } from '@/features/business-portal/components/ReportFormPrimitives';
 import { ReportStepForm } from '@/features/business-portal/components/ReportStepLayout';
-import { isAllowedReportFile } from '@/features/business-portal/report-form-helpers';
+import { ReportTextField } from '@/features/business-portal/components/ReportTextField';
 
 import { useReportActions } from '../hooks/useReportActions';
 import { REPORT_STEP_HREFS } from '../report-form-helpers';
@@ -32,11 +29,11 @@ import { ReportFormShell } from './ReportFormShell';
 const DEFAULT_VALUES: Step2EnvEcoIndustrialValues = {
   environmentalDocument: 'da_co',
   environmentalPermit: 'da_cap',
-  permitCode: '',
   iso14001: 'da_chung_nhan',
   cleanProduction: 'da_trien_khai',
   regularMonitoring: 'co',
   monitoringFrequency: '6m',
+  monitoringParameters: '',
   automaticConnection: 'co',
   eipKnowledge: 'well_known',
   leadershipInterest: 'high',
@@ -46,8 +43,6 @@ const DEFAULT_VALUES: Step2EnvEcoIndustrialValues = {
 };
 
 export function Step2EnvEcoIndustrial() {
-  const [file, setFile] = useState<File>();
-  const [fileError, setFileError] = useState<string>();
   const { continueToNextStep, isPending } = useReportActions(
     REPORT_STEP_HREFS['wastewater-reuse'],
   );
@@ -91,17 +86,6 @@ export function Step2EnvEcoIndustrial() {
   });
   const supportNeeds =
     useWatch({ control: form.control, name: 'supportNeeds' }) ?? [];
-
-  const selectFile = (nextFile: File | undefined) => {
-    setFileError(undefined);
-    if (!nextFile) return;
-    if (!isAllowedReportFile(nextFile)) {
-      setFile(undefined);
-      setFileError('Định dạng tệp không được hỗ trợ hoặc vượt quá 25MB');
-      return;
-    }
-    setFile(nextFile);
-  };
 
   return (
     <ReportFormShell
@@ -156,28 +140,6 @@ export function Step2EnvEcoIndustrial() {
               required
               value={environmentalPermit}
             />
-            <ReportFieldStack>
-              <ReportFieldLabel htmlFor="report-permitCode">
-                Số/mã giấy phép môi trường (nếu có)
-              </ReportFieldLabel>
-              <input
-                className="h-10 w-full rounded-md border border-input bg-muted/40 px-3.5 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                id="report-permitCode"
-                placeholder="Nhập số/mã giấy phép môi trường (nếu có)"
-                {...form.register('permitCode')}
-              />
-            </ReportFieldStack>
-            <div className="space-y-2">
-              <ReportFieldLabel>
-                Đính kèm tệp hồ sơ pháp lý (Quyết định phê duyệt / GPMT)
-              </ReportFieldLabel>
-              <ReportFilePicker
-                file={file}
-                onFileChange={selectFile}
-                onRemove={() => setFile(undefined)}
-              />
-              <ReportFieldError message={fileError} />
-            </div>
           </ReportSection>
 
           <ReportSection title="2. Chứng nhận & Sản xuất sạch hơn">
@@ -233,23 +195,38 @@ export function Step2EnvEcoIndustrial() {
               required
               value={regularMonitoring}
             />
-            <ReportFieldStack>
-              <ReportFieldLabel htmlFor="report-monitoringFrequency">
-                Tần suất quan trắc định kỳ
-              </ReportFieldLabel>
-              <select
-                className="h-10 w-full rounded-md border border-input bg-background px-3.5 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                id="report-monitoringFrequency"
-                {...form.register('monitoringFrequency')}
-              >
-                <option value="3m">
-                  3 tháng / lần (Quy chuẩn thông thường)
-                </option>
-                <option value="6m">6 tháng / lần</option>
-                <option value="12m">1 năm / lần</option>
-                <option value="other">Tần suất đặc thù khác</option>
-              </select>
-            </ReportFieldStack>
+            {regularMonitoring === 'co' ? (
+              <div className="space-y-4 pl-6">
+                <ReportFieldStack>
+                  <ReportFieldLabel htmlFor="report-monitoringFrequency">
+                    Tần suất quan trắc định kỳ
+                  </ReportFieldLabel>
+                  <div className="relative">
+                    <select
+                      className="h-10 w-full appearance-none rounded-md border border-input bg-background pl-3.5 pr-10 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                      id="report-monitoringFrequency"
+                      {...form.register('monitoringFrequency')}
+                    >
+                      <option value="3m">
+                        3 tháng / lần (Quy chuẩn thông thường)
+                      </option>
+                      <option value="6m">6 tháng / lần</option>
+                      <option value="12m">1 năm / lần</option>
+                      <option value="other">Tần suất đặc thù khác</option>
+                    </select>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                    />
+                  </div>
+                </ReportFieldStack>
+                <ReportTextField<Step2EnvEcoIndustrialValues>
+                  label="Các thông số quan trắc"
+                  name="monitoringParameters"
+                  placeholder="VD: pH, COD, BOD₅, TSS, Amoni, bụi, SO₂, NOx..."
+                />
+              </div>
+            ) : null}
             <ReportRadioGroup
               label="Kết quả quan trắc có kết nối dữ liệu tự động với KCN không?"
               name="automaticConnection"
@@ -268,7 +245,7 @@ export function Step2EnvEcoIndustrial() {
             />
           </ReportSection>
 
-          <ReportSection title="4. Nhận thức & Mức độ quan tâm">
+          <ReportSection title="4. Nhận thức, Mức độ quan tâm & Sẵn sàng tham gia">
             <ReportRadioGroup
               help="Định nghĩa theo Điều 32 Nghị định 35/2022/NĐ-CP."
               label="Doanh nghiệp đã biết hoặc tiếp cận thông tin về mô hình KCN sinh thái chưa?"
@@ -304,9 +281,6 @@ export function Step2EnvEcoIndustrial() {
               required
               value={leadershipInterest}
             />
-          </ReportSection>
-
-          <ReportSection title="5. Sẵn sàng tham gia">
             <ReportRadioGroup
               label="DN có sẵn sàng tham gia quản lý và chuyển đổi theo mô hình KCN sinh thái không?"
               name="readinessJoin"
@@ -324,7 +298,7 @@ export function Step2EnvEcoIndustrial() {
               value={readinessJoin}
             />
             {readinessJoin === 'no' ? (
-              <ReportFieldStack>
+              <ReportFieldStack className="pl-6">
                 <ReportFieldLabel htmlFor="report-readinessReason">
                   Lý do chưa thể tham gia
                 </ReportFieldLabel>
@@ -336,34 +310,31 @@ export function Step2EnvEcoIndustrial() {
                 />
               </ReportFieldStack>
             ) : null}
-            <ReportCheckboxGroup
-              label="Nếu CÓ: DN cần cơ quan chức năng hỗ trợ những hạng mục nào?"
-              onChange={(nextValue) =>
-                form.setValue(
-                  'supportNeeds',
-                  nextValue as Step2EnvEcoIndustrialValues['supportNeeds'],
-                )
-              }
-              options={[
-                {
-                  label: 'Hỗ trợ Tài chính & Vốn vay ưu đãi',
-                  value: 'finance',
-                },
-                {
-                  label: 'Hỗ trợ Công nghệ & Kỹ thuật RECP',
-                  value: 'technology',
-                },
-                { label: 'Cơ chế & Pháp lý thử nghiệm', value: 'policy' },
-                {
-                  label: 'Đào tạo nhân lực & Kiểm kê phát thải',
-                  value: 'training',
-                },
-              ]}
-              value={supportNeeds}
-            />
-            <ReportFieldError
-              message={form.formState.errors.supportNeeds?.message}
-            />
+            {readinessJoin === 'yes' ? (
+              <div className="pl-6">
+                <ReportCheckboxGroup
+                  label="Nếu CÓ: DN cần cơ quan chức năng hỗ trợ những hạng mục nào? (Không bắt buộc)"
+                  onChange={(nextValue) =>
+                    form.setValue(
+                      'supportNeeds',
+                      nextValue as Step2EnvEcoIndustrialValues['supportNeeds'],
+                    )
+                  }
+                  options={[
+                    {
+                      label: 'Hỗ trợ Tài chính & Vốn vay ưu đãi',
+                      value: 'finance',
+                    },
+                    {
+                      label: 'Hỗ trợ Công nghệ & Kỹ thuật RECP',
+                      value: 'technology',
+                    },
+                    { label: 'Cơ chế & Pháp lý thử nghiệm', value: 'policy' },
+                  ]}
+                  value={supportNeeds}
+                />
+              </div>
+            ) : null}
           </ReportSection>
 
           <ReportActionBar
