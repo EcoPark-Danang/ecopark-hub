@@ -7,8 +7,8 @@ describe('ReportFormShell', () => {
   it('renders the shared title, progress, slots, and footer once', () => {
     render(
       <ReportFormShell
-        completedSteps={['general']}
-        currentStep="materials"
+        completedSteps={['general-production']}
+        currentStep="environment-eco-industrial"
         description="Mô tả biểu mẫu"
         footer={<p>Hướng dẫn kiểm tra</p>}
         title="Báo cáo kiểm kê"

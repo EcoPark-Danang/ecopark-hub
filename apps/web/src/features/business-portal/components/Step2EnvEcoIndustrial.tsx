@@ -6,6 +6,12 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { ChevronDown } from 'lucide-react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 
+import { useReportActions } from '../hooks/useReportActions';
+import { REPORT_STEP_HREFS } from '../report-form-helpers';
+import {
+  type Step2EnvEcoIndustrialValues,
+  step2EnvEcoIndustrialSchema,
+} from '../schemas/step2-env-eco-industrial';
 import {
   ReportActionBar,
   ReportCheckboxGroup,
@@ -14,17 +20,10 @@ import {
   ReportInfoAlert,
   ReportRadioGroup,
   ReportSection,
-} from '@/features/business-portal/components/ReportFormPrimitives';
-import { ReportStepForm } from '@/features/business-portal/components/ReportStepLayout';
-import { ReportTextField } from '@/features/business-portal/components/ReportTextField';
-
-import { useReportActions } from '../hooks/useReportActions';
-import { REPORT_STEP_HREFS } from '../report-form-helpers';
-import {
-  type Step2EnvEcoIndustrialValues,
-  step2EnvEcoIndustrialSchema,
-} from '../schemas/step2-env-eco-industrial';
+} from './ReportFormPrimitives';
 import { ReportFormShell } from './ReportFormShell';
+import { ReportStepForm } from './ReportStepLayout';
+import { ReportTextField } from './ReportTextField';
 
 const DEFAULT_VALUES: Step2EnvEcoIndustrialValues = {
   environmentalDocument: 'da_co',

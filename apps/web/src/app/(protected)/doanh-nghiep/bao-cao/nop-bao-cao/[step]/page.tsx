@@ -5,15 +5,12 @@ import { notFound } from 'next/navigation';
 
 import {
   REPORTING_STEPS,
-  ReportByproductExchangeStep,
-  ReportEcoIndustrialStep,
-  ReportEmissionsStep,
-  ReportEnvironmentalStep,
-  ReportGeneralStep,
-  ReportProductionEnergyStep,
-  ReportSolidWasteStep,
-  ReportWastewaterStep,
-  ReportWaterReuseStep,
+  Step1GeneralProduction,
+  Step2EnvEcoIndustrial,
+  Step3WastewaterReuse,
+  Step4SolidWaste,
+  Step5ByproductExchange,
+  Step6Emissions,
 } from '@/features/business-portal';
 import { ModulePlaceholder } from '@/features/navigation';
 
@@ -45,40 +42,28 @@ export default function ReportingStepPage({
           notFound();
         }
 
-        if (reportingStep.key === 'general') {
-          return <ReportGeneralStep />;
+        if (reportingStep.key === 'general-production') {
+          return <Step1GeneralProduction />;
         }
 
-        if (reportingStep.key === 'materials') {
-          return <ReportProductionEnergyStep />;
+        if (reportingStep.key === 'environment-eco-industrial') {
+          return <Step2EnvEcoIndustrial />;
         }
 
-        if (reportingStep.key === 'energy') {
-          return <ReportEnvironmentalStep />;
+        if (reportingStep.key === 'wastewater-reuse') {
+          return <Step3WastewaterReuse />;
         }
 
-        if (reportingStep.key === 'water') {
-          return <ReportEcoIndustrialStep />;
+        if (reportingStep.key === 'solid-waste') {
+          return <Step4SolidWaste />;
         }
 
-        if (reportingStep.key === 'wastewater') {
-          return <ReportWastewaterStep />;
+        if (reportingStep.key === 'byproduct-exchange') {
+          return <Step5ByproductExchange />;
         }
 
         if (reportingStep.key === 'emissions') {
-          return <ReportWaterReuseStep />;
-        }
-
-        if (reportingStep.key === 'waste') {
-          return <ReportSolidWasteStep />;
-        }
-
-        if (reportingStep.key === 'compliance') {
-          return <ReportByproductExchangeStep />;
-        }
-
-        if (reportingStep.key === 'review') {
-          return <ReportEmissionsStep />;
+          return <Step6Emissions />;
         }
 
         return (

@@ -1,15 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  ReportByproductExchangeStep,
-  ReportEcoIndustrialStep,
-  ReportEmissionsStep,
-  ReportEnvironmentalStep,
-  ReportGeneralStep,
-  ReportProductionEnergyStep,
-  ReportSolidWasteStep,
-  ReportWastewaterStep,
-  ReportWaterReuseStep,
+  Step1GeneralProduction,
+  Step2EnvEcoIndustrial,
+  Step3WastewaterReuse,
+  Step4SolidWaste,
+  Step5ByproductExchange,
+  Step6Emissions,
 } from '@/features/business-portal';
 
 import ReportingStepPage from './page';
@@ -34,40 +31,40 @@ async function resolveStep(step: string) {
 }
 
 describe('ReportingStepPage', () => {
-  it('maps the first three numeric route segments to their step forms', async () => {
-    expect(((await resolveStep('1')) as { type: unknown }).type).toBe(
-      ReportGeneralStep,
-    );
-    expect(((await resolveStep('2')) as { type: unknown }).type).toBe(
-      ReportProductionEnergyStep,
-    );
-    expect(((await resolveStep('3')) as { type: unknown }).type).toBe(
-      ReportEnvironmentalStep,
-    );
+  it('maps step 1 to the merged general + production form', async () => {
+    const content = (await resolveStep('1')) as { type: unknown };
+
+    expect(content.type).toBe(Step1GeneralProduction);
   });
 
-  it('maps steps 4 through 6 to their step forms', async () => {
-    expect(((await resolveStep('4')) as { type: unknown }).type).toBe(
-      ReportEcoIndustrialStep,
-    );
-    expect(((await resolveStep('5')) as { type: unknown }).type).toBe(
-      ReportWastewaterStep,
-    );
-    expect(((await resolveStep('6')) as { type: unknown }).type).toBe(
-      ReportWaterReuseStep,
-    );
+  it('maps step 2 to the merged environment + eco-industrial form', async () => {
+    const content = (await resolveStep('2')) as { type: unknown };
+
+    expect(content.type).toBe(Step2EnvEcoIndustrial);
   });
 
-  it('maps steps 7 through 9 to their step forms', async () => {
-    expect(((await resolveStep('7')) as { type: unknown }).type).toBe(
-      ReportSolidWasteStep,
-    );
-    expect(((await resolveStep('8')) as { type: unknown }).type).toBe(
-      ReportByproductExchangeStep,
-    );
-    expect(((await resolveStep('9')) as { type: unknown }).type).toBe(
-      ReportEmissionsStep,
-    );
+  it('maps step 3 to the merged wastewater + water-reuse form', async () => {
+    const content = (await resolveStep('3')) as { type: unknown };
+
+    expect(content.type).toBe(Step3WastewaterReuse);
+  });
+
+  it('maps step 4 to the solid waste form', async () => {
+    const content = (await resolveStep('4')) as { type: unknown };
+
+    expect(content.type).toBe(Step4SolidWaste);
+  });
+
+  it('maps step 5 to the byproduct exchange form', async () => {
+    const content = (await resolveStep('5')) as { type: unknown };
+
+    expect(content.type).toBe(Step5ByproductExchange);
+  });
+
+  it('maps step 6 to the emissions form', async () => {
+    const content = (await resolveStep('6')) as { type: unknown };
+
+    expect(content.type).toBe(Step6Emissions);
   });
 
   it('calls notFound for unknown route segments', async () => {

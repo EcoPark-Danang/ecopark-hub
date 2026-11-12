@@ -11,24 +11,24 @@ import {
 } from 'react-hook-form';
 
 import { Input } from '@/components/ui/input';
-import { ReportEmissionsTable } from '@/features/business-portal/components/ReportEmissionsTable';
+
+import { useReportActions } from '../hooks/useReportActions';
+import { REPORT_STEP_HREFS } from '../report-form-helpers';
+import {
+  type EmissionsReportValues,
+  emissionsReportSchema,
+} from '../schemas/report-step-emissions';
+import { ReportEmissionsTable } from './ReportEmissionsTable';
 import {
   ReportActionBar,
   ReportCheckboxGroup,
   ReportRadioGroup,
   ReportSection,
-} from '@/features/business-portal/components/ReportFormPrimitives';
-import { ReportNumberField } from '@/features/business-portal/components/ReportNumberField';
-import { ReportStepForm } from '@/features/business-portal/components/ReportStepLayout';
-import { ReportTextField } from '@/features/business-portal/components/ReportTextField';
-import {
-  type EmissionsReportValues,
-  emissionsReportSchema,
-} from '@/features/business-portal/schemas/report-step-emissions';
-
-import { useReportActions } from '../hooks/useReportActions';
-import { REPORT_STEP_HREFS } from '../report-form-helpers';
+} from './ReportFormPrimitives';
 import { ReportFormShell } from './ReportFormShell';
+import { ReportNumberField } from './ReportNumberField';
+import { ReportStepForm } from './ReportStepLayout';
+import { ReportTextField } from './ReportTextField';
 
 const DEFAULT_VALUES: EmissionsReportValues = {
   hasEmission: 'yes',

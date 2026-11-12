@@ -13,6 +13,14 @@ import {
   useWatch,
 } from 'react-hook-form';
 
+import { useReportActions } from '../hooks/useReportActions';
+import { isAllowedReportFile } from '../report-form-helpers';
+import { REPORT_STEP_HREFS } from '../report-form-helpers';
+import type { WastewaterReportValues } from '../schemas/report-step-wastewater';
+import {
+  type Step3WastewaterReuseValues,
+  step3WastewaterReuseSchema,
+} from '../schemas/step3-wastewater-reuse';
 import {
   ReportActionBar,
   ReportFieldError,
@@ -21,22 +29,13 @@ import {
   ReportInfoAlert,
   ReportRadioGroup,
   ReportSubsection,
-} from '@/features/business-portal/components/ReportFormPrimitives';
-import { ReportNumberField } from '@/features/business-portal/components/ReportNumberField';
-import { ReportStepForm } from '@/features/business-portal/components/ReportStepLayout';
-import { ReportTextField } from '@/features/business-portal/components/ReportTextField';
-import { ReportWastewaterTables } from '@/features/business-portal/components/ReportWastewaterTables';
-import { ReportWaterReuseOptions } from '@/features/business-portal/components/ReportWaterReuseOptions';
-import { isAllowedReportFile } from '@/features/business-portal/report-form-helpers';
-import type { WastewaterReportValues } from '@/features/business-portal/schemas/report-step-wastewater';
-
-import { useReportActions } from '../hooks/useReportActions';
-import { REPORT_STEP_HREFS } from '../report-form-helpers';
-import {
-  type Step3WastewaterReuseValues,
-  step3WastewaterReuseSchema,
-} from '../schemas/step3-wastewater-reuse';
+} from './ReportFormPrimitives';
 import { ReportFormShell } from './ReportFormShell';
+import { ReportNumberField } from './ReportNumberField';
+import { ReportStepForm } from './ReportStepLayout';
+import { ReportTextField } from './ReportTextField';
+import { ReportWastewaterTables } from './ReportWastewaterTables';
+import { ReportWaterReuseOptions } from './ReportWaterReuseOptions';
 
 const DEFAULT_VALUES: Step3WastewaterReuseValues = {
   // Quản lý nước thải (báo cáo cũ - bước 5)

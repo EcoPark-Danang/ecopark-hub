@@ -1,15 +1,5 @@
-import type { Metadata } from 'next';
-
-import { ModulePlaceholder } from '@/features/navigation';
-
-export const metadata: Metadata = { title: 'Nộp báo cáo' };
+import { redirect } from 'next/navigation';
 
 export default function BusinessSubmitReportPage() {
-  return (
-    <ModulePlaceholder
-      description="Gửi báo cáo môi trường của doanh nghiệp đến Ban quản lý."
-      sectionLabel="Báo cáo"
-      title="Nộp báo cáo"
-    />
-  );
+  redirect('/doanh-nghiep/bao-cao/nop-bao-cao/1');
 }

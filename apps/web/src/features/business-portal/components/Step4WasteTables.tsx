@@ -9,12 +9,11 @@ import {
   useFormContext,
 } from 'react-hook-form';
 
-import { ReportTableHead } from '@/features/business-portal/components/ReportTableHead';
-
 import type {
   OrdinaryWasteGroupKey,
   Step4SolidWasteValues,
 } from '../schemas/step4-solid-waste';
+import { ReportTableHead } from './ReportTableHead';
 
 export function OrdinaryGroupTable({
   title,

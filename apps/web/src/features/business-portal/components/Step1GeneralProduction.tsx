@@ -3,6 +3,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { FormProvider, useForm } from 'react-hook-form';
 
+import { useReportActions } from '../hooks/useReportActions';
+import { REPORT_STEP_HREFS } from '../report-form-helpers';
+import {
+  type Step1GeneralProductionValues,
+  step1GeneralProductionSchema,
+} from '../schemas/step1-general-production';
 import {
   ReportActionBar,
   ReportFieldError,
@@ -10,19 +16,12 @@ import {
   ReportFieldStack,
   ReportInfoAlert,
   ReportSection,
-} from '@/features/business-portal/components/ReportFormPrimitives';
-import { ReportNumberField } from '@/features/business-portal/components/ReportNumberField';
-import { ReportStepForm } from '@/features/business-portal/components/ReportStepLayout';
-import { ReportTextField } from '@/features/business-portal/components/ReportTextField';
-import { ReportTextareaField } from '@/features/business-portal/components/ReportTextareaField';
-
-import { useReportActions } from '../hooks/useReportActions';
-import { REPORT_STEP_HREFS } from '../report-form-helpers';
-import {
-  type Step1GeneralProductionValues,
-  step1GeneralProductionSchema,
-} from '../schemas/step1-general-production';
+} from './ReportFormPrimitives';
 import { ReportFormShell } from './ReportFormShell';
+import { ReportNumberField } from './ReportNumberField';
+import { ReportStepForm } from './ReportStepLayout';
+import { ReportTextField } from './ReportTextField';
+import { ReportTextareaField } from './ReportTextareaField';
 
 const DEFAULT_VALUES: Step1GeneralProductionValues = {
   businessName: '',

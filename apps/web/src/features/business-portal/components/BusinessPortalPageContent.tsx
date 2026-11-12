@@ -20,7 +20,7 @@ export async function BusinessPortalPageContent() {
 
   return (
     <BusinessWorkspace
-      draft={{ currentStep: 'general', completedSteps: [] }}
+      draft={{ currentStep: 'general-production', completedSteps: [] }}
       history={[]}
       reportStatus="Chưa nộp"
       reportingCycle={business.reportCycleType?.name ?? 'Kỳ báo cáo hiện tại'}

@@ -11,26 +11,26 @@ import {
 } from 'react-hook-form';
 
 import { Input } from '@/components/ui/input';
+
+import { useReportActions } from '../hooks/useReportActions';
+import { REPORT_STEP_HREFS } from '../report-form-helpers';
+import {
+  type ByproductExchangeReportValues,
+  byproductExchangeReportSchema,
+} from '../schemas/report-step-byproduct-exchange';
 import {
   ReportDemandTable,
   ReportExchangePartnersTable,
-} from '@/features/business-portal/components/ReportExchangeTables';
+} from './ReportExchangeTables';
 import {
   ReportActionBar,
   ReportCheckboxGroup,
   ReportRadioGroup,
   ReportSection,
-} from '@/features/business-portal/components/ReportFormPrimitives';
-import { ReportStepForm } from '@/features/business-portal/components/ReportStepLayout';
-import { ReportTextareaField } from '@/features/business-portal/components/ReportTextareaField';
-import {
-  type ByproductExchangeReportValues,
-  byproductExchangeReportSchema,
-} from '@/features/business-portal/schemas/report-step-byproduct-exchange';
-
-import { useReportActions } from '../hooks/useReportActions';
-import { REPORT_STEP_HREFS } from '../report-form-helpers';
+} from './ReportFormPrimitives';
 import { ReportFormShell } from './ReportFormShell';
+import { ReportStepForm } from './ReportStepLayout';
+import { ReportTextareaField } from './ReportTextareaField';
 
 const DEFAULT_VALUES: ByproductExchangeReportValues = {
   hasExchanged: 'yes',

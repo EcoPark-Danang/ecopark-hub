@@ -10,15 +10,6 @@ import {
   useWatch,
 } from 'react-hook-form';
 
-import {
-  ReportActionBar,
-  ReportRadioGroup,
-  ReportSection,
-} from '@/features/business-portal/components/ReportFormPrimitives';
-import { ReportNumberField } from '@/features/business-portal/components/ReportNumberField';
-import { ReportStepForm } from '@/features/business-portal/components/ReportStepLayout';
-import { ReportTextField } from '@/features/business-portal/components/ReportTextField';
-
 import { useReportActions } from '../hooks/useReportActions';
 import { REPORT_STEP_HREFS } from '../report-form-helpers';
 import {
@@ -26,7 +17,15 @@ import {
   type Step4SolidWasteValues,
   step4SolidWasteSchema,
 } from '../schemas/step4-solid-waste';
+import {
+  ReportActionBar,
+  ReportRadioGroup,
+  ReportSection,
+} from './ReportFormPrimitives';
 import { ReportFormShell } from './ReportFormShell';
+import { ReportNumberField } from './ReportNumberField';
+import { ReportStepForm } from './ReportStepLayout';
+import { ReportTextField } from './ReportTextField';
 import {
   EquipmentTable,
   HazardousTable,

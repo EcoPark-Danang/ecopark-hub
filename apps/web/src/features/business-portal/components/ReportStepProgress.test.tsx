@@ -4,26 +4,26 @@ import { describe, expect, it, vi } from 'vitest';
 import { ReportStepProgress } from './ReportStepProgress';
 
 describe('ReportStepProgress', () => {
-  it('exposes completed, current, and waiting states for the nine-step flow', () => {
+  it('exposes completed, current, and waiting states for the six-step flow', () => {
     render(
       <ReportStepProgress
-        completedSteps={['general', 'materials']}
-        currentStep="energy"
+        completedSteps={['general-production', 'environment-eco-industrial']}
+        currentStep="wastewater-reuse"
       />,
     );
 
     expect(
       screen.getByRole('navigation', { name: 'Tiến trình biểu mẫu' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Thông tin chung DN')).toHaveAttribute(
+    expect(screen.getByText('Thông tin Doanh nghiệp')).toHaveAttribute(
       'data-step-state',
       'completed',
     );
-    expect(screen.getByText('Quản lý MT')).toHaveAttribute(
+    expect(screen.getByText('Quản lý nước thải')).toHaveAttribute(
       'data-step-state',
       'current',
     );
-    expect(screen.getByText('Mô hình KCN sinh thái')).toHaveAttribute(
+    expect(screen.getByText('Quản lý Chất thải rắn')).toHaveAttribute(
       'data-step-state',
       'waiting',
     );
@@ -38,14 +38,18 @@ describe('ReportStepProgress', () => {
 
     render(
       <ReportStepProgress
-        completedSteps={['general', 'materials', 'energy', 'water']}
-        currentStep="wastewater"
+        completedSteps={[
+          'general-production',
+          'environment-eco-industrial',
+          'wastewater-reuse',
+        ]}
+        currentStep="solid-waste"
       />,
     );
 
     expect(
-      screen.getByRole('listitem', { name: '5. Quản lý nước thải' }),
-    ).toHaveAttribute('data-step-key', 'wastewater');
+      screen.getByRole('listitem', { name: '4. Quản lý Chất thải rắn' }),
+    ).toHaveAttribute('data-step-key', 'solid-waste');
     expect(scrollTo).toHaveBeenCalledWith(
       expect.objectContaining({ behavior: 'smooth' }),
     );

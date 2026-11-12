@@ -1,13 +1,10 @@
 export const REPORT_STEP_HREFS = {
-  general: '/doanh-nghiep/bao-cao/nop-bao-cao/1',
-  materials: '/doanh-nghiep/bao-cao/nop-bao-cao/2',
-  energy: '/doanh-nghiep/bao-cao/nop-bao-cao/3',
-  water: '/doanh-nghiep/bao-cao/nop-bao-cao/4',
-  wastewater: '/doanh-nghiep/bao-cao/nop-bao-cao/5',
+  'general-production': '/doanh-nghiep/bao-cao/nop-bao-cao/1',
+  'environment-eco-industrial': '/doanh-nghiep/bao-cao/nop-bao-cao/2',
+  'wastewater-reuse': '/doanh-nghiep/bao-cao/nop-bao-cao/3',
+  'solid-waste': '/doanh-nghiep/bao-cao/nop-bao-cao/4',
+  'byproduct-exchange': '/doanh-nghiep/bao-cao/nop-bao-cao/5',
   emissions: '/doanh-nghiep/bao-cao/nop-bao-cao/6',
-  waste: '/doanh-nghiep/bao-cao/nop-bao-cao/7',
-  compliance: '/doanh-nghiep/bao-cao/nop-bao-cao/8',
-  review: '/doanh-nghiep/bao-cao/nop-bao-cao/9',
 } as const;
 
 export function isAllowedReportFile(file: File): boolean {

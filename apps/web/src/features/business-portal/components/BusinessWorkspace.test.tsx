@@ -7,8 +7,11 @@ const baseProps = {
   reportingCycle: 'Quý IV/2026',
   reportStatus: 'Chưa nộp' as const,
   draft: {
-    currentStep: 'energy' as const,
-    completedSteps: ['general', 'materials'] as const,
+    currentStep: 'wastewater-reuse' as const,
+    completedSteps: [
+      'general-production',
+      'environment-eco-industrial',
+    ] as const,
   },
   history: [],
 };
@@ -18,13 +21,15 @@ describe('BusinessWorkspace', () => {
     render(<BusinessWorkspace {...baseProps} />);
 
     expect(screen.getAllByText('Quý IV/2026')).toHaveLength(2);
-    expect(screen.getByText(/Đang ở bước: Năng lượng/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Đang ở bước: Nước thải & tái sử dụng/),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Tiếp tục báo cáo' }),
     ).toHaveAttribute('href', '/doanh-nghiep/bao-cao/nop-bao-cao/3');
     expect(screen.getByRole('progressbar')).toHaveAttribute(
       'aria-valuenow',
-      '22',
+      '33',
     );
   });
 
@@ -33,16 +38,13 @@ describe('BusinessWorkspace', () => {
       <BusinessWorkspace
         {...baseProps}
         draft={{
-          currentStep: 'review',
+          currentStep: 'emissions',
           completedSteps: [
-            'general',
-            'materials',
-            'energy',
-            'water',
-            'wastewater',
-            'emissions',
-            'waste',
-            'compliance',
+            'general-production',
+            'environment-eco-industrial',
+            'wastewater-reuse',
+            'solid-waste',
+            'byproduct-exchange',
           ],
         }}
         reportStatus="Sẵn sàng nộp"
@@ -51,7 +53,7 @@ describe('BusinessWorkspace', () => {
 
     expect(screen.getByRole('link', { name: 'Nộp báo cáo' })).toHaveAttribute(
       'href',
-      '/doanh-nghiep/bao-cao/nop-bao-cao/9',
+      '/doanh-nghiep/bao-cao/nop-bao-cao/6',
     );
   });
 });
