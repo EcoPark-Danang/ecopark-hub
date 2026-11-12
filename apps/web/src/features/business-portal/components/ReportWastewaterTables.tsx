@@ -23,11 +23,13 @@ export function ReportWastewaterTables({
   removeTreatment,
   appendPollutant,
   removePollutant,
+  processColumns,
   processIntro,
   processSummary,
   treatmentIntro,
   treatmentSummary,
 }: {
+  processColumns?: 'full' | 'basic' | undefined;
   processIntro?: ReactNode;
   processSummary?: ReactNode;
   treatmentIntro?: ReactNode;
@@ -59,6 +61,7 @@ export function ReportWastewaterTables({
         {processIntro}
         <ReportWastewaterProcessTable
           append={appendProcess}
+          columns={processColumns}
           fields={processFields}
           register={register}
           remove={removeProcess}

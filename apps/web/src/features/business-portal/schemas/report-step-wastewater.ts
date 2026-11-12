@@ -9,7 +9,6 @@ const processRowSchema = z.object({
 const treatmentSystemSchema = z.object({
   name: z.string().min(1),
   capacity: z.number().min(0),
-  technology: z.string(),
 });
 
 const pollutantSchema = z.object({

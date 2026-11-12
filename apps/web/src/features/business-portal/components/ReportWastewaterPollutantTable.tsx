@@ -34,7 +34,7 @@ export function ReportWastewaterPollutantTable({
               <th className="w-16 px-3 py-2">Đơn vị</th>
               <th className="w-24 px-3 py-2">Đầu vào</th>
               <th className="w-24 px-3 py-2">Sau xử lý</th>
-              <th className="px-3 py-2">Quy chuẩn</th>
+              <th className="px-3 py-2">Quy chuẩn/ Ghi chú</th>
               <th className="w-16 px-3 py-2 text-center">Xóa</th>
             </tr>
           </thead>

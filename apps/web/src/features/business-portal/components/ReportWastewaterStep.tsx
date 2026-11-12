@@ -51,12 +51,10 @@ const DEFAULT_VALUES: WastewaterReportValues = {
     {
       name: 'Hệ 1 (Sinh hoạt & sơ chế)',
       capacity: 150,
-      technology: 'Bể tách mỡ + Keo tụ sơ bộ',
     },
     {
       name: 'Hệ 2 (Hóa lý / Mạ & bề mặt)',
       capacity: 100,
-      technology: 'Fenton, trung hòa pH',
     },
   ],
   pollutants: [

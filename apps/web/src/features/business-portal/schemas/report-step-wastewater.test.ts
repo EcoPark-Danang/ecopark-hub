@@ -12,9 +12,7 @@ describe('wastewaterReportSchema', () => {
           { stage: 'Làm mát', percentage: 45, characteristic: 'Nhiệt độ cao' },
         ],
         treatmentCapacity: 400,
-        treatmentSystems: [
-          { name: 'Hệ 1', capacity: 150, technology: 'Bể tách mỡ' },
-        ],
+        treatmentSystems: [{ name: 'Hệ 1', capacity: 150 }],
         pollutants: [
           {
             parameter: 'TSS',

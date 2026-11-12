@@ -94,7 +94,7 @@ export function ReportWaterReuseOptions() {
     <div className="space-y-7">
       <ReportNumberField<WaterReuseReportValues>
         inputClassName="max-w-[340px]"
-        label="1. Lưu lượng mong muốn tái sử dụng (ước tính)"
+        label="Lưu lượng mong muốn tái sử dụng (ước tính)"
         name="reuseVolume"
         required
         unit="m³/ngày"
@@ -102,7 +102,7 @@ export function ReportWaterReuseOptions() {
 
       <ReportCheckboxGroup
         error={errors.reusePurposes?.message}
-        label="2. Mục đích tái sử dụng nước sau xử lý"
+        label="Mục đích tái sử dụng nước sau xử lý"
         onChange={(value) =>
           setValue(
             'reusePurposes',
@@ -129,7 +129,7 @@ export function ReportWaterReuseOptions() {
         addonPlacement="below"
         columns={1}
         error={errors.qualityStandards?.message}
-        label="3. Chất lượng nước tái sử dụng mong muốn"
+        label="Chất lượng nước tái sử dụng mong muốn"
         onChange={(value) =>
           setValue(
             'qualityStandards',
@@ -155,46 +155,55 @@ export function ReportWaterReuseOptions() {
 
       <ReportNumberField<WaterReuseReportValues>
         inputClassName="max-w-[224px]"
-        label="4. Chi phí tối đa DN chấp nhận chi trả cho nước tái sử dụng"
+        label="Chi phí tối đa DN chấp nhận chi trả cho nước tái sử dụng"
         name="maxReuseCost"
         required
         unit="VNĐ/m³"
       />
 
-      <ReportRadioGroup
-        label="5. DN có sẵn sàng tham gia thí điểm mô hình tuần hoàn nước thải?"
-        name="pilotReadiness"
-        onChange={(value) =>
-          setValue(
-            'pilotReadiness',
-            value as WaterReuseReportValues['pilotReadiness'],
-          )
-        }
-        options={READINESS_OPTIONS}
-        orientation="vertical"
-        required
-        value={pilotReadiness}
-      />
+      <div className="space-y-4">
+        <ReportRadioGroup
+          label="DN có sẵn sàng tham gia thí điểm mô hình tuần hoàn nước thải?"
+          name="pilotReadiness"
+          onChange={(value) =>
+            setValue(
+              'pilotReadiness',
+              value as WaterReuseReportValues['pilotReadiness'],
+            )
+          }
+          options={READINESS_OPTIONS}
+          orientation="vertical"
+          required
+          value={pilotReadiness}
+        />
 
-      <ReportCheckboxGroup
-        columns={1}
-        label="6. Các trở ngại / khó khăn lớn nhất của DN đối với việc tái sử dụng nước"
-        onChange={(value) =>
-          setValue('obstacles', value as WaterReuseReportValues['obstacles'])
-        }
-        options={OBSTACLE_OPTIONS}
-        renderAddon={(value) =>
-          value === 'other' ? (
-            <Input
-              aria-label="Trở ngại khác"
-              className="h-9 flex-1"
-              placeholder="Nhập lý do / trở ngại khác..."
-              {...register('obstaclesOther')}
+        {pilotReadiness === 'not_ready' ? (
+          <div className="pl-6">
+            <ReportCheckboxGroup
+              columns={1}
+              label="Các trở ngại / khó khăn lớn nhất của DN đối với việc tái sử dụng nước"
+              onChange={(value) =>
+                setValue(
+                  'obstacles',
+                  value as WaterReuseReportValues['obstacles'],
+                )
+              }
+              options={OBSTACLE_OPTIONS}
+              renderAddon={(value) =>
+                value === 'other' ? (
+                  <Input
+                    aria-label="Trở ngại khác"
+                    className="h-9 flex-1"
+                    placeholder="Nhập lý do / trở ngại khác..."
+                    {...register('obstaclesOther')}
+                  />
+                ) : null
+              }
+              value={obstacles}
             />
-          ) : null
-        }
-        value={obstacles}
-      />
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ReportWaterReuseStep } from './ReportWaterReuseStep';
@@ -35,16 +36,15 @@ describe('ReportWaterReuseStep', () => {
     );
   });
 
-  it('renders the six reuse questions in the designed order', () => {
+  it('renders the reuse questions in the designed order', () => {
     render(<ReportWaterReuseStep />);
 
     const headings = [
-      /^1\. Lưu lượng mong muốn/,
-      /^2\. Mục đích tái sử dụng/,
-      /^3\. Chất lượng nước tái sử dụng/,
-      /^4\. Chi phí tối đa/,
-      /^5\. DN có sẵn sàng/,
-      /^6\. Các trở ngại/,
+      /^Lưu lượng mong muốn/,
+      /^Mục đích tái sử dụng/,
+      /^Chất lượng nước tái sử dụng/,
+      /^Chi phí tối đa/,
+      /^DN có sẵn sàng/,
     ].map((pattern) => screen.getByText(pattern));
 
     headings.slice(1).forEach((heading, index) => {
@@ -59,8 +59,15 @@ describe('ReportWaterReuseStep', () => {
     expect(screen.getByText('VNĐ/m³')).toBeInTheDocument();
   });
 
-  it('always shows obstacles regardless of pilot readiness', () => {
+  it('shows obstacles only when the enterprise is not ready to join', async () => {
+    const user = userEvent.setup();
     render(<ReportWaterReuseStep />);
+
+    expect(
+      screen.queryByText(/Các trở ngại \/ khó khăn lớn nhất/),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByLabelText('Không'));
 
     expect(
       screen.getByText(/Các trở ngại \/ khó khăn lớn nhất/),
@@ -71,5 +78,11 @@ describe('ReportWaterReuseStep', () => {
     expect(
       screen.getByPlaceholderText('Nhập lý do / trở ngại khác...'),
     ).toBeInTheDocument();
+
+    await user.click(screen.getByLabelText(/Rất sẵn sàng/));
+
+    expect(
+      screen.queryByText(/Các trở ngại \/ khó khăn lớn nhất/),
+    ).not.toBeInTheDocument();
   });
 });

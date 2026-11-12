@@ -5,7 +5,7 @@ import { useState } from 'react';
 import type { Route } from 'next';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import type { UseFieldArrayAppend } from 'react-hook-form';
+import type { UseFieldArrayAppend, UseFormRegister } from 'react-hook-form';
 import {
   FormProvider,
   useFieldArray,
@@ -16,6 +16,7 @@ import {
 import {
   ReportActionBar,
   ReportFieldError,
+  ReportFieldLabel,
   ReportFilePicker,
   ReportInfoAlert,
   ReportRadioGroup,
@@ -40,17 +41,16 @@ import { ReportFormShell } from './ReportFormShell';
 const DEFAULT_VALUES: Step3WastewaterReuseValues = {
   // Quản lý nước thải (báo cáo cũ - bước 5)
   wastewaterFlow: 280,
-  dischargePermit: '89/GPMT-BQLKCNC ngày 15/01/2024',
   processRows: [
     {
       stage: 'Làm mát máy móc / Trao đổi nhiệt',
       percentage: 45,
-      characteristic: 'Nhiệt độ cao (~42°C), ít chất hữu cơ',
+      characteristic: '',
     },
     {
       stage: 'Tẩy rửa máy móc & Súc bồn',
       percentage: 25,
-      characteristic: 'Chất tẩy rửa, dầu mỡ khoáng, pH kiềm',
+      characteristic: '',
     },
   ],
   treatmentCapacity: 400,
@@ -58,31 +58,58 @@ const DEFAULT_VALUES: Step3WastewaterReuseValues = {
     {
       name: 'Hệ 1 (Sinh hoạt & sơ chế)',
       capacity: 150,
-      technology: 'Bể tách mỡ + Keo tụ sơ bộ',
     },
     {
       name: 'Hệ 2 (Hóa lý / Mạ & bề mặt)',
       capacity: 100,
-      technology: 'Fenton, trung hòa pH',
     },
   ],
   pollutants: [
+    { parameter: 'pH', unit: '-', influent: '', effluent: '', standard: '' },
     {
-      parameter: 'Độ pH',
-      unit: '-',
-      influent: '9.2',
-      effluent: '7.3',
-      standard: 'Cột A (6 - 9)',
+      parameter: 'TSS',
+      unit: 'mg/L',
+      influent: '',
+      effluent: '',
+      standard: '',
     },
     {
-      parameter: 'Tổng chất rắn lơ lửng (TSS)',
+      parameter: 'BOD',
       unit: 'mg/L',
-      influent: '285.0',
-      effluent: '32.5',
-      standard: 'Cột B < 100 mg/L',
+      influent: '',
+      effluent: '',
+      standard: '',
+    },
+    {
+      parameter: 'COD',
+      unit: 'mg/L',
+      influent: '',
+      effluent: '',
+      standard: '',
+    },
+    {
+      parameter: 'N-NH4',
+      unit: 'mg/L',
+      influent: '',
+      effluent: '',
+      standard: '',
+    },
+    {
+      parameter: 'T-N',
+      unit: 'mg/L',
+      influent: '',
+      effluent: '',
+      standard: '',
+    },
+    {
+      parameter: 'T-P',
+      unit: 'mg/L',
+      influent: '',
+      effluent: '',
+      standard: '',
     },
   ],
-  operatingCost: 12800,
+  operatingCost: '',
   dischargeMode: 'direct_treatment_plant',
 
   // Tái sử dụng nước thải (báo cáo cũ - bước 6)
@@ -191,35 +218,42 @@ export function Step3WastewaterReuse() {
               >
             }
             pollutantFields={pollutants.fields}
+            processColumns="basic"
             processFields={processRows.fields}
             processIntro={
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-4">
                 <ReportNumberField<Step3WastewaterReuseValues>
+                  inputClassName="sm:max-w-[calc(50%-0.5rem)]"
                   label="Lưu lượng nước thải trung bình"
                   name="wastewaterFlow"
                   required
                   unit="m³/ngày"
                 />
-                <ReportTextField<Step3WastewaterReuseValues>
-                  label="Giấy phép xả thải / GPMT số"
-                  name="dischargePermit"
-                  required
-                />
+                <ReportFieldLabel help="Ước tính % tổng lưu lượng, ghi rõ tên công đoạn và phần trăm nước sử dụng cho công đoạn (nếu có)">
+                  Phân bổ lưu lượng nước thải theo công đoạn sản xuất
+                </ReportFieldLabel>
               </div>
             }
             processSummary={`Tổng: ${processShare}% (${wastewaterFlow ?? 0} m³/ngày)`}
-            register={form.register}
+            register={
+              form.register as unknown as UseFormRegister<WastewaterReportValues>
+            }
             removePollutant={pollutants.remove}
             removeProcess={processRows.remove}
             removeTreatment={treatmentSystems.remove}
             treatmentFields={treatmentSystems.fields}
             treatmentIntro={
-              <ReportNumberField<Step3WastewaterReuseValues>
-                inputClassName="sm:max-w-[calc(50%-0.5rem)]"
-                label="Tổng công suất hệ thống xử lý nước thải"
-                name="treatmentCapacity"
-                unit="m³/ngày đêm"
-              />
+              <div className="space-y-4">
+                <ReportNumberField<Step3WastewaterReuseValues>
+                  inputClassName="sm:max-w-[calc(50%-0.5rem)]"
+                  label="Tổng công suất hệ thống xử lý nước thải tại chỗ"
+                  name="treatmentCapacity"
+                  unit="m³/ngày đêm"
+                />
+                <ReportFieldLabel help="Mô tả tổng hệ thống xử lý nước thải gồm những hệ nào và công suất xử lý của từng hệ">
+                  Công suất theo từng module xử lý nước thải
+                </ReportFieldLabel>
+              </div>
             }
             treatmentSummary={`Tổng công suất: ${treatmentCapacity ?? 0} m³/ngày đêm`}
           />
@@ -228,11 +262,10 @@ export function Step3WastewaterReuse() {
             aside={<span className="text-rose-500">*</span>}
             title="4. Chi phí vận hành & Hiện trạng đấu nối nước thải"
           >
-            <ReportNumberField<Step3WastewaterReuseValues>
-              inputClassName="sm:max-w-[calc(50%-0.5rem)]"
+            <ReportTextField<Step3WastewaterReuseValues>
               label="Chi phí vận hành trung bình"
               name="operatingCost"
-              unit="VNĐ/m³"
+              placeholder="Ví dụ: 10,000 VND/m3 hay 2,000,000 VND/tháng"
             />
             <ReportRadioGroup
               label="Phương thức đấu nối xả thải hiện tại:"
