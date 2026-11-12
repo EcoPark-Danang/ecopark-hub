@@ -1,8 +1,18 @@
 import type {
+  Control,
   UseFieldArrayAppend,
   UseFieldArrayRemove,
   UseFormRegister,
 } from 'react-hook-form';
+import { Controller } from 'react-hook-form';
+
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 import {
   type ByproductExchangeReportValues,
@@ -15,11 +25,13 @@ type Register = UseFormRegister<ByproductExchangeReportValues>;
 
 export function ReportExchangePartnersTable({
   register,
+  control,
   partnerFields,
   appendPartner,
   removePartner,
 }: {
   register: Register;
+  control: Control<ByproductExchangeReportValues>;
   partnerFields: readonly { id: string }[];
   appendPartner: UseFieldArrayAppend<
     ByproductExchangeReportValues,
@@ -80,26 +92,52 @@ export function ReportExchangePartnersTable({
               placeholder="Khối lượng"
               {...register(`exchangePartners.${index}.volume`)}
             />
-            <select
-              className="rounded border px-2.5 py-1.5"
-              {...register(`exchangePartners.${index}.frequency`)}
-            >
-              {EXCHANGE_FREQUENCY_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <select
-              className="rounded border px-2.5 py-1.5 sm:col-span-2"
-              {...register(`exchangePartners.${index}.exchangeType`)}
-            >
-              {EXCHANGE_TYPE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+            <Controller
+              control={control}
+              name={`exchangePartners.${index}.frequency`}
+              render={({ field }) => (
+                <Select onValueChange={field.onChange} value={field.value}>
+                  <SelectTrigger
+                    aria-label={`Tần suất trao đổi đối tác ${index + 1}`}
+                    className="h-9 rounded border px-2.5 py-1.5"
+                    onBlur={field.onBlur}
+                    ref={field.ref}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {EXCHANGE_FREQUENCY_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
+            <Controller
+              control={control}
+              name={`exchangePartners.${index}.exchangeType`}
+              render={({ field }) => (
+                <Select onValueChange={field.onChange} value={field.value}>
+                  <SelectTrigger
+                    aria-label={`Hình thức trao đổi đối tác ${index + 1}`}
+                    className="h-9 rounded border px-2.5 py-1.5 sm:col-span-2"
+                    onBlur={field.onBlur}
+                    ref={field.ref}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {EXCHANGE_TYPE_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            />
           </div>
         </div>
       ))}
@@ -186,6 +224,7 @@ export function ReportDemandTable({
 
 export function ReportExchangeTables({
   register,
+  control,
   partnerFields,
   demandFields,
   appendPartner,
@@ -194,6 +233,7 @@ export function ReportExchangeTables({
   removeDemand,
 }: {
   register: Register;
+  control: Control<ByproductExchangeReportValues>;
   partnerFields: readonly { id: string }[];
   demandFields: readonly { id: string }[];
   appendPartner: UseFieldArrayAppend<
@@ -211,6 +251,7 @@ export function ReportExchangeTables({
     <div className="space-y-5">
       <ReportExchangePartnersTable
         appendPartner={appendPartner}
+        control={control}
         partnerFields={partnerFields}
         register={register}
         removePartner={removePartner}

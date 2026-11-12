@@ -3,8 +3,15 @@
 import type { Route } from 'next';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ChevronDown } from 'lucide-react';
-import { FormProvider, useForm, useWatch } from 'react-hook-form';
+import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form';
+
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 import { useReportActions } from '../hooks/useReportActions';
 import { REPORT_STEP_HREFS } from '../report-form-helpers';
@@ -200,24 +207,35 @@ export function Step2EnvEcoIndustrial() {
                   <ReportFieldLabel htmlFor="report-monitoringFrequency">
                     Tần suất quan trắc định kỳ
                   </ReportFieldLabel>
-                  <div className="relative">
-                    <select
-                      className="h-10 w-full appearance-none rounded-md border border-input bg-background pl-3.5 pr-10 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                      id="report-monitoringFrequency"
-                      {...form.register('monitoringFrequency')}
-                    >
-                      <option value="3m">
-                        3 tháng / lần (Quy chuẩn thông thường)
-                      </option>
-                      <option value="6m">6 tháng / lần</option>
-                      <option value="12m">1 năm / lần</option>
-                      <option value="other">Tần suất đặc thù khác</option>
-                    </select>
-                    <ChevronDown
-                      aria-hidden="true"
-                      className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-                    />
-                  </div>
+                  <Controller
+                    control={form.control}
+                    name="monitoringFrequency"
+                    render={({ field }) => (
+                      <Select
+                        onValueChange={field.onChange}
+                        value={field.value}
+                      >
+                        <SelectTrigger
+                          className="w-full"
+                          id="report-monitoringFrequency"
+                          onBlur={field.onBlur}
+                          ref={field.ref}
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="3m">
+                            3 tháng / lần (Quy chuẩn thông thường)
+                          </SelectItem>
+                          <SelectItem value="6m">6 tháng / lần</SelectItem>
+                          <SelectItem value="12m">1 năm / lần</SelectItem>
+                          <SelectItem value="other">
+                            Tần suất đặc thù khác
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
                 </ReportFieldStack>
                 <ReportTextField<Step2EnvEcoIndustrialValues>
                   label="Các thông số quan trắc"

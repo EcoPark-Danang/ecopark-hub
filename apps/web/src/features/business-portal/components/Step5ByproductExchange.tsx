@@ -114,6 +114,7 @@ export function Step5ByproductExchange() {
             {hasExchanged === 'yes' ? (
               <ReportExchangePartnersTable
                 appendPartner={partners.append}
+                control={form.control}
                 partnerFields={partners.fields}
                 register={form.register}
                 removePartner={partners.remove}

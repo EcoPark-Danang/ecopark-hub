@@ -1,7 +1,15 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { FormProvider, useForm } from 'react-hook-form';
+import { Controller, FormProvider, useForm } from 'react-hook-form';
+
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 import { useReportActions } from '../hooks/useReportActions';
 import { REPORT_STEP_HREFS } from '../report-form-helpers';
@@ -54,6 +62,8 @@ const DEFAULT_VALUES: Step1GeneralProductionValues = {
   recycledRevenueMonthly: undefined,
 };
 
+const EMPTY_SELECT_VALUE = '__empty__';
+
 export function Step1GeneralProduction() {
   const { continueToNextStep, isPending } = useReportActions(
     REPORT_STEP_HREFS['environment-eco-industrial'],
@@ -97,25 +107,50 @@ export function Step1GeneralProduction() {
               <ReportFieldLabel htmlFor="report-industrialPark" required>
                 Khu công nghiệp trực thuộc
               </ReportFieldLabel>
-              <select
-                className="h-10 w-full rounded-md border border-input bg-background px-3.5 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                id="report-industrialPark"
-                {...form.register('industrialPark')}
-              >
-                <option value="">-- Vui lòng chọn KCN --</option>
-                <option value="hoa-khanh">Khu Công nghiệp Hòa Khánh</option>
-                <option value="hoa-khanh-mr">
-                  Khu Công nghiệp Hòa Khánh Mở rộng
-                </option>
-                <option value="lien-chieu">Khu Công nghiệp Liên Chiểu</option>
-                <option value="hoa-cam">Khu Công nghiệp Hòa Cầm</option>
-                <option value="da-nang">
-                  Khu Công nghiệp Đà Nẵng (An Đồn)
-                </option>
-                <option value="dich-vu-thuy-san">
-                  KCN Dịch vụ Thủy sản Đà Nẵng
-                </option>
-              </select>
+              <Controller
+                control={form.control}
+                name="industrialPark"
+                render={({ field }) => (
+                  <Select
+                    onValueChange={(value) =>
+                      field.onChange(value === EMPTY_SELECT_VALUE ? '' : value)
+                    }
+                    value={field.value}
+                  >
+                    <SelectTrigger
+                      className="w-full"
+                      id="report-industrialPark"
+                      onBlur={field.onBlur}
+                      ref={field.ref}
+                    >
+                      <SelectValue placeholder="-- Vui lòng chọn KCN --" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={EMPTY_SELECT_VALUE}>
+                        -- Vui lòng chọn KCN --
+                      </SelectItem>
+                      <SelectItem value="hoa-khanh">
+                        Khu Công nghiệp Hòa Khánh
+                      </SelectItem>
+                      <SelectItem value="hoa-khanh-mr">
+                        Khu Công nghiệp Hòa Khánh Mở rộng
+                      </SelectItem>
+                      <SelectItem value="lien-chieu">
+                        Khu Công nghiệp Liên Chiểu
+                      </SelectItem>
+                      <SelectItem value="hoa-cam">
+                        Khu Công nghiệp Hòa Cầm
+                      </SelectItem>
+                      <SelectItem value="da-nang">
+                        Khu Công nghiệp Đà Nẵng (An Đồn)
+                      </SelectItem>
+                      <SelectItem value="dich-vu-thuy-san">
+                        KCN Dịch vụ Thủy sản Đà Nẵng
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                )}
+              />
               <ReportFieldError
                 message={form.formState.errors.industrialPark?.message}
               />

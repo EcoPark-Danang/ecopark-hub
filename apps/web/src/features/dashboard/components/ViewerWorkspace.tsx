@@ -8,9 +8,18 @@ import { EmptyState } from '@/components/shared/EmptyState';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 import { type WorkspaceKpi, WorkspaceKpiGrid } from './WorkspaceKpiGrid';
 import { WorkspaceSection } from './WorkspaceSection';
+
+const EMPTY_FILTER_VALUE = '__empty__';
 
 export type ViewerWorkspaceProps = {
   metrics: WorkspaceKpi[];
@@ -59,20 +68,23 @@ export function ViewerWorkspace({
             {filters.map((filter) => (
               <label className="flex items-center gap-2 text-sm" key={filter}>
                 <span className="sr-only">Lọc theo {filter}</span>
-                <select
-                  aria-label={filter}
-                  className="h-10 rounded-md border bg-background px-3 text-sm"
-                  onChange={(event) =>
+                <Select
+                  onValueChange={(value) =>
                     setSelectedFilters((current) => ({
                       ...current,
-                      [filter]: event.target.value,
+                      [filter]: value === EMPTY_FILTER_VALUE ? '' : value,
                     }))
                   }
                   value={selectedFilters[filter] ?? ''}
                 >
-                  <option value="">{filter}</option>
-                  <option value="all">Tất cả</option>
-                </select>
+                  <SelectTrigger aria-label={filter} className="h-10 w-auto">
+                    <SelectValue placeholder={filter} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={EMPTY_FILTER_VALUE}>{filter}</SelectItem>
+                    <SelectItem value="all">Tất cả</SelectItem>
+                  </SelectContent>
+                </Select>
               </label>
             ))}
           </div>
