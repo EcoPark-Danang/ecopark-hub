@@ -17,7 +17,6 @@ export const step1GeneralProductionSchema = z.object({
   contactName: z.string().trim().min(1, 'Vui lòng nhập họ và tên'),
   titleDepartment: z.string().trim().optional(),
   phone: z.string().trim().min(1, 'Vui lòng nhập số điện thoại'),
-  email: z.string().trim().email('Email công vụ không hợp lệ'),
 
   // Thông tin sản xuất & năng lượng (báo cáo cũ - bước 2)
   productionField: z.string().trim().min(1, 'Vui lòng nhập lĩnh vực sản xuất'),
@@ -41,6 +40,7 @@ export const step1GeneralProductionSchema = z.object({
   electricityCostMonthly: nonNegativeNumber,
   fuelCostMonthly: nonNegativeNumber.optional(),
   recycledRevenueMonthly: nonNegativeNumber.optional(),
+  environmentalDamageCost: z.string().trim().optional(),
 });
 
 export type Step1GeneralProductionValues = z.infer<

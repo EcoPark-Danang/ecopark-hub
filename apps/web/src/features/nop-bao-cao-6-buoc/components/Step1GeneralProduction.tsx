@@ -32,7 +32,6 @@ const DEFAULT_VALUES: Step1GeneralProductionValues = {
   contactName: '',
   titleDepartment: '',
   phone: '',
-  email: '',
   productionField: '',
   totalEmployees: 0,
   officialEmployees: 0,
@@ -134,26 +133,21 @@ export function Step1GeneralProduction() {
               placeholder="Nhập họ và tên người đại diện điền khảo sát"
               required
             />
-            <ReportTextField<Step1GeneralProductionValues>
-              help="Bộ phận chuyên trách về môi trường, kỹ thuật hoặc ban giám đốc điều hành"
-              label="Chức danh / Phòng ban"
-              name="titleDepartment"
-              placeholder="VD: Trưởng phòng An toàn - Môi trường / Quản đốc xưởng"
-            />
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="sm:col-span-2">
+                <ReportTextField<Step1GeneralProductionValues>
+                  help="Bộ phận chuyên trách về môi trường, kỹ thuật hoặc ban giám đốc điều hành"
+                  label="Chức danh / Phòng ban"
+                  name="titleDepartment"
+                  placeholder="VD: Trưởng phòng An toàn - Môi trường / Quản đốc xưởng"
+                />
+              </div>
               <ReportTextField<Step1GeneralProductionValues>
                 label="Số điện thoại liên hệ / Hotline"
                 name="phone"
                 placeholder="09xx xxx xxx"
                 required
                 type="tel"
-              />
-              <ReportTextField<Step1GeneralProductionValues>
-                label="Email công vụ"
-                name="email"
-                placeholder="name@company.com.vn"
-                required
-                type="email"
               />
             </div>
           </ReportSection>
@@ -287,21 +281,28 @@ export function Step1GeneralProduction() {
           </ReportSection>
 
           <ReportSection title="6. Chi phí năng lượng ước tính (VND/tháng)">
-            <ReportNumberField<Step1GeneralProductionValues>
-              label="Chi phí tiền điện"
-              name="electricityCostMonthly"
-              required
-              unit="VND/tháng"
-            />
-            <ReportNumberField<Step1GeneralProductionValues>
-              label="Chi phí mua nhiên liệu đốt"
-              name="fuelCostMonthly"
-              unit="VND/tháng"
-            />
-            <ReportNumberField<Step1GeneralProductionValues>
-              label="Doanh thu phụ phẩm / tái chế"
-              name="recycledRevenueMonthly"
-              unit="VND/tháng"
+            <div className="grid gap-4 sm:grid-cols-3">
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Chi phí tiền điện"
+                name="electricityCostMonthly"
+                // required
+                unit="VND/tháng"
+              />
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Chi phí mua nhiên liệu đốt"
+                name="fuelCostMonthly"
+                unit="VND/tháng"
+              />
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Doanh thu phụ phẩm / tái chế"
+                name="recycledRevenueMonthly"
+                unit="VND/tháng"
+              />
+            </div>
+            <ReportTextField<Step1GeneralProductionValues>
+              label="Thiệt hại môi trường (nếu có)"
+              name="environmentalDamageCost"
+              placeholder="Mô tả hoặc ước tính chi phí thiệt hại môi trường (nếu có)"
             />
           </ReportSection>
 
