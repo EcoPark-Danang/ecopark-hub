@@ -16,34 +16,49 @@ import {
   ReportSection,
 } from '@/features/business-portal/components/ReportFormPrimitives';
 import { ReportNumberField } from '@/features/business-portal/components/ReportNumberField';
-import { ReportSolidWasteTables } from '@/features/business-portal/components/ReportSolidWasteTables';
 import { ReportStepForm } from '@/features/business-portal/components/ReportStepLayout';
 import { ReportTextField } from '@/features/business-portal/components/ReportTextField';
-import {
-  type SolidWasteReportValues,
-  solidWasteReportSchema,
-} from '@/features/business-portal/schemas/report-step-solid-waste';
 
 import { useReportActions } from '../hooks/useReportActions';
 import { REPORT_STEP_HREFS } from '../report-form-helpers';
+import {
+  ORDINARY_WASTE_GROUPS,
+  type Step4SolidWasteValues,
+  step4SolidWasteSchema,
+} from '../schemas/step4-solid-waste';
 import { ReportFormShell } from './ReportFormShell';
+import {
+  EquipmentTable,
+  HazardousTable,
+  OrdinaryGroupTable,
+} from './Step4WasteTables';
 
-const DEFAULT_VALUES: SolidWasteReportValues = {
+const DEFAULT_VALUES: Step4SolidWasteValues = {
   ordinaryWaste: 14250,
   hazardousWaste: 680,
   byproductWaste: 2100,
-  ordinaryRows: [
-    {
-      category: 'Thức ăn thừa căn tin',
-      amount: 1200,
-      handling: 'Hợp đồng ủ compost vi sinh',
+  ordinaryGroups: {
+    organic: {
+      rows: [
+        {
+          category: 'Thức ăn thừa căn tin',
+          amount: 1200,
+          handling: 'Hợp đồng ủ compost vi sinh',
+        },
+      ],
     },
-    {
-      category: 'Nhựa PET / HDPE thanh lý',
-      amount: 2800,
-      handling: 'Phân loại nguồn, bán phế liệu định kỳ',
+    recyclable: {
+      rows: [
+        {
+          category: 'Nhựa PET / HDPE thanh lý',
+          amount: 2800,
+          handling: 'Phân loại nguồn, bán phế liệu định kỳ',
+        },
+      ],
     },
-  ],
+    productionScrap: { rows: [] },
+    other: { rows: [] },
+  },
   hazardousRows: [
     {
       category: 'Kim loại có dính dầu mỡ',
@@ -56,8 +71,7 @@ const DEFAULT_VALUES: SolidWasteReportValues = {
       handling: 'Lưu giữ trong thùng kín dán nhãn CTNH',
     },
   ],
-  ordinaryArea: 120,
-  hazardousArea: 45,
+  storageArea: 165,
   equipment: [
     {
       name: 'Thùng rác 360 lít',
@@ -84,14 +98,10 @@ export function Step4SolidWaste() {
   const { continueToNextStep, isPending } = useReportActions(
     REPORT_STEP_HREFS['byproduct-exchange'],
   );
-  const form = useForm<SolidWasteReportValues>({
+  const form = useForm<Step4SolidWasteValues>({
     defaultValues: DEFAULT_VALUES,
     mode: 'onBlur',
-    resolver: zodResolver(solidWasteReportSchema),
-  });
-  const ordinary = useFieldArray({
-    control: form.control,
-    name: 'ordinaryRows',
+    resolver: zodResolver(step4SolidWasteSchema),
   });
   const hazardous = useFieldArray({
     control: form.control,
@@ -122,102 +132,115 @@ export function Step4SolidWaste() {
         <ReportStepForm onSubmit={form.handleSubmit(continueToNextStep)}>
           <ReportSection title="1. Tổng lượng chất thải rắn phát sinh trung bình / tháng">
             <div className="grid gap-4 sm:grid-cols-3">
-              <ReportNumberField<SolidWasteReportValues>
+              <ReportNumberField<Step4SolidWasteValues>
                 label="Chất thải rắn thông thường"
                 name="ordinaryWaste"
-                required
-                unit="kg / tháng"
+                unit="tấn / tháng"
               />
-              <ReportNumberField<SolidWasteReportValues>
+              <ReportNumberField<Step4SolidWasteValues>
                 label="Chất thải rắn nguy hại"
                 name="hazardousWaste"
-                required
-                unit="kg / tháng"
+                unit="tấn / tháng"
               />
-              <ReportNumberField<SolidWasteReportValues>
+              <ReportNumberField<Step4SolidWasteValues>
                 label="Phụ phẩm / CTR khác"
                 name="byproductWaste"
-                unit="kg / tháng"
+                unit="tấn / tháng"
               />
             </div>
-          </ReportSection>
-          <ReportSection title="2. Bảng kê chất thải & thiết bị lưu giữ">
-            <ReportSolidWasteTables
-              appendEquipment={equipment.append}
-              appendHazardous={hazardous.append}
-              appendOrdinary={ordinary.append}
-              equipmentFields={equipment.fields}
-              hazardousFields={hazardous.fields}
-              ordinaryFields={ordinary.fields}
+            <div className="space-y-3">
+              <h3 className="text-sm font-semibold text-slate-800">
+                Bảng kê chất thải rắn thông thường điển hình
+              </h3>
+              <div className="ml-4 space-y-5 sm:ml-6">
+                {ORDINARY_WASTE_GROUPS.map((group) => (
+                  <OrdinaryGroupTable
+                    groupKey={group.key}
+                    key={group.key}
+                    title={group.label}
+                  />
+                ))}
+              </div>
+            </div>
+            <HazardousTable
+              append={hazardous.append}
+              fields={hazardous.fields}
               register={form.register}
-              removeEquipment={equipment.remove}
-              removeHazardous={hazardous.remove}
-              removeOrdinary={ordinary.remove}
+              remove={hazardous.remove}
             />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <ReportNumberField<SolidWasteReportValues>
-                label="Diện tích kho CTR thông thường"
-                name="ordinaryArea"
-                unit="m²"
-              />
-              <ReportNumberField<SolidWasteReportValues>
-                label="Diện tích kho CTR nguy hại"
-                name="hazardousArea"
-                unit="m²"
-              />
-            </div>
           </ReportSection>
-          <ReportSection title="3. Hợp đồng thu gom, vận chuyển và bàn giao">
+          <ReportSection title="2. Hiện trạng lưu trữ chất thải rắn">
+            <ReportNumberField<Step4SolidWasteValues>
+              label="Diện tích khu vực lưu giữ"
+              name="storageArea"
+              unit="m²"
+            />
+            <EquipmentTable
+              append={equipment.append}
+              fields={equipment.fields}
+              register={form.register}
+              remove={equipment.remove}
+            />
+          </ReportSection>
+          <ReportSection title="3. Hiện trạng thu gom, vận chuyển và bàn giao">
             <div className="space-y-5">
               <div className="space-y-3">
                 <ReportRadioGroup
-                  label="CTR thông thường - tình trạng hợp đồng"
+                  label="Thu gom & vận chuyển CTR thông thường"
                   name="ordinaryContract"
                   onChange={(value) =>
                     form.setValue(
                       'ordinaryContract',
-                      value as SolidWasteReportValues['ordinaryContract'],
+                      value as Step4SolidWasteValues['ordinaryContract'],
                     )
                   }
                   options={[
-                    { label: 'Đã thực hiện ký kết', value: 'signed' },
+                    { label: 'Đã thực hiện', value: 'signed' },
                     { label: 'Chưa thực hiện', value: 'not_signed' },
                   ]}
                   value={ordinaryContract}
                 />
-                <ReportTextField<SolidWasteReportValues>
-                  label="Tên đơn vị thu gom / tiếp nhận"
-                  name="ordinaryCollector"
-                />
-                <ReportTextField<SolidWasteReportValues>
-                  label="Tần suất thu gom định kỳ"
-                  name="ordinaryFrequency"
-                />
+                {ordinaryContract === 'signed' ? (
+                  <div className="ml-4 space-y-3 sm:ml-6">
+                    <ReportTextField<Step4SolidWasteValues>
+                      label="Tên đơn vị thu gom / tiếp nhận"
+                      name="ordinaryCollector"
+                    />
+                    <ReportTextField<Step4SolidWasteValues>
+                      label="Tần suất thu gom định kỳ"
+                      name="ordinaryFrequency"
+                    />
+                  </div>
+                ) : null}
               </div>
               <div className="space-y-3 border-t pt-4">
                 <ReportRadioGroup
-                  label="CTR nguy hại - tình trạng hợp đồng"
+                  label="Thu gom & vận chuyển CTR nguy hại"
                   name="hazardousContract"
                   onChange={(value) =>
                     form.setValue(
                       'hazardousContract',
-                      value as SolidWasteReportValues['hazardousContract'],
+                      value as Step4SolidWasteValues['hazardousContract'],
                     )
                   }
                   options={[
-                    { label: 'Đã thực hiện ký kết', value: 'signed' },
+                    { label: 'Đã thực hiện', value: 'signed' },
                     { label: 'Chưa thực hiện', value: 'not_signed' },
                   ]}
                   value={hazardousContract}
                 />
-                <ReportTextField<SolidWasteReportValues>
-                  label="Tên đơn vị thu gom có thẩm quyền"
-                  name="hazardousCollector"
-                />
-                <ReportTextField<SolidWasteReportValues>
-                  label="Tần suất thu gom & bàn giao"
-                  name="hazardousFrequency"
-                />
+                {hazardousContract === 'signed' ? (
+                  <div className="ml-4 space-y-3 sm:ml-6">
+                    <ReportTextField<Step4SolidWasteValues>
+                      label="Tên đơn vị thu gom có thẩm quyền"
+                      name="hazardousCollector"
+                    />
+                    <ReportTextField<Step4SolidWasteValues>
+                      label="Tần suất thu gom & bàn giao"
+                      name="hazardousFrequency"
+                    />
+                  </div>
+                ) : null}
               </div>
             </div>
           </ReportSection>
