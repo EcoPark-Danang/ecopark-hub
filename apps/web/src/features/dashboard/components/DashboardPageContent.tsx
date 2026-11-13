@@ -37,7 +37,7 @@ export async function DashboardPageContent() {
             label: lookupAction.label,
           },
           report: {
-            href: '/doanh-nghiep/bao-cao/nop-bao-cao/1' as Route,
+            href: '/doanh-nghiep/bao-cao/nop-bao-cao' as Route,
             label: 'Tạo báo cáo doanh nghiệp',
           },
         }}
@@ -81,7 +81,7 @@ export async function DashboardPageContent() {
         anomalies={[{ label: 'Xả thải vượt ngưỡng', severity: 'Cao' }]}
         filters={['Khu công nghiệp', 'Kỳ báo cáo', 'Mức độ', 'Trạng thái']}
         createReport={{
-          href: '/doanh-nghiep/bao-cao/nop-bao-cao/1' as Route,
+          href: '/doanh-nghiep/bao-cao/nop-bao-cao' as Route,
           label: 'Tạo báo cáo doanh nghiệp',
         }}
         overdue={['Công ty TNHH Minh Phát']}

@@ -45,8 +45,12 @@ export function BusinessWorkspace({
   );
   const actionLabel =
     reportStatus === 'Sẵn sàng nộp' ? 'Nộp báo cáo' : 'Tiếp tục báo cáo';
-  const reportHref =
-    `/doanh-nghiep/bao-cao/nop-bao-cao/${currentStep?.routeSegment ?? '1'}` as Route;
+  // A report without progress starts at step 0 (business & period setup).
+  const reportHref = (
+    progress.completedSteps.length > 0 && currentStep
+      ? `/doanh-nghiep/bao-cao/nop-bao-cao/${currentStep.routeSegment}`
+      : '/doanh-nghiep/bao-cao/nop-bao-cao'
+  ) as Route;
 
   return (
     <>

@@ -67,6 +67,9 @@ describe('permission matrix', () => {
     expect(
       canAccessPath('officer', '/doanh-nghiep/bao-cao/nop-bao-cao/1'),
     ).toBe(true);
+    expect(canAccessPath('admin', '/doanh-nghiep/bao-cao/nop-bao-cao')).toBe(
+      true,
+    );
     expect(canAccessPath('viewer', '/doanh-nghiep/bao-cao/nop-bao-cao/1')).toBe(
       false,
     );
