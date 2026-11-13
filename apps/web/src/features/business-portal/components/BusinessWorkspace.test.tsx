@@ -33,6 +33,19 @@ describe('BusinessWorkspace', () => {
     );
   });
 
+  it('sends a report without progress to the step 0 setup screen', () => {
+    render(
+      <BusinessWorkspace
+        {...baseProps}
+        draft={{ currentStep: 'general-production', completedSteps: [] }}
+      />,
+    );
+
+    expect(
+      screen.getByRole('link', { name: 'Tiếp tục báo cáo' }),
+    ).toHaveAttribute('href', '/doanh-nghiep/bao-cao/nop-bao-cao');
+  });
+
   it('switches the primary action when the report is ready to submit', () => {
     render(
       <BusinessWorkspace

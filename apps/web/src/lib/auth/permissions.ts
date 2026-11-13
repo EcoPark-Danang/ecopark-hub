@@ -107,6 +107,7 @@ export function canAccessPath(role: Role, pathname: string): boolean {
   ) {
     return (
       role === 'business' ||
+      role === 'admin' ||
       (role !== 'viewer' && hasPermission(role, 'reports:create'))
     );
   }
