@@ -1,15 +1,12 @@
 import type { Metadata } from 'next';
 
-import { ModulePlaceholder } from '@/features/navigation';
+import { ReportingPeriodManagement } from '@/features/reporting-periods';
 
-export const metadata: Metadata = { title: 'Kỳ báo cáo' };
+export const metadata: Metadata = {
+  title: 'Quản lý kỳ báo cáo',
+  description: 'Thiết lập và quản lý các kỳ báo cáo khảo sát doanh nghiệp.',
+};
 
 export default function ReportingPeriodsPage() {
-  return (
-    <ModulePlaceholder
-      description="Quản lý các kỳ báo cáo môi trường áp dụng cho doanh nghiệp."
-      sectionLabel="Admin"
-      title="Kỳ báo cáo"
-    />
-  );
+  return <ReportingPeriodManagement />;
 }

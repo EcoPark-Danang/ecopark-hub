@@ -94,7 +94,7 @@ const SECTION_DEFINITIONS: readonly NavigationSectionDefinition[] = [
       },
       {
         href: '/quan-tri/ky-bao-cao',
-        label: 'Kỳ báo cáo',
+        label: 'Quản lý kỳ báo cáo',
         icon: 'assignment',
         permission: 'system:configure',
         audience: 'internal',
