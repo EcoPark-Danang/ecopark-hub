@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-import { ReportingPeriodManagement } from '@/features/reporting-periods';
+import { ReportingPeriodsContentPage } from '@/features/reporting-periods';
 
 export const metadata: Metadata = {
   title: 'Quản lý kỳ báo cáo',
@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function ReportingPeriodsPage() {
-  return <ReportingPeriodManagement />;
+  return <ReportingPeriodsContentPage />;
 }
