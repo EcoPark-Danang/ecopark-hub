@@ -3,6 +3,7 @@
   "ui": "tui",
   "globalEnv": [
     "API_INTERNAL_URL",
+    "WEB_ORIGIN",
     "CI",
     "DATABASE_URL",
     "DIRECT_URL",
@@ -14,7 +15,9 @@
     "NODE_ENV",
     "SEED_ADMIN_EMAIL",
     "SEED_ADMIN_PASSWORD",
-    "SEED_ADMIN_NAME"
+    "SEED_ADMIN_NAME",
+    "AUTH_ACCESS_COOKIE_MAX_AGE",
+    "AUTH_REFRESH_COOKIE_MAX_AGE"
   ],
   "tasks": {
     "build": {

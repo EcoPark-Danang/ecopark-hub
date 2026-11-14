@@ -54,6 +54,17 @@ describe('mock auth handlers', () => {
     });
   });
 
+  it('rejects a refresh request without a body', async () => {
+    const response = await fetch(`${BASE}/auth/refresh`, {
+      method: 'POST',
+    });
+
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: ERROR_CODES.UNAUTHORIZED },
+    });
+  });
+
   it('previews the local activation token as valid', async () => {
     const response = await fetch(`${BASE}/auth/activation/${ACTIVATION_TOKEN}`);
 

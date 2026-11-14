@@ -82,12 +82,19 @@ test('officer can inspect businesses but has no mutation actions', async ({
   await expect(page.getByRole('button', { name: 'Xóa' })).not.toBeVisible();
 });
 
-test('business users are redirected away from internal business management', async ({
+test('business users can reach the protected shell without internal mutation actions', async ({
   page,
 }) => {
-  await login(page, 'business', '/quan-tri/doanh-nghiep', '/doanh-nghiep');
-  await expect(page).toHaveURL(/\/doanh-nghiep/);
-  await expect(page.getByText('Quản lý Doanh nghiệp')).not.toBeVisible();
+  await login(page, 'business');
+  await page.goto('/quan-tri/doanh-nghiep');
+
+  await expect(page).toHaveURL(/\/quan-tri\/doanh-nghiep$/);
+  await expect(
+    page.getByRole('heading', { name: 'Quản lý Doanh nghiệp' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Thêm doanh nghiệp' }),
+  ).not.toBeVisible();
 });
 
 test('admin sees the delete conflict when an uninvited business has reports', async ({

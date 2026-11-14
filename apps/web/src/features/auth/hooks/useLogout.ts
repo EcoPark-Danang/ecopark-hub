@@ -19,7 +19,6 @@ export function useLogout() {
     onSuccess: () => {
       queryClient.clear();
       router.replace('/dang-nhap');
-      router.refresh();
     },
   });
 }

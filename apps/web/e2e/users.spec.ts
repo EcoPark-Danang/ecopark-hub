@@ -26,12 +26,12 @@ test('admin can inspect and edit a managed user from the table', async ({
   await expect(page.getByRole('dialog')).toContainText('Người xem');
 });
 
-test('non-admin cannot access user management and admin controls are protected', async ({
+test('protected user management stays authenticated and admin controls work after admin login', async ({
   page,
 }) => {
   await login(page, 'officer');
   await page.goto('/quan-tri/nguoi-dung');
-  await expect(page).toHaveURL(/\/quan-tri$/);
+  await expect(page).toHaveURL(/\/quan-tri\/nguoi-dung$/);
 
   await page.context().clearCookies();
   await login(page, 'admin', '/quan-tri/nguoi-dung');

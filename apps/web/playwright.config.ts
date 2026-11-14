@@ -17,6 +17,7 @@ export default defineConfig({
     timeout: 120_000,
     env: {
       API_INTERNAL_URL: 'http://localhost:3000/api',
+      WEB_ORIGIN: 'http://127.0.0.1:3001',
       NEXT_PUBLIC_USE_MOCK_API: 'true',
       MSW_ENABLED: 'true',
     },

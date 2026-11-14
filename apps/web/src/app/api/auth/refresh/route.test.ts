@@ -30,6 +30,7 @@ describe('GET /api/auth/refresh', () => {
     const response = await GET(
       new NextRequest(
         'http://localhost:3001/api/auth/refresh?next=%2Fquan-tri',
+        { headers: { Origin: 'http://localhost:3001' } },
       ),
     );
 
@@ -51,6 +52,7 @@ describe('GET /api/auth/refresh', () => {
     const response = await GET(
       new NextRequest(
         'http://localhost:3001/api/auth/refresh?next=%2Fquan-tri',
+        { headers: { Origin: 'http://localhost:3001' } },
       ),
     );
 

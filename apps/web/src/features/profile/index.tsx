@@ -8,14 +8,14 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { serverFetch } from '@/lib/api/server';
+import { serverFetchForPage } from '@/lib/api/server';
 import { getCurrentUser } from '@/lib/auth/current-user';
 import { canEditProfile } from '@/lib/auth/permissions';
 
-import { profileResultSchema } from '../schemas';
-import { ChangePasswordForm } from './ChangePasswordForm';
-import { ProfileCard } from './ProfileCard';
-import { ProfileEditForm } from './ProfileEditForm';
+import { ChangePasswordForm } from './components/ChangePasswordForm';
+import { ProfileCard } from './components/ProfileCard';
+import { ProfileEditForm } from './components/ProfileEditForm';
+import { profileResultSchema } from './schemas';
 
 export async function ProfilePageContent() {
   const session = await getCurrentUser();
@@ -24,7 +24,7 @@ export async function ProfilePageContent() {
     return <SessionUnavailable />;
   }
 
-  const { user: profile } = await serverFetch('/profile', {
+  const { user: profile } = await serverFetchForPage('/profile', {
     token: session.accessToken,
     schema: profileResultSchema,
   });

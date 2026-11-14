@@ -5,10 +5,12 @@ import { refreshAuthSession } from '@/features/auth/server';
 import { ApiError } from '@/lib/api/errors';
 import { errorResponse } from '@/lib/api/to-error-response';
 import { safeNext } from '@/lib/auth/safe-next';
+import { assertSameOrigin } from '@/lib/security/origin';
 import { roleHome } from '@/types/role';
 
-export async function POST(): Promise<NextResponse> {
+export async function POST(request: Request): Promise<NextResponse> {
   try {
+    assertSameOrigin(request);
     const data = await refreshAuthSession();
     return NextResponse.json({ data });
   } catch (error) {
@@ -20,6 +22,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const next = safeNext(request.nextUrl.searchParams.get('next'));
 
   try {
+    assertSameOrigin(request);
     const { user } = await refreshAuthSession();
     const destination = next ?? roleHome(user.role);
 

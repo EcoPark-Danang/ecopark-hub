@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 
 import { cookies } from 'next/headers';
-import { connection } from 'next/server';
 
 import { AppShell } from '@/components/layout/AppShell';
 import { SessionUnavailable } from '@/components/shared/SessionUnavailable';
@@ -13,8 +12,6 @@ export async function AuthenticatedAppShell({
 }: {
   children: ReactNode;
 }): Promise<ReactNode> {
-  await connection();
-
   const [currentUser, cookieStore] = await Promise.all([
     getCurrentUser(),
     cookies(),

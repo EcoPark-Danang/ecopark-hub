@@ -12,6 +12,10 @@ vi.mock('./session', () => ({
   getSession: vi.fn(),
 }));
 
+vi.mock('next/server', () => ({
+  connection: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock('next/navigation', () => ({
   redirect: vi.fn((destination: string) => {
     throw new Error(`REDIRECT:${destination}`);

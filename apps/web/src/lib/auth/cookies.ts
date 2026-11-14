@@ -2,12 +2,9 @@ import { cookies } from 'next/headers';
 
 import 'server-only';
 
-import {
-  ACCESS_COOKIE,
-  ACCESS_MAX_AGE,
-  REFRESH_COOKIE,
-  REFRESH_MAX_AGE,
-} from './cookie-names';
+import { getServerEnv } from '@/lib/config/env';
+
+import { ACCESS_COOKIE, REFRESH_COOKIE } from './cookie-names';
 
 type AuthTokens = {
   accessToken: string;
@@ -26,16 +23,17 @@ function cookieOptions(maxAge: number) {
 
 export async function setAuthCookies(tokens: AuthTokens): Promise<void> {
   const cookieStore = await cookies();
+  const env = getServerEnv();
 
   cookieStore.set(
     ACCESS_COOKIE,
     tokens.accessToken,
-    cookieOptions(ACCESS_MAX_AGE),
+    cookieOptions(env.AUTH_ACCESS_COOKIE_MAX_AGE),
   );
   cookieStore.set(
     REFRESH_COOKIE,
     tokens.refreshToken,
-    cookieOptions(REFRESH_MAX_AGE),
+    cookieOptions(env.AUTH_REFRESH_COOKIE_MAX_AGE),
   );
 }
 

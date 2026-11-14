@@ -1,6 +1,3 @@
-import { loginPath, routeRedirect } from './guards';
-import { readAccessTokenClaims } from './token-claims';
-
 const AUTH_PATHS = ['/dang-nhap'] as const;
 const PROTECTED_PATHS = [
   '/bao-cao',
@@ -9,11 +6,11 @@ const PROTECTED_PATHS = [
   '/tai-che-phe-pham',
 ] as const;
 
-type ProxyAuthInput = {
+export type ProxyAuthInput = {
   pathname: string;
   search: string;
-  accessToken?: string | undefined;
-  refreshToken?: string | undefined;
+  hasAccessCookie: boolean;
+  hasRefreshCookie: boolean;
 };
 
 export type ProxyAuthResult =
@@ -33,6 +30,10 @@ export function isProtectedPath(pathname: string): boolean {
   return matchesPath(pathname, PROTECTED_PATHS);
 }
 
+function loginPath(pathname: string, search: string): string {
+  return `/dang-nhap?next=${encodeURIComponent(`${pathname}${search}`)}`;
+}
+
 function refreshPath(pathname: string, search: string): string {
   return `/api/auth/refresh?next=${encodeURIComponent(`${pathname}${search}`)}`;
 }
@@ -40,50 +41,29 @@ function refreshPath(pathname: string, search: string): string {
 export function resolveProxyAuth({
   pathname,
   search,
-  accessToken,
-  refreshToken,
+  hasAccessCookie,
+  hasRefreshCookie,
 }: ProxyAuthInput): ProxyAuthResult {
-  const claims = accessToken ? readAccessTokenClaims(accessToken) : null;
-  const hasSession = claims !== null && Boolean(refreshToken);
-
   if (isAuthPath(pathname)) {
-    return hasSession
-      ? { type: 'redirect', destination: '/' }
-      : { type: 'next' };
+    return { type: 'next' };
   }
 
   if (!isProtectedPath(pathname)) {
     return { type: 'next' };
   }
 
-  if (!refreshToken) {
+  if (!hasRefreshCookie) {
     return {
       type: 'redirect',
-      destination: loginPath(`${pathname}${search}`),
+      destination: loginPath(pathname, search),
     };
   }
 
-  if (!accessToken) {
+  if (!hasAccessCookie) {
     return {
       type: 'redirect',
       destination: refreshPath(pathname, search),
     };
-  }
-
-  // Proxy cannot assume every access token is a JWT. Opaque tokens and
-  // malformed tokens must be validated by the server-side session boundary.
-  if (claims === null) {
-    return { type: 'next' };
-  }
-
-  const redirectTo = routeRedirect(
-    claims.role,
-    pathname,
-    claims.onboardingRequired,
-  );
-
-  if (redirectTo) {
-    return { type: 'redirect', destination: redirectTo };
   }
 
   return { type: 'next' };

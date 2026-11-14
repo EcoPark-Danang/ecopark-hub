@@ -2,17 +2,15 @@ import { NextResponse } from 'next/server';
 
 import { BUSINESS_MESSAGES } from '@/features/businesses/messages';
 import { sendInvitationResponseSchema } from '@/features/businesses/schemas';
+import { authenticatedFetch } from '@/lib/api/authenticated-fetch';
 import { ApiError } from '@/lib/api/errors';
-import { serverFetch } from '@/lib/api/server';
 import { errorResponse } from '@/lib/api/to-error-response';
-import { getSession, requireAuthenticatedSession } from '@/lib/auth/session';
 
 export async function POST(
   _request: Request,
   props: { params: Promise<{ id: string }> },
 ): Promise<NextResponse> {
   try {
-    const session = requireAuthenticatedSession(await getSession());
     const params = await props.params;
     const businessId = Number(params.id);
 
@@ -24,11 +22,13 @@ export async function POST(
       });
     }
 
-    const data = await serverFetch(`/businesses/${businessId}/invitation`, {
-      method: 'POST',
-      token: session.accessToken,
-      schema: sendInvitationResponseSchema,
-    });
+    const data = await authenticatedFetch(
+      `/businesses/${businessId}/invitation`,
+      {
+        method: 'POST',
+        schema: sendInvitationResponseSchema,
+      },
+    );
 
     return NextResponse.json({ data });
   } catch (error) {

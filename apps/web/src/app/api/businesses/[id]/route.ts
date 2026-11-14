@@ -6,10 +6,9 @@ import {
   deleteBusinessResponseSchema,
   updateBusinessInputSchema,
 } from '@/features/businesses/schemas';
+import { authenticatedFetch } from '@/lib/api/authenticated-fetch';
 import { ApiError } from '@/lib/api/errors';
-import { serverFetch } from '@/lib/api/server';
 import { errorResponse } from '@/lib/api/to-error-response';
-import { getSession, requireAuthenticatedSession } from '@/lib/auth/session';
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -25,38 +24,19 @@ function parseBusinessId(id: string): number {
   return businessId;
 }
 
-async function getAuthorizedMutationSession(allowedRoles: readonly string[]) {
-  const session = requireAuthenticatedSession(await getSession());
-  return allowedRoles.includes(session.user.role) ? session : null;
-}
-
 export async function PATCH(
   request: Request,
   props: RouteContext,
 ): Promise<NextResponse> {
   try {
-    const session = await getAuthorizedMutationSession(['admin', 'data_entry']);
-    if (!session) {
-      return NextResponse.json(
-        {
-          error: {
-            code: 'FORBIDDEN',
-            message: BUSINESS_MESSAGES.api.forbidden,
-          },
-        },
-        { status: 403 },
-      );
-    }
-
     const { id } = await props.params;
     const businessId = parseBusinessId(id);
     const body = updateBusinessInputSchema.parse(
       await request.json().catch(() => null),
     );
-    const data = await serverFetch(`/businesses/${businessId}`, {
+    const data = await authenticatedFetch(`/businesses/${businessId}`, {
       method: 'PATCH',
       body,
-      token: session.accessToken,
       schema: businessMutationResponseSchema,
     });
     return NextResponse.json({ data });
@@ -70,24 +50,10 @@ export async function DELETE(
   props: RouteContext,
 ): Promise<NextResponse> {
   try {
-    const session = await getAuthorizedMutationSession(['admin']);
-    if (!session) {
-      return NextResponse.json(
-        {
-          error: {
-            code: 'FORBIDDEN',
-            message: BUSINESS_MESSAGES.api.forbidden,
-          },
-        },
-        { status: 403 },
-      );
-    }
-
     const { id } = await props.params;
     const businessId = parseBusinessId(id);
-    const data = await serverFetch(`/businesses/${businessId}`, {
+    const data = await authenticatedFetch(`/businesses/${businessId}`, {
       method: 'DELETE',
-      token: session.accessToken,
       schema: deleteBusinessResponseSchema,
     });
     return NextResponse.json({ data });

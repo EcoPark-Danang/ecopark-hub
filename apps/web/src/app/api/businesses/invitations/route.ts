@@ -4,20 +4,17 @@ import {
   bulkInvitationRequestSchema,
   bulkInvitationResponseSchema,
 } from '@/features/businesses/schemas';
-import { serverFetch } from '@/lib/api/server';
+import { authenticatedFetch } from '@/lib/api/authenticated-fetch';
 import { errorResponse } from '@/lib/api/to-error-response';
-import { getSession, requireAuthenticatedSession } from '@/lib/auth/session';
 
 export async function POST(request: Request): Promise<NextResponse> {
   try {
-    const session = requireAuthenticatedSession(await getSession());
     const rawBody = await request.json().catch(() => null);
     const body = bulkInvitationRequestSchema.parse(rawBody);
 
-    const data = await serverFetch('/businesses/invitations', {
+    const data = await authenticatedFetch('/businesses/invitations', {
       method: 'POST',
       body,
-      token: session.accessToken,
       schema: bulkInvitationResponseSchema,
     });
 

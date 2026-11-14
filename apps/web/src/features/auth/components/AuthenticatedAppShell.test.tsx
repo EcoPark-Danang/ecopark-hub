@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 
 import { cookies } from 'next/headers';
-import { connection } from 'next/server';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,10 +11,6 @@ import { AuthenticatedAppShell } from './AuthenticatedAppShell';
 
 vi.mock('next/headers', () => ({
   cookies: vi.fn(),
-}));
-
-vi.mock('next/server', () => ({
-  connection: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock('@/lib/auth/current-user', () => ({
@@ -29,7 +24,6 @@ vi.mock('@/components/layout/AppShell', () => ({
 }));
 
 const cookiesMock = vi.mocked(cookies);
-const connectionMock = vi.mocked(connection);
 const getCurrentUserMock = vi.mocked(getCurrentUser);
 
 describe('AuthenticatedAppShell', () => {
@@ -60,7 +54,6 @@ describe('AuthenticatedAppShell', () => {
       children: <span>protected content</span>,
     });
 
-    expect(connectionMock).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({
       props: {
         initialCollapsed: true,

@@ -1,22 +1,19 @@
+import { Suspense } from 'react';
+
 import type { Metadata } from 'next';
 
-import { BusinessManagement } from '@/features/businesses';
-import { getCurrentUser } from '@/lib/auth/current-user';
+import { BusinessManagementPageContent } from '@/features/businesses';
+import { BusinessManagementPageContentSkeleton } from '@/features/businesses/components/BusinessManagementPageContentSkeleton';
 
 export const metadata: Metadata = {
   title: 'Quản lý Doanh nghiệp',
   description: 'Danh sách và trạng thái kích hoạt tài khoản các doanh nghiệp',
 };
 
-export default async function BusinessManagementPage() {
-  const currentUser = await getCurrentUser();
+export default function BusinessManagementPage() {
   return (
-    <BusinessManagement
-      role={
-        currentUser.status === 'authenticated'
-          ? currentUser.user.role
-          : 'viewer'
-      }
-    />
+    <Suspense fallback={<BusinessManagementPageContentSkeleton />}>
+      <BusinessManagementPageContent />
+    </Suspense>
   );
 }

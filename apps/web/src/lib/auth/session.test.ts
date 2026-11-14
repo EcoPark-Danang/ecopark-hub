@@ -5,7 +5,7 @@ import { serverFetch } from '@/lib/api/server';
 import type { SessionUser } from '@/types/session';
 
 import { readAccessToken, readRefreshToken } from './cookies';
-import { getSession, requireAuthenticatedSession } from './session';
+import { getSession } from './session';
 
 vi.mock('./cookies', () => ({
   readAccessToken: vi.fn(),
@@ -100,59 +100,5 @@ describe('getSession', () => {
     serverFetchMock.mockRejectedValue(error);
 
     await expect(getSession()).rejects.toBe(error);
-  });
-});
-
-describe('requireAuthenticatedSession', () => {
-  it('returns the authenticated session', () => {
-    const session = {
-      status: 'authenticated' as const,
-      user,
-      accessToken: 'access-token',
-    };
-
-    expect(requireAuthenticatedSession(session)).toBe(session);
-  });
-
-  it('returns 401 for an expired session so the client can refresh', () => {
-    expect.assertions(2);
-
-    try {
-      requireAuthenticatedSession({ status: 'expired' });
-    } catch (error) {
-      expect(error).toBeInstanceOf(ApiError);
-      expect(error).toMatchObject({
-        status: 401,
-        code: 'UNAUTHORIZED',
-      });
-    }
-  });
-
-  it('returns 401 for an anonymous session', () => {
-    expect.assertions(2);
-
-    try {
-      requireAuthenticatedSession({ status: 'anonymous' });
-    } catch (error) {
-      expect(error).toBeInstanceOf(ApiError);
-      expect(error).toMatchObject({
-        status: 401,
-        code: 'UNAUTHORIZED',
-      });
-    }
-  });
-
-  it('returns 503 when the session API is unavailable', () => {
-    expect.assertions(2);
-
-    try {
-      requireAuthenticatedSession({ status: 'unavailable' });
-    } catch (error) {
-      expect(error).toBeInstanceOf(ApiError);
-      expect(error).toMatchObject({
-        status: 503,
-        code: 'SERVICE_UNAVAILABLE',
-      });
-    }
   });
 });
