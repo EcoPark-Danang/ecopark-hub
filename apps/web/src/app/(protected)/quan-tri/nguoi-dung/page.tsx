@@ -1,6 +1,9 @@
+import { Suspense } from 'react';
+
 import type { Metadata } from 'next';
 
-import { UserManagement } from '@/features/users';
+import { UserManagementPageContent } from '@/features/users';
+import { UserManagementPageContentSkeleton } from '@/features/users/components/UserManagementPageContentSkeleton';
 
 export const metadata: Metadata = {
   title: 'Quản lý Người dùng',
@@ -8,5 +11,9 @@ export const metadata: Metadata = {
 };
 
 export default function UsersPage() {
-  return <UserManagement />;
+  return (
+    <Suspense fallback={<UserManagementPageContentSkeleton />}>
+      <UserManagementPageContent />
+    </Suspense>
+  );
 }

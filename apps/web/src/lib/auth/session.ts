@@ -15,34 +15,6 @@ export type SessionState =
   | { status: 'expired' }
   | { status: 'unavailable' };
 
-export type AuthenticatedSession = Extract<
-  SessionState,
-  { status: 'authenticated' }
->;
-
-export function requireAuthenticatedSession(
-  state: SessionState,
-): AuthenticatedSession {
-  if (state.status === 'unavailable') {
-    throw new ApiError({
-      status: 503,
-      code: 'SERVICE_UNAVAILABLE',
-      message:
-        'Không thể xác thực phiên đăng nhập lúc này. Vui lòng thử lại sau.',
-    });
-  }
-
-  if (state.status !== 'authenticated') {
-    throw new ApiError({
-      status: 401,
-      code: 'UNAUTHORIZED',
-      message: 'Bạn cần đăng nhập để tiếp tục.',
-    });
-  }
-
-  return state;
-}
-
 export const getSession = cache(async (): Promise<SessionState> => {
   const [accessToken, refreshToken] = await Promise.all([
     readAccessToken(),

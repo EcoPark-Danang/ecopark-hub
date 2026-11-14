@@ -1,12 +1,13 @@
 import type { Route } from 'next';
 import { redirect } from 'next/navigation';
+import { connection } from 'next/server';
 
 import 'server-only';
 
 import type { SessionUser } from '@/types/session';
 
-import { loginPath } from './guards';
 import { getRequestPath } from './request-path';
+import { safeNext } from './safe-next';
 import { getSession } from './session';
 
 export type CurrentUserState =
@@ -14,6 +15,7 @@ export type CurrentUserState =
   | { status: 'unavailable' };
 
 export async function getCurrentUser(): Promise<CurrentUserState> {
+  await connection();
   const session = await getSession();
 
   if (session.status === 'authenticated') {
@@ -30,5 +32,7 @@ export async function getCurrentUser(): Promise<CurrentUserState> {
     redirect(`/api/auth/refresh?next=${encodeURIComponent(path)}`);
   }
 
-  redirect(loginPath(path) as Route);
+  redirect(
+    `/dang-nhap?next=${encodeURIComponent(safeNext(path) ?? '/')}` as Route,
+  );
 }

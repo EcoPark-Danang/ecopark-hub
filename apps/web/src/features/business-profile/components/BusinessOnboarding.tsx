@@ -3,16 +3,26 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { getCurrentUser } from '@/lib/auth/current-user';
 
 import { getBusinessPortal } from '../api/business-profile.server';
+import type { BusinessPortal } from '../schemas';
 import { BusinessOnboardingForm } from './BusinessOnboardingForm';
 
-export async function BusinessOnboarding() {
-  const session = await getCurrentUser();
+export async function BusinessOnboarding({
+  business: providedBusiness,
+}: {
+  business?: BusinessPortal;
+} = {}) {
+  let business = providedBusiness;
 
-  if (session.status === 'unavailable') {
-    return <SessionUnavailable />;
+  if (!business) {
+    const session = await getCurrentUser();
+
+    if (session.status === 'unavailable') {
+      return <SessionUnavailable />;
+    }
+
+    business = await getBusinessPortal(session.accessToken);
   }
 
-  const business = await getBusinessPortal(session.accessToken);
   return <BusinessOnboardingForm business={business} />;
 }
 

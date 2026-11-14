@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-import { CreateBusinessForm } from '@/features/businesses';
+import { CreateBusinessForm } from '@/features/businesses/components/CreateBusinessForm';
 
 export const metadata: Metadata = {
   title: 'Thêm Doanh Nghiệp Mới',

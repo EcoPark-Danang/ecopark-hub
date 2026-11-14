@@ -5,21 +5,21 @@ import {
   createBusinessInputSchema,
   createBusinessResponseSchema,
 } from '@/features/businesses/schemas';
-import { serverFetch, serverFetchPaginated } from '@/lib/api/server';
+import {
+  authenticatedFetch,
+  authenticatedFetchPaginated,
+} from '@/lib/api/authenticated-fetch';
 import { errorResponse } from '@/lib/api/to-error-response';
-import { getSession, requireAuthenticatedSession } from '@/lib/auth/session';
 
 export async function GET(request: Request): Promise<NextResponse> {
   try {
-    const session = requireAuthenticatedSession(await getSession());
     const url = new URL(request.url);
     const queryString = url.search;
 
-    const { data, pagination, meta } = await serverFetchPaginated(
+    const { data, pagination, meta } = await authenticatedFetchPaginated(
       `/businesses${queryString}`,
       {
         method: 'GET',
-        token: session.accessToken,
         schema: businessListResponseSchema,
       },
     );
@@ -38,14 +38,12 @@ export async function GET(request: Request): Promise<NextResponse> {
 
 export async function POST(request: Request): Promise<NextResponse> {
   try {
-    const session = requireAuthenticatedSession(await getSession());
     const rawBody = await request.json().catch(() => null);
     const body = createBusinessInputSchema.parse(rawBody);
 
-    const data = await serverFetch('/businesses', {
+    const data = await authenticatedFetch('/businesses', {
       method: 'POST',
       body,
-      token: session.accessToken,
       schema: createBusinessResponseSchema,
     });
 

@@ -32,6 +32,7 @@ describe('POST /api/auth/activation', () => {
     const response = await POST(
       new Request('http://localhost:3001/api/auth/activation', {
         method: 'POST',
+        headers: { Origin: 'http://localhost:3001' },
         body: JSON.stringify({
           token: 'a'.repeat(43),
           password: '12345678',
@@ -47,6 +48,7 @@ describe('POST /api/auth/activation', () => {
     const response = await POST(
       new Request('http://localhost:3001/api/auth/activation', {
         method: 'POST',
+        headers: { Origin: 'http://localhost:3001' },
         body: JSON.stringify({ token: 'short', password: '12345678' }),
       }),
     );

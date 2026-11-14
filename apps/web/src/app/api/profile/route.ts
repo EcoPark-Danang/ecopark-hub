@@ -4,15 +4,12 @@ import {
   profileResultSchema,
   profileUpdateRequestSchema,
 } from '@/features/profile/contracts';
-import { serverFetch } from '@/lib/api/server';
+import { authenticatedFetch } from '@/lib/api/authenticated-fetch';
 import { errorResponse } from '@/lib/api/to-error-response';
-import { getSession, requireAuthenticatedSession } from '@/lib/auth/session';
 
 export async function GET(): Promise<NextResponse> {
   try {
-    const session = requireAuthenticatedSession(await getSession());
-    const data = await serverFetch('/profile', {
-      token: session.accessToken,
+    const data = await authenticatedFetch('/profile', {
       schema: profileResultSchema,
     });
     return NextResponse.json({ data });
@@ -23,13 +20,11 @@ export async function GET(): Promise<NextResponse> {
 
 export async function PATCH(request: Request): Promise<NextResponse> {
   try {
-    const session = requireAuthenticatedSession(await getSession());
     const body = profileUpdateRequestSchema.parse(
       await request.json().catch(() => null),
     );
-    const data = await serverFetch('/profile', {
+    const data = await authenticatedFetch('/profile', {
       method: 'PATCH',
-      token: session.accessToken,
       body,
       schema: profileResultSchema,
     });

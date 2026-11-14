@@ -32,6 +32,7 @@ describe('POST /api/auth/login', () => {
     const response = await POST(
       new Request('http://localhost:3001/api/auth/login', {
         method: 'POST',
+        headers: { Origin: 'http://localhost:3001' },
         body: JSON.stringify({
           type: 'staff',
           email: 'admin@ecopark.local',
@@ -61,6 +62,7 @@ describe('POST /api/auth/login', () => {
     const response = await POST(
       new Request('http://localhost:3001/api/auth/login', {
         method: 'POST',
+        headers: { Origin: 'http://localhost:3001' },
         body: JSON.stringify({ type: 'staff', email: 'bad' }),
       }),
     );

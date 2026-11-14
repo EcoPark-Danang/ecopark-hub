@@ -1,16 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { serverFetch } from '@/lib/api/server';
-import { readAccessToken } from '@/lib/auth/cookies';
+import { authenticatedFetch } from '@/lib/api/authenticated-fetch';
 
 import { PUT } from './route';
 
-vi.mock('@/lib/api/server', () => ({ serverFetch: vi.fn() }));
-vi.mock('@/lib/auth/cookies', () => ({ readAccessToken: vi.fn() }));
+vi.mock('@/lib/api/authenticated-fetch', () => ({
+  authenticatedFetch: vi.fn(),
+}));
 
-const serverFetchMock = vi.mocked(serverFetch);
-const readAccessTokenMock = vi.mocked(readAccessToken);
-
+const authenticatedFetchMock = vi.mocked(authenticatedFetch);
 const body = {
   name: 'Công ty Example',
   email: 'contact@example.com',
@@ -22,13 +20,10 @@ const body = {
 };
 
 describe('PUT /api/portal/business/onboarding', () => {
-  beforeEach(() => {
-    serverFetchMock.mockReset();
-    readAccessTokenMock.mockResolvedValue('access-token');
-  });
+  beforeEach(() => vi.clearAllMocks());
 
-  it('forwards validated editable fields with the access token', async () => {
-    serverFetchMock.mockResolvedValue({ ...body, id: 8 });
+  it('forwards validated editable fields to BE', async () => {
+    authenticatedFetchMock.mockResolvedValue({ ...body, id: 8 });
 
     const response = await PUT(
       new Request('http://localhost:3001/api/portal/business/onboarding', {
@@ -38,18 +33,17 @@ describe('PUT /api/portal/business/onboarding', () => {
     );
 
     expect(response.status).toBe(200);
-    expect(serverFetchMock).toHaveBeenCalledWith(
+    expect(authenticatedFetchMock).toHaveBeenCalledWith(
       '/portal/business/onboarding',
       {
         method: 'PUT',
         body,
-        token: 'access-token',
         schema: expect.anything(),
       },
     );
   });
 
-  it('rejects immutable fields before calling the API', async () => {
+  it('rejects immutable fields before forwarding', async () => {
     const response = await PUT(
       new Request('http://localhost:3001/api/portal/business/onboarding', {
         method: 'PUT',
@@ -58,6 +52,6 @@ describe('PUT /api/portal/business/onboarding', () => {
     );
 
     expect(response.status).toBe(400);
-    expect(serverFetchMock).not.toHaveBeenCalled();
+    expect(authenticatedFetchMock).not.toHaveBeenCalled();
   });
 });

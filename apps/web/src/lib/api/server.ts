@@ -1,9 +1,14 @@
+import { redirect } from 'next/navigation';
+
 import 'server-only';
 import type { ZodType } from 'zod';
 
 import { ERROR_CATALOG } from '@ecopark-hub/api-contract';
 
+import { getRequestPath } from '@/lib/auth/request-path';
+import { safeNext } from '@/lib/auth/safe-next';
 import { getServerEnv } from '@/lib/config/env';
+import { getRequestId } from '@/lib/observability/request-id';
 import type { ApiResponseMeta } from '@/types/api';
 import type { OffsetPaginationMeta } from '@/types/pagination';
 
@@ -49,6 +54,7 @@ async function executeServerFetch(
   const url = `${env.API_INTERNAL_URL.replace(/\/$/, '')}${path}`;
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  const requestId = await getRequestId();
 
   try {
     return await fetch(url, {
@@ -57,6 +63,7 @@ async function executeServerFetch(
       headers: {
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        'x-request-id': requestId,
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       signal: controller.signal,
@@ -136,6 +143,22 @@ export async function serverFetch<T>(
   }
 
   return parsed.data;
+}
+
+export async function serverFetchForPage<T>(
+  path: string,
+  options: ServerFetchOptions<T>,
+): Promise<T> {
+  try {
+    return await serverFetch(path, options);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      const requestPath = safeNext(await getRequestPath()) ?? '/';
+      redirect(`/api/auth/refresh?next=${encodeURIComponent(requestPath)}`);
+    }
+
+    throw error;
+  }
 }
 
 export async function serverFetchPaginated<T>(

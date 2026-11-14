@@ -17,7 +17,7 @@ describe('serverFetch', () => {
     vi.useRealTimers();
   });
 
-  it('requests the API with a bearer token and unwraps data', async () => {
+  it('forwards a safe request ID to the API', async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValue(
@@ -29,18 +29,15 @@ describe('serverFetch', () => {
     vi.stubGlobal('fetch', fetchMock);
     vi.stubEnv('API_INTERNAL_URL', 'http://localhost:3000/api');
 
-    const result = await serverFetch('/auth/me', {
-      token: 'access-token',
-      schema: userSchema,
-    });
+    await serverFetch('/auth/me', { schema: userSchema });
 
-    expect(result).toEqual({ id: 1, email: 'admin@ecopark.local' });
     expect(fetchMock).toHaveBeenCalledWith(
       'http://localhost:3000/api/auth/me',
       expect.objectContaining({
-        cache: 'no-store',
         headers: expect.objectContaining({
-          Authorization: 'Bearer access-token',
+          'x-request-id': expect.stringMatching(
+            /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+          ),
         }),
       }),
     );

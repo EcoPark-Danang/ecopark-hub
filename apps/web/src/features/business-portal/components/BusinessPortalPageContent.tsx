@@ -15,7 +15,7 @@ export async function BusinessPortalPageContent() {
   const business = await getBusinessPortal(session.accessToken);
 
   if (!business.onboardedAt) {
-    return <BusinessOnboarding />;
+    return <BusinessOnboarding business={business} />;
   }
 
   return (

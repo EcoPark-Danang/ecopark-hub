@@ -18,6 +18,7 @@ export {
 } from './components/Step0ReportSetup';
 export { Step0ReportSetupContent } from './components/Step0ReportSetupContent';
 export { Step0ReportSetupSkeleton } from './components/Step0ReportSetupSkeleton';
+export { ReportStepSkeleton } from './components/ReportStepSkeleton';
 export {
   REPORTING_PERIODS,
   type ReportingPeriodOption,

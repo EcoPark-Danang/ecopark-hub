@@ -25,7 +25,7 @@ describe('apiFetch', () => {
       ),
     );
 
-    await expect(apiFetch('/api/auth/me', {}, schema)).resolves.toEqual({
+    await expect(apiFetch('/api/profile', {}, schema)).resolves.toEqual({
       user: { id: 1 },
     });
   });

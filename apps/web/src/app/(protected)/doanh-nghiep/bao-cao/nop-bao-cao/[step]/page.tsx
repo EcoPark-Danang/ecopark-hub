@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 
 import {
   REPORTING_STEPS,
+  ReportStepSkeleton,
   Step1GeneralProduction,
   Step2EnvEcoIndustrial,
   Step3WastewaterReuse,
@@ -24,15 +25,7 @@ export default function ReportingStepPage({
   params: Promise<{ step: string }>;
 }) {
   return (
-    <Suspense
-      fallback={
-        <ModulePlaceholder
-          description="Đang tải biểu mẫu báo cáo."
-          sectionLabel="Báo cáo"
-          title="Nộp báo cáo"
-        />
-      }
-    >
+    <Suspense fallback={<ReportStepSkeleton />}>
       {params.then(({ step }) => {
         const reportingStep = REPORTING_STEPS.find(
           (candidate) => candidate.routeSegment === step,

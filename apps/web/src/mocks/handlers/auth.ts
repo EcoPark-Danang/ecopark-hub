@@ -180,9 +180,9 @@ export const authHandlers = [
   }),
 
   http.post(`${API}/auth/refresh`, async ({ request }) => {
-    const body = (await request.json()) as RefreshBody;
+    const body = (await request.json().catch(() => null)) as RefreshBody | null;
 
-    if (typeof body.refreshToken !== 'string') {
+    if (!body || typeof body.refreshToken !== 'string') {
       return unauthorized();
     }
 
