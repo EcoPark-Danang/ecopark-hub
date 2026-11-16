@@ -1,9 +1,7 @@
-import 'server-only';
-
-import { redirect } from 'next/navigation';
-
 import type { ReactNode } from 'react';
 import { Suspense } from 'react';
+
+import { redirect } from 'next/navigation';
 
 import 'server-only';
 

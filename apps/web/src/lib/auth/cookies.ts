@@ -1,6 +1,6 @@
-import 'server-only';
-
 import { cookies } from 'next/headers';
+
+import 'server-only';
 
 import { getServerEnv } from '@/lib/config/env';
 

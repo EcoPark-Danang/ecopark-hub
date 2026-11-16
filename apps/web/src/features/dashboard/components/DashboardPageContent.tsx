@@ -1,6 +1,6 @@
-import 'server-only';
-
 import type { Route } from 'next';
+
+import 'server-only';
 
 import { SessionUnavailable } from '@/components/shared/SessionUnavailable';
 import { getRoleWorkspace } from '@/config/workspaces';

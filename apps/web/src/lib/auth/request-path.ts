@@ -1,6 +1,6 @@
-import 'server-only';
-
 import { headers } from 'next/headers';
+
+import 'server-only';
 
 export async function getRequestPath(): Promise<string> {
   const headerStore = await headers();

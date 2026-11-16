@@ -1,6 +1,6 @@
-import 'server-only';
-
 import { cache } from 'react';
+
+import 'server-only';
 
 import { ApiError } from '@/lib/api/errors';
 import { serverFetch } from '@/lib/api/server';

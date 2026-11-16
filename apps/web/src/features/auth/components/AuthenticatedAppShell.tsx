@@ -1,7 +1,8 @@
-import 'server-only';
-
 import type { ReactNode } from 'react';
+
 import { cookies } from 'next/headers';
+
+import 'server-only';
 
 import { AppShell } from '@/components/layout/AppShell';
 import { SessionUnavailable } from '@/components/shared/SessionUnavailable';
