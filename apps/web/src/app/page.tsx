@@ -3,6 +3,8 @@ import { Suspense } from 'react';
 
 import { redirect } from 'next/navigation';
 
+import 'server-only';
+
 import { SessionUnavailable } from '@/components/shared/SessionUnavailable';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getCurrentUser } from '@/lib/auth/current-user';

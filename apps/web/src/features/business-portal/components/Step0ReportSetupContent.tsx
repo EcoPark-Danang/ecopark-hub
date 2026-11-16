@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { SessionUnavailable } from '@/components/shared/SessionUnavailable';
 import { getBusinessPortal } from '@/features/business-profile/api/business-profile.server';
 import { businessListResponseSchema } from '@/features/businesses/schemas';

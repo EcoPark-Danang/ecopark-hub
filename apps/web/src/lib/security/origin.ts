@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { ERROR_CATALOG } from '@ecopark-hub/api-contract';
 
 import { getServerEnv } from '@/lib/config/env';

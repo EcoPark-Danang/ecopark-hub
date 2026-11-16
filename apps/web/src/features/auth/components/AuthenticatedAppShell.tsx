@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 
 import { cookies } from 'next/headers';
 
+import 'server-only';
+
 import { AppShell } from '@/components/layout/AppShell';
 import { SessionUnavailable } from '@/components/shared/SessionUnavailable';
 import { SIDEBAR_COOKIE_NAME } from '@/config/sidebar';
