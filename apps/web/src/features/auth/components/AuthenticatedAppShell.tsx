@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import 'server-only';
 
+import type { ReactNode } from 'react';
 import { cookies } from 'next/headers';
 
 import { AppShell } from '@/components/layout/AppShell';

@@ -1,7 +1,11 @@
+import 'server-only';
+
+import { redirect } from 'next/navigation';
+
 import type { ReactNode } from 'react';
 import { Suspense } from 'react';
 
-import { redirect } from 'next/navigation';
+import 'server-only';
 
 import { SessionUnavailable } from '@/components/shared/SessionUnavailable';
 import { Skeleton } from '@/components/ui/skeleton';

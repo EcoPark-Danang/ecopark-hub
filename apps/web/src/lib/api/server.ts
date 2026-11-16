@@ -1,6 +1,6 @@
-import { redirect } from 'next/navigation';
-
 import 'server-only';
+
+import { redirect } from 'next/navigation';
 import type { ZodType } from 'zod';
 
 import { ERROR_CATALOG } from '@ecopark-hub/api-contract';

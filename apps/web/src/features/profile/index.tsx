@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { PageHeader } from '@/components/shared/PageHeader';
 import { SessionUnavailable } from '@/components/shared/SessionUnavailable';
 import { Badge } from '@/components/ui/badge';

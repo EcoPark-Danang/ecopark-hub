@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { getCurrentUser } from '@/lib/auth/current-user';
 
 import { BusinessManagement } from './components/BusinessManagement';
