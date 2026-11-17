@@ -4,7 +4,10 @@ import { step3WastewaterReuseSchema } from './step3-wastewater-reuse';
 
 const validValues = {
   wastewaterFlow: 280,
-  processRows: [{ stage: 'Làm mát', percentage: 45 }],
+  processRows: [
+    { stage: 'Làm mát', percentage: 45 },
+    { stage: 'Tẩy rửa', percentage: 55 },
+  ],
   treatmentCapacity: 400,
   treatmentSystems: [{ name: 'Hệ 1', capacity: 150 }],
   pollutants: [
@@ -46,5 +49,34 @@ describe('step3WastewaterReuseSchema', () => {
         qualityStandards: [],
       }).success,
     ).toBe(false);
+  });
+
+  it('requires process shares to total exactly 100%', () => {
+    const result = step3WastewaterReuseSchema.safeParse({
+      ...validValues,
+      processRows: [
+        { stage: 'Làm mát', percentage: 45 },
+        { stage: 'Tẩy rửa', percentage: 25 },
+      ],
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]).toMatchObject({
+      path: ['processRows'],
+      message: 'Tổng tỷ lệ phân bổ theo công đoạn phải bằng 100%',
+    });
+  });
+
+  it('tolerates floating point rounding in process shares', () => {
+    expect(
+      step3WastewaterReuseSchema.safeParse({
+        ...validValues,
+        processRows: [
+          { stage: 'A', percentage: 33.3 },
+          { stage: 'B', percentage: 33.3 },
+          { stage: 'C', percentage: 33.4 },
+        ],
+      }).success,
+    ).toBe(true);
   });
 });

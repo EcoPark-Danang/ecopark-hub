@@ -16,6 +16,7 @@ import { useReportActions } from '../hooks/useReportActions';
 import { isAllowedReportFile } from '../report-form-helpers';
 import { REPORT_STEP_HREFS } from '../report-form-helpers';
 import {
+  PROCESS_SHARE_TOTAL,
   type Step3WastewaterReuseValues,
   step3WastewaterReuseSchema,
 } from '../schemas/step3-wastewater-reuse';
@@ -46,6 +47,10 @@ const DEFAULT_VALUES: Step3WastewaterReuseValues = {
     {
       stage: 'Tẩy rửa máy móc & Súc bồn',
       percentage: 25,
+    },
+    {
+      stage: 'Vệ sinh nhà xưởng & Sinh hoạt',
+      percentage: 30,
     },
   ],
   treatmentCapacity: 400,
@@ -166,6 +171,11 @@ export function Step3WastewaterReuse() {
       total + (Number.isFinite(row.percentage) ? row.percentage : 0),
     0,
   );
+  const processShareMatches =
+    Math.abs(processShare - PROCESS_SHARE_TOTAL) < 0.01;
+  const processRowsErrors = form.formState.errors.processRows;
+  const processShareError =
+    processRowsErrors?.root?.message ?? processRowsErrors?.message;
 
   const selectFile = (nextFile: File | undefined) => {
     setFileError(undefined);
@@ -213,7 +223,14 @@ export function Step3WastewaterReuse() {
                 </ReportFieldLabel>
               </div>
             }
-            processSummary={`Tổng: ${processShare}% (${wastewaterFlow ?? 0} m³/ngày)`}
+            processError={processShareError}
+            processSummary={
+              <span
+                className={processShareMatches ? undefined : 'text-rose-600'}
+              >
+                {`Tổng: ${Number(processShare.toFixed(2))}% (${wastewaterFlow ?? 0} m³/ngày)`}
+              </span>
+            }
             register={form.register}
             removePollutant={pollutants.remove}
             removeProcess={processRows.remove}
