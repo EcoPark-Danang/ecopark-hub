@@ -19,6 +19,7 @@ import {
   EXCHANGE_FREQUENCY_OPTIONS,
   EXCHANGE_TYPE_OPTIONS,
 } from '../schemas/report-step-byproduct-exchange';
+import { ReportUnitInput } from './ReportFormPrimitives';
 import { ReportTableHead } from './ReportTableHead';
 
 type Register = UseFormRegister<ByproductExchangeReportValues>;
@@ -87,9 +88,10 @@ export function ReportExchangePartnersTable({
               placeholder="Loại hình sản xuất"
               {...register(`exchangePartners.${index}.industry`)}
             />
-            <input
-              className="rounded border px-2.5 py-1.5"
+            <ReportUnitInput
+              aria-label={`Khối lượng trao đổi đối tác ${index + 1}`}
               placeholder="Khối lượng"
+              unit="tấn"
               {...register(`exchangePartners.${index}.volume`)}
             />
             <Controller
@@ -164,9 +166,7 @@ export function ReportDemandTable({
       <div className="flex items-center justify-end">
         <button
           className="text-sm font-medium text-emerald-700"
-          onClick={() =>
-            appendDemand({ material: '', purpose: '', requirement: '' })
-          }
+          onClick={() => appendDemand({ material: '', purpose: '' })}
           type="button"
         >
           + Thêm nhu cầu tiếp nhận
@@ -178,7 +178,6 @@ export function ReportDemandTable({
             columns={[
               { id: 'material', label: 'Loại phế phẩm / nguyên liệu' },
               { id: 'purpose', label: 'Mục đích sử dụng' },
-              { id: 'requirement', label: 'Khối lượng &amp; yêu cầu' },
               { id: 'actions' },
             ]}
           />
@@ -195,12 +194,6 @@ export function ReportDemandTable({
                   <input
                     className="w-full rounded border px-2 py-1.5"
                     {...register(`demandRows.${index}.purpose`)}
-                  />
-                </td>
-                <td className="px-3 py-2">
-                  <input
-                    className="w-full rounded border px-2 py-1.5"
-                    {...register(`demandRows.${index}.requirement`)}
                   />
                 </td>
                 <td className="px-3 py-2">

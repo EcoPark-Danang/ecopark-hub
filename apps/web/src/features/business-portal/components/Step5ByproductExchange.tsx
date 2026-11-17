@@ -38,7 +38,7 @@ const DEFAULT_VALUES: ByproductExchangeReportValues = {
     {
       name: 'Công ty TNHH Cơ Khí Hoà Khánh',
       industry: 'Gia công cơ khí chính xác',
-      volume: '14.5 tấn',
+      volume: '14.5',
       frequency: 'weekly',
       exchangeType: 'commercial',
     },
@@ -47,7 +47,6 @@ const DEFAULT_VALUES: ByproductExchangeReportValues = {
     {
       material: 'Kim loại & phôi vụn (sắt, nhôm, đồng)',
       purpose: 'Đúc phôi thô phục vụ xưởng luyện kim',
-      requirement: '25.0 tấn/tháng - Không lẫn dầu mỡ',
     },
   ],
   barriers: ['legal', 'quality', 'data'],

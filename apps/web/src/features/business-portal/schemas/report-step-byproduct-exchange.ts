@@ -25,7 +25,6 @@ const partner = z.object({
 const demand = z.object({
   material: z.string().min(1),
   purpose: z.string(),
-  requirement: z.string(),
 });
 
 export const byproductExchangeReportSchema = z.object({

@@ -21,7 +21,7 @@ describe('byproductExchangeReportSchema', () => {
 describe('exchange partner options', () => {
   const baseValues = {
     hasExchanged: 'yes',
-    demandRows: [{ material: 'Phôi sắt', purpose: '', requirement: '' }],
+    demandRows: [{ material: 'Phôi sắt', purpose: '' }],
     barriers: [],
     barrierNotes: '',
     sharePublic: false,
