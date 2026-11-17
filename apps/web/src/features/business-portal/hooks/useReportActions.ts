@@ -11,13 +11,16 @@ export function useReportActions(nextHref: string) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
-  const continueToNextStep = useCallback(() => {
-    void simulateReportSave().then(() => {
-      startTransition(() => {
-        router.push(nextHref as Route);
+  const continueToNextStep = useCallback(
+    (payload?: unknown) => {
+      void simulateReportSave(payload).then(() => {
+        startTransition(() => {
+          router.push(nextHref as Route);
+        });
       });
-    });
-  }, [nextHref, router]);
+    },
+    [nextHref, router],
+  );
 
   return {
     continueToNextStep,

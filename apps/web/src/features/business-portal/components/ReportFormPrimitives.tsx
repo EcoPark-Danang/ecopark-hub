@@ -122,6 +122,8 @@ export function ReportRadioGroup({
   required = false,
   help,
   orientation = 'horizontal',
+  renderAddon,
+  error,
 }: {
   label: string;
   name: string;
@@ -131,6 +133,9 @@ export function ReportRadioGroup({
   required?: boolean;
   help?: string;
   orientation?: 'horizontal' | 'vertical';
+  /** Rendered below the selected option only. */
+  renderAddon?: (optionValue: string) => ReactNode;
+  error?: string | undefined;
 }) {
   const vertical = orientation === 'vertical';
 
@@ -147,27 +152,34 @@ export function ReportRadioGroup({
           vertical ? 'flex flex-col gap-2' : 'flex flex-wrap gap-5',
         )}
       >
-        {options.map((option) => (
-          <label
-            className={cn(
-              'inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700 hover:text-emerald-700',
-              vertical &&
-                'w-fit py-1 has-[:checked]:font-medium has-[:checked]:text-emerald-700',
-            )}
-            key={option.value}
-          >
-            <input
-              checked={value === option.value}
-              className="size-4 accent-emerald-600"
-              name={name}
-              onChange={() => onChange(option.value)}
-              type="radio"
-              value={option.value}
-            />
-            {option.label}
-          </label>
-        ))}
+        {options.map((option) => {
+          const checked = value === option.value;
+          const addon = checked ? renderAddon?.(option.value) : null;
+          return (
+            <div className="space-y-2" key={option.value}>
+              <label
+                className={cn(
+                  'inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700 hover:text-emerald-700',
+                  vertical &&
+                    'w-fit py-1 has-[:checked]:font-medium has-[:checked]:text-emerald-700',
+                )}
+              >
+                <input
+                  checked={checked}
+                  className="size-4 accent-emerald-600"
+                  name={name}
+                  onChange={() => onChange(option.value)}
+                  type="radio"
+                  value={option.value}
+                />
+                {option.label}
+              </label>
+              {addon ? <div className="pl-6">{addon}</div> : null}
+            </div>
+          );
+        })}
       </div>
+      <ReportFieldError message={error} />
     </fieldset>
   );
 }
