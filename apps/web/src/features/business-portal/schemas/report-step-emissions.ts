@@ -8,15 +8,13 @@ export const emissionsReportSchema = z
     ),
     otherSource: z.string(),
     totalFlow: z.string(),
-    pollutants: z
-      .array(
-        z.object({
-          parameter: z.string().min(1),
-          concentration: z.string(),
-          standard: z.string(),
-        }),
-      )
-      .min(1),
+    // Emission details below are only validated when hasEmission is 'yes'.
+    pollutants: z.array(
+      z.object({
+        parameter: z.string(),
+        concentration: z.string(),
+      }),
+    ),
     treatmentStatus: z.enum(['has_system', 'direct']),
     treatmentTechnology: z.string(),
     treatmentEfficiency: z.number().min(0).max(100).optional(),
@@ -37,6 +35,23 @@ export const emissionsReportSchema = z
     reductionPotential: z.number().min(0).max(100).optional(),
   })
   .superRefine((values, context) => {
+    if (values.hasEmission !== 'yes') return;
+    if (values.pollutants.length === 0) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Vui lòng thêm ít nhất một chỉ tiêu ô nhiễm',
+        path: ['pollutants'],
+      });
+    }
+    values.pollutants.forEach((pollutant, index) => {
+      if (pollutant.parameter.trim() === '') {
+        context.addIssue({
+          code: 'custom',
+          message: 'Vui lòng nhập tên chỉ tiêu',
+          path: ['pollutants', index, 'parameter'],
+        });
+      }
+    });
     if (
       !values.solutions.includes('none') &&
       values.reductionPotential === undefined
@@ -67,3 +82,43 @@ export const emissionsReportSchema = z
   });
 
 export type EmissionsReportValues = z.infer<typeof emissionsReportSchema>;
+
+type EmissionDetailKey = 'treatmentStatus' | 'ghgStatus';
+
+export type EmissionsReportPayload = Omit<
+  EmissionsReportValues,
+  EmissionDetailKey
+> &
+  Partial<Pick<EmissionsReportValues, EmissionDetailKey>>;
+
+/**
+ * Builds the payload sent to the API. Without emissions the hidden details
+ * are emptied, while the form state keeps them in case the user switches
+ * back to "yes".
+ */
+export function toEmissionsPayload(
+  values: EmissionsReportValues,
+): EmissionsReportPayload {
+  if (values.hasEmission === 'yes') return values;
+
+  const {
+    treatmentStatus: _treatmentStatus,
+    ghgStatus: _ghgStatus,
+    treatmentEfficiency: _treatmentEfficiency,
+    treatmentCost: _treatmentCost,
+    reductionPotential: _reductionPotential,
+    ...rest
+  } = values;
+
+  return {
+    ...rest,
+    emissionSources: [],
+    otherSource: '',
+    totalFlow: '',
+    pollutants: [],
+    treatmentTechnology: '',
+    ghgTotal: '',
+    solutions: [],
+    otherSolution: '',
+  };
+}

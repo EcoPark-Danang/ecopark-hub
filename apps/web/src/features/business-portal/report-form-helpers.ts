@@ -7,6 +7,8 @@ export const REPORT_STEP_HREFS = {
   emissions: '/doanh-nghiep/bao-cao/nop-bao-cao/6',
 } as const;
 
+export const REPORT_HISTORY_HREF = '/doanh-nghiep/bao-cao/lich-su';
+
 export function isAllowedReportFile(file: File): boolean {
   const allowed = ['pdf', 'doc', 'docx', 'zip'];
   const extension = file.name.split('.').pop()?.toLowerCase();
@@ -16,8 +18,16 @@ export function isAllowedReportFile(file: File): boolean {
   );
 }
 
-export function simulateReportSave(): Promise<void> {
+// TODO: replace with the report API call that receives the step payload.
+export function simulateReportSave(_payload?: unknown): Promise<void> {
   return new Promise((resolve) => {
     window.setTimeout(resolve, 120);
+  });
+}
+
+// TODO: replace with the report API call that submits the completed report.
+export function simulateReportSubmit(): Promise<void> {
+  return new Promise((resolve) => {
+    window.setTimeout(resolve, 300);
   });
 }
