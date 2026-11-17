@@ -13,3 +13,23 @@ export {
   type ErrorEnvelope,
   type ErrorIssue,
 } from './error-envelope.js';
+export {
+  REPORT_ERROR_CODES,
+  REPORT_STATUS_VALUES,
+  REPORT_STEP_KEYS,
+  REPORT_STEP_STATUS_VALUES,
+  reportStatusSchema,
+  reportStepKeySchema,
+  reportStepStatusSchema,
+  type BusinessId,
+  type ReportDetail,
+  type ReportErrorCode,
+  type ReportId,
+  type ReportPeriodId,
+  type ReportProgress,
+  type ReportProgressItem,
+  type ReportStatus,
+  type ReportStepKey,
+  type ReportStepStatus,
+  type ReportSummary,
+} from './reports.js';

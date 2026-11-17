@@ -20,6 +20,13 @@ export const ERROR_CODES = {
   TIMEOUT: 'TIMEOUT',
   INVALID_RESPONSE: 'INVALID_RESPONSE',
   INTERNAL_SERVER_ERROR: 'INTERNAL_SERVER_ERROR',
+  PRECONDITION_REQUIRED: 'PRECONDITION_REQUIRED',
+  REPORT_EDIT_CONFLICT: 'REPORT_EDIT_CONFLICT',
+  REPORT_IMMUTABLE: 'REPORT_IMMUTABLE',
+  STEP_ORDER_CONFLICT: 'STEP_ORDER_CONFLICT',
+  REPORT_NOT_READY: 'REPORT_NOT_READY',
+  REPORT_STATUS_INVALID: 'REPORT_STATUS_INVALID',
+  PERIOD_NOT_ELIGIBLE: 'PERIOD_NOT_ELIGIBLE',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -128,5 +135,40 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorDefinition> = {
     status: 500,
     retryable: false,
     message: 'Hệ thống đang gặp sự cố. Vui lòng thử lại sau.',
+  },
+  PRECONDITION_REQUIRED: {
+    status: 428,
+    retryable: false,
+    message: 'Thiếu phiên bản dữ liệu để cập nhật.',
+  },
+  REPORT_EDIT_CONFLICT: {
+    status: 412,
+    retryable: false,
+    message: 'Báo cáo đã được thay đổi bởi người dùng khác.',
+  },
+  REPORT_IMMUTABLE: {
+    status: 409,
+    retryable: false,
+    message: 'Báo cáo hiện không cho phép chỉnh sửa.',
+  },
+  STEP_ORDER_CONFLICT: {
+    status: 409,
+    retryable: false,
+    message: 'Vui lòng hoàn thành các bước trước đó trước.',
+  },
+  REPORT_NOT_READY: {
+    status: 409,
+    retryable: false,
+    message: 'Báo cáo chưa đủ điều kiện để gửi.',
+  },
+  REPORT_STATUS_INVALID: {
+    status: 409,
+    retryable: false,
+    message: 'Trạng thái báo cáo không cho phép thao tác này.',
+  },
+  PERIOD_NOT_ELIGIBLE: {
+    status: 409,
+    retryable: false,
+    message: 'Kỳ báo cáo không đủ điều kiện cho thao tác này.',
   },
 };
