@@ -8,7 +8,9 @@ import type { Step3WastewaterReuseValues } from '../schemas/step3-wastewater-reu
 import { ReportCheckboxGroup, ReportRadioGroup } from './ReportFormPrimitives';
 import { ReportNumberField } from './ReportNumberField';
 
-type QualityStandard = Step3WastewaterReuseValues['qualityStandards'][number];
+type QualityStandard = NonNullable<
+  Step3WastewaterReuseValues['qualityStandard']
+>;
 
 const PURPOSE_OPTIONS = [
   { label: 'Vệ sinh sàn xưởng & rửa bãi', value: 'floor_cleaning' },
@@ -85,9 +87,9 @@ export function ReportWaterReuseOptions() {
   const { control, register, setValue } =
     useFormContext<Step3WastewaterReuseValues>();
   const { errors } = useFormState({ control });
-  const [purposes, qualityStandards, pilotReadiness, obstacles] = useWatch({
+  const [purposes, qualityStandard, pilotReadiness, obstacles] = useWatch({
     control,
-    name: ['reusePurposes', 'qualityStandards', 'pilotReadiness', 'obstacles'],
+    name: ['reusePurposes', 'qualityStandard', 'pilotReadiness', 'obstacles'],
   });
 
   return (
@@ -125,17 +127,14 @@ export function ReportWaterReuseOptions() {
         value={purposes}
       />
 
-      <ReportCheckboxGroup
-        addonPlacement="below"
-        columns={1}
-        error={errors.qualityStandards?.message}
+      <ReportRadioGroup
+        error={errors.qualityStandard?.message}
         label="Chất lượng nước tái sử dụng mong muốn"
+        name="qualityStandard"
         onChange={(value) =>
-          setValue(
-            'qualityStandards',
-            value as Step3WastewaterReuseValues['qualityStandards'],
-            { shouldValidate: true },
-          )
+          setValue('qualityStandard', value as QualityStandard, {
+            shouldValidate: true,
+          })
         }
         options={QUALITY_OPTIONS}
         renderAddon={(value) => {
@@ -149,8 +148,9 @@ export function ReportWaterReuseOptions() {
             />
           );
         }}
+        orientation="vertical"
         required
-        value={qualityStandards}
+        value={qualityStandard}
       />
 
       <ReportNumberField<Step3WastewaterReuseValues>

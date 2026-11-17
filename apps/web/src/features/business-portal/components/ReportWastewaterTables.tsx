@@ -7,7 +7,7 @@ import type {
 } from 'react-hook-form';
 
 import type { Step3WastewaterReuseValues } from '../schemas/step3-wastewater-reuse';
-import { ReportSubsection } from './ReportFormPrimitives';
+import { ReportFieldError, ReportSubsection } from './ReportFormPrimitives';
 import { ReportWastewaterPollutantTable } from './ReportWastewaterPollutantTable';
 import { ReportWastewaterProcessTable } from './ReportWastewaterProcessTable';
 import { ReportWastewaterTreatmentTable } from './ReportWastewaterTreatmentTable';
@@ -25,11 +25,13 @@ export function ReportWastewaterTables({
   removePollutant,
   processIntro,
   processSummary,
+  processError,
   treatmentIntro,
   treatmentSummary,
 }: {
   processIntro?: ReactNode;
   processSummary?: ReactNode;
+  processError?: string | undefined;
   treatmentIntro?: ReactNode;
   treatmentSummary?: ReactNode;
   processFields: Parameters<typeof ReportWastewaterProcessTable>[0]['fields'];
@@ -66,6 +68,7 @@ export function ReportWastewaterTables({
           register={register}
           remove={removeProcess}
         />
+        <ReportFieldError message={processError} />
       </ReportSubsection>
       <ReportSubsection
         aside={treatmentSummary}

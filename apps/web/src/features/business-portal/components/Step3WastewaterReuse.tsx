@@ -16,8 +16,10 @@ import { useReportActions } from '../hooks/useReportActions';
 import { isAllowedReportFile } from '../report-form-helpers';
 import { REPORT_STEP_HREFS } from '../report-form-helpers';
 import {
+  PROCESS_SHARE_TOTAL,
   type Step3WastewaterReuseValues,
   step3WastewaterReuseSchema,
+  toStep3Payload,
 } from '../schemas/step3-wastewater-reuse';
 import {
   ReportActionBar,
@@ -46,6 +48,10 @@ const DEFAULT_VALUES: Step3WastewaterReuseValues = {
     {
       stage: 'Tẩy rửa máy móc & Súc bồn',
       percentage: 25,
+    },
+    {
+      stage: 'Vệ sinh nhà xưởng & Sinh hoạt',
+      percentage: 30,
     },
   ],
   treatmentCapacity: 400,
@@ -108,10 +114,11 @@ const DEFAULT_VALUES: Step3WastewaterReuseValues = {
   dischargeMode: 'direct_treatment_plant',
 
   // Tái sử dụng nước thải (báo cáo cũ - bước 6)
+  reuseDemand: 'yes',
   reuseVolume: 150,
   reusePurposes: ['floor_cleaning', 'landscaping', 'cooling_tower'],
   reusePurposeOther: '',
-  qualityStandards: ['pollutant_parameters'],
+  qualityStandard: 'pollutant_parameters',
   pollutantQuality:
     'TSS ≤ 10 mg/L, BOD₅ ≤ 15 mg/L, COD ≤ 30 mg/L, pH 6.5 - 8.5',
   industryQuality: '',
@@ -151,21 +158,32 @@ export function Step3WastewaterReuse() {
     control: form.control,
     name: 'pollutants',
   });
-  const [dischargeMode, processRowValues, wastewaterFlow, treatmentCapacity] =
-    useWatch({
-      control: form.control,
-      name: [
-        'dischargeMode',
-        'processRows',
-        'wastewaterFlow',
-        'treatmentCapacity',
-      ],
-    });
+  const [
+    dischargeMode,
+    processRowValues,
+    wastewaterFlow,
+    treatmentCapacity,
+    reuseDemand,
+  ] = useWatch({
+    control: form.control,
+    name: [
+      'dischargeMode',
+      'processRows',
+      'wastewaterFlow',
+      'treatmentCapacity',
+      'reuseDemand',
+    ],
+  });
   const processShare = processRowValues.reduce(
     (total, row) =>
       total + (Number.isFinite(row.percentage) ? row.percentage : 0),
     0,
   );
+  const processShareMatches =
+    Math.abs(processShare - PROCESS_SHARE_TOTAL) < 0.01;
+  const processRowsErrors = form.formState.errors.processRows;
+  const processShareError =
+    processRowsErrors?.root?.message ?? processRowsErrors?.message;
 
   const selectFile = (nextFile: File | undefined) => {
     setFileError(undefined);
@@ -192,7 +210,11 @@ export function Step3WastewaterReuse() {
       title="Báo Cáo Hiện Trạng Môi Trường & Xử Lý Chất Thải Doanh Nghiệp"
     >
       <FormProvider {...form}>
-        <ReportStepForm onSubmit={form.handleSubmit(continueToNextStep)}>
+        <ReportStepForm
+          onSubmit={form.handleSubmit((values) =>
+            continueToNextStep(toStep3Payload(values)),
+          )}
+        >
           <ReportWastewaterTables
             appendPollutant={pollutants.append}
             appendProcess={processRows.append}
@@ -213,7 +235,14 @@ export function Step3WastewaterReuse() {
                 </ReportFieldLabel>
               </div>
             }
-            processSummary={`Tổng: ${processShare}% (${wastewaterFlow ?? 0} m³/ngày)`}
+            processError={processShareError}
+            processSummary={
+              <span
+                className={processShareMatches ? undefined : 'text-rose-600'}
+              >
+                {`Tổng: ${Number(processShare.toFixed(2))}% (${wastewaterFlow ?? 0} m³/ngày)`}
+              </span>
+            }
             register={form.register}
             removePollutant={pollutants.remove}
             removeProcess={processRows.remove}
@@ -279,7 +308,24 @@ export function Step3WastewaterReuse() {
           </ReportSubsection>
 
           <ReportSubsection title="6. Tiềm năng & nhu cầu tái sử dụng nước thải sau xử lý">
-            <ReportWaterReuseOptions />
+            <ReportRadioGroup
+              label="Doanh nghiệp có nhu cầu sử dụng nước thải sau xử lý không?"
+              name="reuseDemand"
+              onChange={(value) =>
+                form.setValue(
+                  'reuseDemand',
+                  value as Step3WastewaterReuseValues['reuseDemand'],
+                  { shouldValidate: form.formState.isSubmitted },
+                )
+              }
+              options={[
+                { label: 'Có', value: 'yes' },
+                { label: 'Không', value: 'no' },
+              ]}
+              required
+              value={reuseDemand}
+            />
+            {reuseDemand === 'yes' ? <ReportWaterReuseOptions /> : null}
           </ReportSubsection>
 
           <ReportActionBar

@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { step3WastewaterReuseSchema } from './step3-wastewater-reuse';
+import {
+  step3WastewaterReuseSchema,
+  toStep3Payload,
+} from './step3-wastewater-reuse';
 
 const validValues = {
   wastewaterFlow: 280,
-  processRows: [{ stage: 'Làm mát', percentage: 45 }],
+  processRows: [
+    { stage: 'Làm mát', percentage: 45 },
+    { stage: 'Tẩy rửa', percentage: 55 },
+  ],
   treatmentCapacity: 400,
   treatmentSystems: [{ name: 'Hệ 1', capacity: 150 }],
   pollutants: [
@@ -18,10 +24,11 @@ const validValues = {
   ],
   operatingCost: '12,800',
   dischargeMode: 'direct_treatment_plant',
+  reuseDemand: 'yes',
   reuseVolume: 150,
   reusePurposes: ['floor_cleaning', 'landscaping'],
   reusePurposeOther: '',
-  qualityStandards: ['pollutant_parameters'],
+  qualityStandard: 'pollutant_parameters',
   pollutantQuality: 'TSS ≤ 10 mg/L',
   industryQuality: '',
   specialQuality: '',
@@ -43,8 +50,113 @@ describe('step3WastewaterReuseSchema', () => {
       step3WastewaterReuseSchema.safeParse({
         ...validValues,
         reusePurposes: [],
-        qualityStandards: [],
+        qualityStandard: undefined,
       }).success,
     ).toBe(false);
+  });
+
+  it('requires process shares to total exactly 100%', () => {
+    const result = step3WastewaterReuseSchema.safeParse({
+      ...validValues,
+      processRows: [
+        { stage: 'Làm mát', percentage: 45 },
+        { stage: 'Tẩy rửa', percentage: 25 },
+      ],
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]).toMatchObject({
+      path: ['processRows'],
+      message: 'Tổng tỷ lệ phân bổ theo công đoạn phải bằng 100%',
+    });
+  });
+
+  it('tolerates floating point rounding in process shares', () => {
+    expect(
+      step3WastewaterReuseSchema.safeParse({
+        ...validValues,
+        processRows: [
+          { stage: 'A', percentage: 33.3 },
+          { stage: 'B', percentage: 33.3 },
+          { stage: 'C', percentage: 33.4 },
+        ],
+      }).success,
+    ).toBe(true);
+  });
+
+  it('skips reuse details when there is no reuse demand', () => {
+    expect(
+      step3WastewaterReuseSchema.safeParse({
+        ...validValues,
+        reuseDemand: 'no',
+        reuseVolume: undefined,
+        reusePurposes: [],
+        qualityStandard: undefined,
+        maxReuseCost: undefined,
+      }).success,
+    ).toBe(true);
+  });
+
+  it('requires reuse volume and cost when there is reuse demand', () => {
+    const result = step3WastewaterReuseSchema.safeParse({
+      ...validValues,
+      reuseVolume: undefined,
+      maxReuseCost: undefined,
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([
+      ['reuseVolume'],
+      ['maxReuseCost'],
+    ]);
+  });
+});
+
+describe('toStep3Payload', () => {
+  it('keeps reuse details when there is reuse demand', () => {
+    const values = step3WastewaterReuseSchema.parse(validValues);
+
+    expect(toStep3Payload(values)).toEqual(values);
+  });
+
+  it('keeps only the text of the selected quality standard', () => {
+    const values = step3WastewaterReuseSchema.parse({
+      ...validValues,
+      qualityStandard: 'industry_standard',
+      pollutantQuality: 'TSS ≤ 10 mg/L',
+      industryQuality: 'QCVN 40:2011/BTNMT',
+      specialQuality: 'EC ≤ 500',
+    });
+
+    expect(toStep3Payload(values)).toMatchObject({
+      qualityStandard: 'industry_standard',
+      pollutantQuality: '',
+      industryQuality: 'QCVN 40:2011/BTNMT',
+      specialQuality: '',
+    });
+  });
+
+  it('empties reuse details when there is no reuse demand', () => {
+    const values = step3WastewaterReuseSchema.parse({
+      ...validValues,
+      reuseDemand: 'no',
+    });
+    const payload = toStep3Payload(values);
+
+    expect(payload).toMatchObject({
+      reuseDemand: 'no',
+      wastewaterFlow: values.wastewaterFlow,
+      reusePurposes: [],
+      reusePurposeOther: '',
+      pollutantQuality: '',
+      industryQuality: '',
+      specialQuality: '',
+      obstacles: [],
+      obstaclesOther: '',
+    });
+    expect(payload).not.toHaveProperty('reuseVolume');
+    expect(payload).not.toHaveProperty('maxReuseCost');
+    expect(payload).not.toHaveProperty('qualityStandard');
+    expect(payload).not.toHaveProperty('pilotReadiness');
   });
 });
