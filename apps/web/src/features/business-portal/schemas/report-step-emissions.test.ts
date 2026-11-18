@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { emissionsReportSchema } from './report-step-emissions';
+import {
+  emissionsReportSchema,
+  toEmissionsPayload,
+} from './report-step-emissions';
 
 const validValues = {
   hasEmission: 'yes',
   emissionSources: ['boiler'],
   otherSource: '',
   totalFlow: '1',
-  pollutants: [{ parameter: 'TSP', concentration: '1', standard: '200' }],
+  pollutants: [{ parameter: 'TSP', concentration: '1' }],
   treatmentStatus: 'has_system',
   treatmentTechnology: '',
   treatmentEfficiency: 80,
@@ -88,5 +91,62 @@ describe('emissionsReportSchema', () => {
         ghgStatus: 'in_progress',
       }).success,
     ).toBe(false);
+  });
+
+  it('skips emission details when there is no emission', () => {
+    expect(
+      emissionsReportSchema.safeParse({
+        ...validValues,
+        hasEmission: 'no',
+        pollutants: [],
+        treatmentEfficiency: undefined,
+        treatmentCost: undefined,
+        reductionPotential: undefined,
+      }).success,
+    ).toBe(true);
+  });
+
+  it('requires at least one named pollutant when there is emission', () => {
+    const result = emissionsReportSchema.safeParse({
+      ...validValues,
+      pollutants: [{ parameter: ' ', concentration: '1' }],
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual([
+      'pollutants',
+      0,
+      'parameter',
+    ]);
+    expect(
+      emissionsReportSchema.safeParse({ ...validValues, pollutants: [] })
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe('toEmissionsPayload', () => {
+  it('keeps emission details when there is emission', () => {
+    const values = emissionsReportSchema.parse(validValues);
+    expect(toEmissionsPayload(values)).toEqual(values);
+  });
+
+  it('empties emission details when there is no emission', () => {
+    const values = emissionsReportSchema.parse({
+      ...validValues,
+      hasEmission: 'no',
+    });
+    const payload = toEmissionsPayload(values);
+
+    expect(payload).toEqual({
+      hasEmission: 'no',
+      emissionSources: [],
+      otherSource: '',
+      totalFlow: '',
+      pollutants: [],
+      treatmentTechnology: '',
+      ghgTotal: '',
+      solutions: [],
+      otherSolution: '',
+    });
   });
 });

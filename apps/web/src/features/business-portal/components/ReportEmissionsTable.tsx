@@ -26,7 +26,6 @@ export function ReportEmissionsTable({
             columns={[
               { id: 'parameter', label: 'Chỉ tiêu ô nhiễm' },
               { id: 'concentration', label: 'Nồng độ thực tế' },
-              { id: 'standard', label: 'QCVN 19 (Cột B)' },
               { id: 'actions' },
             ]}
           />
@@ -46,12 +45,6 @@ export function ReportEmissionsTable({
                   />
                 </td>
                 <td className="px-3 py-2">
-                  <input
-                    className="w-28 rounded border px-2 py-1.5"
-                    {...register(`pollutants.${index}.standard`)}
-                  />
-                </td>
-                <td className="px-3 py-2">
                   <button
                     aria-label={`Xóa chỉ tiêu ${index + 1}`}
                     className="text-slate-400 hover:text-red-600"
@@ -68,9 +61,7 @@ export function ReportEmissionsTable({
       </div>
       <button
         className="w-full rounded border border-dashed py-2 text-sm font-medium text-emerald-700"
-        onClick={() =>
-          append({ parameter: '', concentration: '', standard: '' })
-        }
+        onClick={() => append({ parameter: '', concentration: '' })}
         type="button"
       >
         + Thêm chỉ tiêu ô nhiễm khác
