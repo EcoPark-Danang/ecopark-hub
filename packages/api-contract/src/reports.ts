@@ -1,11 +1,11 @@
 import { z } from 'zod';
 
 export const REPORT_STEP_KEYS = [
-  'business_info',
-  'environment',
-  'wastewater',
-  'waste',
-  'circular_economy',
+  'general-production',
+  'environment-eco-industrial',
+  'wastewater-reuse',
+  'solid-waste',
+  'byproduct-exchange',
   'emissions',
 ] as const;
 
@@ -51,7 +51,7 @@ export type ReportSummary = {
   id: ReportId;
   status: ReportStatus;
   version: number;
-  currentStep: number;
+  currentStep: ReportStepKey;
   completedSteps: ReportStepKey[];
 };
 
@@ -61,7 +61,7 @@ export type ReportDetail = {
   periodId: ReportPeriodId;
   status: ReportStatus;
   version: number;
-  currentStep: number;
+  currentStep: ReportStepKey;
   completedSteps: ReportStepKey[];
   progress: ReportProgress;
   businessSnapshot: {

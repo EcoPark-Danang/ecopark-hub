@@ -11,11 +11,11 @@ import { describe, expect, it } from 'vitest';
 describe('report submission contract', () => {
   it('exposes the six steps in UI order', () => {
     expect(REPORT_STEP_KEYS).toEqual([
-      'business_info',
-      'environment',
-      'wastewater',
-      'waste',
-      'circular_economy',
+      'general-production',
+      'environment-eco-industrial',
+      'wastewater-reuse',
+      'solid-waste',
+      'byproduct-exchange',
       'emissions',
     ]);
     expect(reportStepKeySchema.safeParse('emissions').success).toBe(true);

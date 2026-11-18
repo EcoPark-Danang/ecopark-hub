@@ -115,11 +115,11 @@ the user decide whether to reload their form values.
 
 ```ts
 type ReportStepKey =
-  | 'business_info'
-  | 'environment'
-  | 'wastewater'
-  | 'waste'
-  | 'circular_economy'
+  | 'general-production'
+  | 'environment-eco-industrial'
+  | 'wastewater-reuse'
+  | 'solid-waste'
+  | 'byproduct-exchange'
   | 'emissions';
 
 type ReportStepStatus = 'not_started' | 'in_progress' | 'completed';
@@ -127,8 +127,21 @@ type ReportStatus =
   'draft' | 'under_review' | 'approved' | 'rejected' | 'overdue';
 ```
 
-The six keys map to UI steps 1 through 6 in that order. The server is the
-source of truth for progress and completion.
+The public API uses the same step keys as the current FE. The six keys map to
+UI steps 1 through 6 in this order:
+
+| UI step key                  | API `stepKey`                |
+| ---------------------------- | ---------------------------- |
+| `general-production`         | `general-production`         |
+| `environment-eco-industrial` | `environment-eco-industrial` |
+| `wastewater-reuse`           | `wastewater-reuse`           |
+| `solid-waste`                | `solid-waste`                |
+| `byproduct-exchange`         | `byproduct-exchange`         |
+| `emissions`                  | `emissions`                  |
+
+The server is the source of truth for progress and completion. The database
+may use safe internal enum names, but public responses and `:stepKey` paths
+use these FE-compatible values.
 
 ## 4. Endpoint contracts
 
@@ -178,8 +191,8 @@ If a report already exists, `report` contains:
   "id": 501,
   "status": "draft",
   "version": 4,
-  "currentStep": 3,
-  "completedSteps": ["business_info", "environment"]
+  "currentStep": "wastewater-reuse",
+  "completedSteps": ["general-production", "environment-eco-industrial"]
 }
 ```
 
@@ -188,7 +201,6 @@ If a report already exists, `report` contains:
 ```http
 POST /api/reports/drafts
 Content-Type: application/json
-If-Match: "optional-client-version"
 ```
 
 Request:
@@ -202,16 +214,16 @@ Request:
 
 The operation is idempotent for `(businessId, periodId)`:
 
-- if a draft exists, return it unchanged;
-- if no report exists, create one with status `draft`, step 1 as current, and
-  empty step progress;
-- if an `under_review`/approved/rejected report exists, return it according to
-  authorization and status rules; do not create a duplicate;
-- if the report is approved, return `REPORT_IMMUTABLE` unless an admin has
-  already reopened it.
+- if a draft or rejected report exists, return its summary for resume;
+- if no report exists, create one with status `draft`, the first step as
+  current, and empty step progress;
+- if an `under_review`, approved, or overdue report exists, do not create a
+  duplicate and return the documented read-only/immutable error.
 
-Response data is a complete `ReportDetail` (section 5). The unique database
-constraint is `UNIQUE(business_id, period_id)`.
+Response data is a `ReportSummary`, not the full section payload. Return
+`201 Created` when a new report is created and `200 OK` when an existing
+editable report is resumed. The unique database constraint is
+`UNIQUE(business_id, period_id)`.
 
 ### 4.3 Read report detail
 
@@ -376,7 +388,7 @@ type ReportDetail = {
   periodId: number;
   status: ReportStatus;
   version: number;
-  currentStep: number;
+  currentStep: ReportStepKey;
   completedSteps: ReportStepKey[];
   progress: Record<
     ReportStepKey,
@@ -397,11 +409,11 @@ type ReportDetail = {
     endDate: string;
   } | null;
   sections: {
-    business_info: object | null;
-    environment: object | null;
-    wastewater: object | null;
-    waste: object | null;
-    circular_economy: object | null;
+    'general-production': object | null;
+    'environment-eco-industrial': object | null;
+    'wastewater-reuse': object | null;
+    'solid-waste': object | null;
+    'byproduct-exchange': object | null;
     emissions: object | null;
   };
   createdAt: string;
@@ -422,7 +434,7 @@ where precision matters; never require FE to parse formatted strings such as
 These are the canonical field names. FE form names, API DTO names, and Prisma
 mapping names must be reconciled to this list before implementation.
 
-### Step 1: `business_info`
+### Step 1: `general-production`
 
 `businessName`, `taxCode`, `industrialPark`, `address`, `contactName`,
 `titleDepartment`, `phone`, `productionField`, `totalEmployees`,
@@ -433,31 +445,51 @@ mapping names must be reconciled to this list before implementation.
 `otherFuelMonthly`, `electricityCostMonthly`, `fuelCostMonthly`,
 `recycledRevenueMonthly`, `environmentalDamageCost`.
 
-### Step 2: `environment`
+### Step 2: `environment-eco-industrial`
 
 `environmentalDocument`, `environmentalPermit`, `iso14001`, `cleanProduction`,
 `regularMonitoring`, `monitoringFrequency`, `monitoringParameters`,
 `automaticConnection`, `eipKnowledge`, `leadershipInterest`, `readinessJoin`,
 `readinessReason`, `supportNeeds[]`.
 
-### Step 3: `wastewater`
+### Step 3: `wastewater-reuse`
 
 `wastewaterFlow`, `processRows[]`, `treatmentCapacity`, `treatmentSystems[]`,
-`pollutants[]`, `operatingCost`, `dischargeMode`, `reuseVolume`,
-`reusePurposes[]`, `reusePurposeOther`, `qualityStandards[]`,
+`pollutants[]`, `operatingCost`, `dischargeMode`, `reuseDemand`, `reuseVolume`,
+`reusePurposes[]`, `reusePurposeOther`, `qualityStandard`,
 `pollutantQuality`, `industryQuality`, `specialQuality`, `maxReuseCost`,
 `pilotReadiness`, `obstacles[]`, `obstaclesOther`.
 
-File upload fields are intentionally absent from the MVP API contract.
+`reuseDemand` controls the conditional reuse fields. When it is `no`, reuse
+detail fields are empty or null and are not required for step completion.
 
-### Step 4: `waste`
+The UI may show the file picker, but upload is disabled at the current product
+scope. File content and `ReportFile` metadata are not accepted or persisted by
+the MVP API.
+
+### Step 4: `solid-waste`
 
 `ordinaryWaste`, `hazardousWaste`, `byproductWaste`, `ordinaryGroups`,
 `hazardousRows[]`, `storageArea`, `equipment[]`, `ordinaryContract`,
 `ordinaryCollector`, `ordinaryFrequency`, `hazardousContract`,
 `hazardousCollector`, `hazardousFrequency`.
 
-### Step 5: `circular_economy`
+`ordinaryGroups` is an object, not an array:
+
+```ts
+type WasteRow = {
+  category: string;
+  amount: number;
+  handling: string;
+};
+
+type OrdinaryGroups = Record<
+  'organic' | 'recyclable' | 'productionScrap' | 'other',
+  { rows: WasteRow[] }
+>;
+```
+
+### Step 5: `byproduct-exchange`
 
 `hasExchanged`, `exchangePartners[]`, `demandRows[]`, `barriers[]`,
 `barrierOther`, `barrierNotes`, `sharePublic`, `platformFeatures[]`,
@@ -469,6 +501,12 @@ File upload fields are intentionally absent from the MVP API contract.
 `treatmentStatus`, `treatmentTechnology`, `treatmentEfficiency`,
 `treatmentCost`, `ghgStatus`, `ghgTotal`, `solutions[]`, `otherSolution`,
 `reductionPotential`.
+
+The current UI uses numeric values for `treatmentEfficiency`, `treatmentCost`,
+and `reductionPotential`, and string values for `totalFlow`, `ghgTotal`, and
+pollutant concentrations. The API DTO must normalize this explicitly; it must
+not accept formatted numeric strings such as `"32,500"` as an alternative
+representation.
 
 ## 7. FE/BE/QA implementation checklist
 
