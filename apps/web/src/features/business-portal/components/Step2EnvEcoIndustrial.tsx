@@ -1,5 +1,7 @@
 'use client';
 
+import { useRef } from 'react';
+
 import type { Route } from 'next';
 
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -16,17 +18,20 @@ import {
 import { useReportActions } from '../hooks/useReportActions';
 import { REPORT_STEP_HREFS } from '../report-form-helpers';
 import {
+  MONITORING_CUSTOM_MONTHS_MAX,
   type Step2EnvEcoIndustrialValues,
   step2EnvEcoIndustrialSchema,
 } from '../schemas/step2-env-eco-industrial';
 import {
   ReportActionBar,
   ReportCheckboxGroup,
+  ReportFieldError,
   ReportFieldLabel,
   ReportFieldStack,
   ReportInfoAlert,
   ReportRadioGroup,
   ReportSection,
+  ReportUnitInput,
 } from './ReportFormPrimitives';
 import { ReportFormShell } from './ReportFormShell';
 import { ReportStepForm } from './ReportStepLayout';
@@ -38,7 +43,8 @@ const DEFAULT_VALUES: Step2EnvEcoIndustrialValues = {
   iso14001: 'da_chung_nhan',
   cleanProduction: 'da_trien_khai',
   regularMonitoring: 'co',
-  monitoringFrequency: '6m',
+  monitoringFrequency: '3m',
+  monitoringCustomMonths: undefined,
   monitoringParameters: '',
   automaticConnection: 'co',
   eipKnowledge: 'well_known',
@@ -74,6 +80,15 @@ export function Step2EnvEcoIndustrial() {
     control: form.control,
     name: 'regularMonitoring',
   });
+  const monitoringFrequency = useWatch({
+    control: form.control,
+    name: 'monitoringFrequency',
+  });
+  // Set when the user picks "other" so focus moves to the months input once
+  // the select closes, instead of returning to the select trigger.
+  const shouldFocusCustomMonths = useRef(false);
+  const monitoringCustomMonthsError =
+    form.formState.errors.monitoringCustomMonths?.message;
   const automaticConnection = useWatch({
     control: form.control,
     name: 'automaticConnection',
@@ -207,35 +222,75 @@ export function Step2EnvEcoIndustrial() {
                   <ReportFieldLabel htmlFor="report-monitoringFrequency">
                     Tần suất quan trắc định kỳ
                   </ReportFieldLabel>
-                  <Controller
-                    control={form.control}
-                    name="monitoringFrequency"
-                    render={({ field }) => (
-                      <Select
-                        onValueChange={field.onChange}
-                        value={field.value}
-                      >
-                        <SelectTrigger
-                          className="w-full"
-                          id="report-monitoringFrequency"
-                          onBlur={field.onBlur}
-                          ref={field.ref}
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                    <Controller
+                      control={form.control}
+                      name="monitoringFrequency"
+                      render={({ field }) => (
+                        <Select
+                          onValueChange={(value) => {
+                            field.onChange(value);
+                            shouldFocusCustomMonths.current = value === 'other';
+                            if (value !== 'other') {
+                              form.setValue(
+                                'monitoringCustomMonths',
+                                undefined,
+                              );
+                              form.clearErrors('monitoringCustomMonths');
+                            }
+                          }}
+                          value={field.value}
                         >
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="3m">
-                            3 tháng / lần (Quy chuẩn thông thường)
-                          </SelectItem>
-                          <SelectItem value="6m">6 tháng / lần</SelectItem>
-                          <SelectItem value="12m">1 năm / lần</SelectItem>
-                          <SelectItem value="other">
-                            Tần suất đặc thù khác
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
-                    )}
-                  />
+                          <SelectTrigger
+                            className="w-full sm:flex-1"
+                            id="report-monitoringFrequency"
+                            onBlur={field.onBlur}
+                            ref={field.ref}
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent
+                            onCloseAutoFocus={(event) => {
+                              if (!shouldFocusCustomMonths.current) return;
+                              shouldFocusCustomMonths.current = false;
+                              event.preventDefault();
+                              form.setFocus('monitoringCustomMonths');
+                            }}
+                          >
+                            <SelectItem value="3m">3 tháng / lần</SelectItem>
+                            <SelectItem value="4m">4 tháng / lần</SelectItem>
+                            <SelectItem value="6m">6 tháng / lần</SelectItem>
+                            <SelectItem value="12m">1 năm / lần</SelectItem>
+                            <SelectItem value="other">
+                              Tần suất đặc thù khác
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                    {monitoringFrequency === 'other' ? (
+                      <div className="space-y-1 sm:w-48">
+                        <ReportUnitInput
+                          aria-invalid={Boolean(monitoringCustomMonthsError)}
+                          aria-label="Số tháng / lần"
+                          id="report-monitoringCustomMonths"
+                          min={1}
+                          max={MONITORING_CUSTOM_MONTHS_MAX}
+                          placeholder="Nhập số tháng"
+                          step={1}
+                          type="number"
+                          unit="tháng / lần"
+                          {...form.register('monitoringCustomMonths', {
+                            setValueAs: (value: string) =>
+                              value === '' ? undefined : Number(value),
+                          })}
+                        />
+                        <ReportFieldError
+                          message={monitoringCustomMonthsError}
+                        />
+                      </div>
+                    ) : null}
+                  </div>
                 </ReportFieldStack>
                 <ReportTextField<Step2EnvEcoIndustrialValues>
                   label="Các thông số quan trắc"
