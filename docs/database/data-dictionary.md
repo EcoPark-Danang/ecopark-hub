@@ -264,17 +264,17 @@ Thông tin tài nguyên (nước, điện, năng lượng tái tạo, lò hơi) 
 
 Hồ sơ pháp lý môi trường và thực trạng quan trắc định kỳ.
 
-| Tên cột (EN)                   | Kiểu dữ liệu | Ràng buộc                   | Mô tả (VN)                                               |
-| :----------------------------- | :----------- | :-------------------------- | :------------------------------------------------------- |
-| `report_id`                    | `int`        | PK, FK → `reports.id` (1-1) | Khóa chính đồng thời là khóa ngoại                       |
-| `has_eia`                      | `boolean`    | NULL                        | Có ĐTM / Kế hoạch BVMT hay không                         |
-| `has_env_permit`               | `boolean`    | NULL                        | Có giấy phép môi trường hay không                        |
-| `has_iso14001`                 | `boolean`    | NULL                        | Có hệ thống ISO 14001 hay không                          |
-| `has_cp_recp`                  | `boolean`    | NULL                        | Có hệ thống sản xuất sạch hơn (CP/RECP)                  |
-| `has_periodic_monitoring`      | `boolean`    | NULL                        | Có thực hiện quan trắc định kỳ hay không                 |
-| `monitoring_interval_months`   | `int`        | NULL                        | Số tháng giữa hai lần quan trắc (3/6/12 hoặc DN tự nhập) |
-| `monitoring_parameters`        | `text`       | NULL                        | Các thông số quan trắc (cách nhau bởi dấu phẩy)          |
-| `monitoring_connected_to_zone` | `boolean`    | NULL                        | Kết quả quan trắc có kết nối dữ liệu KCN                 |
+| Tên cột (EN)                   | Kiểu dữ liệu | Ràng buộc                   | Mô tả (VN)                                                 |
+| :----------------------------- | :----------- | :-------------------------- | :--------------------------------------------------------- |
+| `report_id`                    | `int`        | PK, FK → `reports.id` (1-1) | Khóa chính đồng thời là khóa ngoại                         |
+| `has_eia`                      | `boolean`    | NULL                        | Có ĐTM / Kế hoạch BVMT hay không                           |
+| `has_env_permit`               | `boolean`    | NULL                        | Có giấy phép môi trường hay không                          |
+| `has_iso14001`                 | `boolean`    | NULL                        | Có hệ thống ISO 14001 hay không                            |
+| `has_cp_recp`                  | `boolean`    | NULL                        | Có hệ thống sản xuất sạch hơn (CP/RECP)                    |
+| `has_periodic_monitoring`      | `boolean`    | NULL                        | Có thực hiện quan trắc định kỳ hay không                   |
+| `monitoring_interval_months`   | `int`        | NULL                        | Số tháng giữa hai lần quan trắc (3/4/6/12 hoặc DN tự nhập) |
+| `monitoring_parameters`        | `text`       | NULL                        | Các thông số quan trắc (cách nhau bởi dấu phẩy)            |
+| `monitoring_connected_to_zone` | `boolean`    | NULL                        | Kết quả quan trắc có kết nối dữ liệu KCN                   |
 
 ### 3.5. `eco_readiness` (1–1 với `reports`)
 
@@ -363,13 +363,26 @@ lưu nháp và kiểm tra trước khi nộp.
 
 Chi tiết các loại nhiên liệu sử dụng trong kỳ báo cáo (1-N với `reports`).
 
-| Tên cột (EN) | Kiểu dữ liệu    | Ràng buộc                   | Mô tả (VN)                   |
-| :----------- | :-------------- | :-------------------------- | :--------------------------- |
-| `id`         | `serial`        | PK                          | Khóa chính tự tăng           |
-| `report_id`  | `int`           | FK → `reports.id`, NOT NULL | Thuộc báo cáo nào            |
-| `fuel_name`  | `varchar(100)`  | NOT NULL                    | Tên nhiên liệu do DN tự nhập |
-| `quantity`   | `numeric(18,4)` | NULL                        | Khối lượng tiêu thụ          |
-| `unit`       | `varchar(50)`   | NULL                        | Đơn vị tính                  |
+| Tên cột (EN) | Kiểu dữ liệu    | Ràng buộc                   | Mô tả (VN)                  |
+| :----------- | :-------------- | :-------------------------- | :-------------------------- |
+| `id`         | `serial`        | PK                          | Khóa chính tự tăng          |
+| `report_id`  | `int`           | FK → `reports.id`, NOT NULL | Thuộc báo cáo nào           |
+| `fuel_name`  | `varchar(100)`  | NOT NULL                    | Ô nhiên liệu (xem bên dưới) |
+| `quantity`   | `numeric(18,4)` | NULL                        | Khối lượng tiêu thụ         |
+| `unit`       | `varchar(50)`   | NULL                        | Đơn vị tính                 |
+
+Mỗi ô nhiên liệu của UI bước 1 có khối lượng thì tạo một dòng; phần trước dấu `:`
+đầu tiên của `fuel_name` xác định ô (cùng quy ước `other:<text>` của cột `text[]`):
+
+| Ô UI      | `fuel_name`                                  | `unit`            |
+| :-------- | :------------------------------------------- | :---------------- |
+| Than      | `coal:<loại than>`, hoặc `coal` khi bỏ trống | `tấn/tháng`       |
+| Sinh khối | `biomass`                                    | `tấn/tháng`       |
+| LPG       | `lpg`                                        | `kg/tháng`        |
+| Dầu DO/FO | `diesel`                                     | `lít/tháng`       |
+| Khác      | `other:<tên nhiên liệu>`                     | Đơn vị DN tự nhập |
+
+- Mỗi ô tối đa một dòng trong một báo cáo (kiểm tra ở API).
 
 ---
 

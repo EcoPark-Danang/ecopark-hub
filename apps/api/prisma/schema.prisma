@@ -453,7 +453,7 @@ model EnvironmentalCompliance {
   hasIso14001               Boolean? @map("has_iso14001")
   hasCpRecp                 Boolean? @map("has_cp_recp")
   hasPeriodicMonitoring     Boolean? @map("has_periodic_monitoring")
-  /// Số tháng giữa hai lần quan trắc (3, 6, 12 hoặc số DN tự nhập).
+  /// Số tháng giữa hai lần quan trắc (3, 4, 6, 12 hoặc số DN tự nhập).
   monitoringIntervalMonths  Int?     @map("monitoring_interval_months")
   monitoringParameters      String?  @map("monitoring_parameters")
   monitoringConnectedToZone Boolean? @map("monitoring_connected_to_zone")
@@ -524,6 +524,7 @@ model ReportStatusHistory {
 model FuelUsage {
   id        Int      @id @default(autoincrement())
   reportId  Int      @map("report_id")
+  /// Ô nhiên liệu bước 1: 'coal:<loại than>' | 'coal' | 'biomass' | 'lpg' | 'diesel' | 'other:<tên>'.
   fuelName  String   @map("fuel_name") @db.VarChar(100)
   quantity  Decimal? @db.Decimal(18, 4)
   unit      String?  @db.VarChar(50)

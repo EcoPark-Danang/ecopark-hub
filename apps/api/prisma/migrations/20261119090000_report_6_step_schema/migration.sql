@@ -16,21 +16,27 @@ CREATE TYPE "report_step_key" AS ENUM ('general_production', 'environment_eco_in
 CREATE TYPE "report_step_status" AS ENUM ('draft', 'completed');
 
 -- ---------------------------------------------------------------------------
--- Bước 1: fuel_usage — fuel_type -> fuel_name (tên DN tự nhập), bỏ coal_type
+-- Bước 1: fuel_usage — fuel_type -> fuel_name, bỏ coal_type
+-- fuel_name lưu ô nhiên liệu của UI: 'coal:<loại than>' (hoặc 'coal'),
+-- 'biomass', 'lpg', 'diesel', 'other:<tên nhiên liệu>'.
 -- ---------------------------------------------------------------------------
 
 ALTER TABLE "fuel_usage" RENAME COLUMN "fuel_type" TO "fuel_name";
 
+-- Giá trị cũ có thể là mã hoặc nhãn seed fuel_type cũ (Than / Sinh khối /
+-- Gas-LPG / Dầu DO-FO / Khác). Biểu thức đọc giá trị cũ của dòng.
 UPDATE "fuel_usage"
 SET "fuel_name" = LEFT(
-  CASE "fuel_name"
-    WHEN 'coal' THEN 'Than đá'
-    WHEN 'biomass' THEN 'Sinh khối (Viên nén/Trấu)'
-    WHEN 'lpg' THEN 'Khí dầu mỏ hóa lỏng (LPG/Gas)'
-    WHEN 'diesel' THEN 'Dầu DO/FO'
-    ELSE "fuel_name"
-  END
-  || CASE WHEN "coal_type" IS NOT NULL THEN ' (' || "coal_type" || ')' ELSE '' END,
+  CASE
+    WHEN "fuel_name" IN ('coal', 'Than') THEN
+      CASE WHEN NULLIF(TRIM("coal_type"), '') IS NULL THEN 'coal'
+           ELSE 'coal:' || TRIM("coal_type") END
+    WHEN "fuel_name" IN ('biomass', 'Sinh khối') THEN 'biomass'
+    WHEN "fuel_name" IN ('lpg', 'Gas-LPG') THEN 'lpg'
+    WHEN "fuel_name" IN ('diesel', 'Dầu DO-FO') THEN 'diesel'
+    WHEN "fuel_name" LIKE 'other:%' THEN "fuel_name"
+    ELSE 'other:' || "fuel_name"
+  END,
   100
 );
 
