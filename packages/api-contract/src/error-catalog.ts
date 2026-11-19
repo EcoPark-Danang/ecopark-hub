@@ -24,6 +24,7 @@ export const ERROR_CODES = {
   REPORT_EDIT_CONFLICT: 'REPORT_EDIT_CONFLICT',
   REPORT_IMMUTABLE: 'REPORT_IMMUTABLE',
   STEP_ORDER_CONFLICT: 'STEP_ORDER_CONFLICT',
+  STEP_ALREADY_COMPLETED: 'STEP_ALREADY_COMPLETED',
   REPORT_NOT_READY: 'REPORT_NOT_READY',
   REPORT_STATUS_INVALID: 'REPORT_STATUS_INVALID',
   PERIOD_NOT_ELIGIBLE: 'PERIOD_NOT_ELIGIBLE',
@@ -155,6 +156,11 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorDefinition> = {
     status: 409,
     retryable: false,
     message: 'Vui lòng hoàn thành các bước trước đó trước.',
+  },
+  STEP_ALREADY_COMPLETED: {
+    status: 409,
+    retryable: false,
+    message: 'Bước này đã hoàn thành, không thể lưu nháp.',
   },
   REPORT_NOT_READY: {
     status: 409,

@@ -127,6 +127,11 @@ describe('canonical error catalog', () => {
         retryable: false,
         message: 'Vui lòng hoàn thành các bước trước đó trước.',
       },
+      STEP_ALREADY_COMPLETED: {
+        status: 409,
+        retryable: false,
+        message: 'Bước này đã hoàn thành, không thể lưu nháp.',
+      },
       REPORT_NOT_READY: {
         status: 409,
         retryable: false,

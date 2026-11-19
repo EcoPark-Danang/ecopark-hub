@@ -54,6 +54,24 @@ annual annual
     
 
 
+        report_step_key {
+            general_production general_production
+environment_eco_industrial environment_eco_industrial
+wastewater_reuse wastewater_reuse
+solid_waste solid_waste
+byproduct_exchange byproduct_exchange
+emissions emissions
+        }
+    
+
+
+        report_step_status {
+            draft draft
+completed completed
+        }
+    
+
+
         waste_category {
             ordinary ordinary
 hazardous hazardous
@@ -235,6 +253,19 @@ failed failed
     }
   
 
+  "report_step_progress" {
+    Int id "🗝️"
+    Int report_id 
+    ReportStepKey step_key 
+    ReportStepStatus status 
+    Json draft_data "❓"
+    DateTime completed_at "❓"
+    Int completed_by_id "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
   "production_info" {
     Int report_id "🗝️"
     Int total_employees "❓"
@@ -274,7 +305,7 @@ failed failed
     Boolean has_iso14001 "❓"
     Boolean has_cp_recp "❓"
     Boolean has_periodic_monitoring "❓"
-    Int monitoring_frequency_per_month "❓"
+    Int monitoring_interval_months "❓"
     String monitoring_parameters "❓"
     Boolean monitoring_connected_to_zone "❓"
     DateTime created_at 
@@ -299,7 +330,7 @@ failed failed
   "wastewater_reuse" {
     Int report_id "🗝️"
     Decimal desired_reuse_volume_m3_per_day "❓"
-    String reuse_purpose "❓"
+    String reuse_purpose 
     String reuse_quality_type "❓"
     Decimal reuse_quality_tss_max "❓"
     Decimal reuse_quality_bod_max "❓"
@@ -307,6 +338,7 @@ failed failed
     String reuse_quality_other_params "❓"
     Decimal max_acceptable_cost_vnd_per_m3 "❓"
     String pilot_readiness_level "❓"
+    String barrier_codes 
     DateTime created_at 
     DateTime updated_at 
     }
@@ -326,8 +358,7 @@ failed failed
   "fuel_usage" {
     Int id "🗝️"
     Int report_id 
-    String fuel_type 
-    String coal_type "❓"
+    String fuel_name 
     Decimal quantity "❓"
     String unit "❓"
     DateTime created_at 
@@ -341,6 +372,7 @@ failed failed
     Decimal wwtp_capacity "❓"
     Decimal operating_cost "❓"
     String connection_status "❓"
+    Boolean has_reuse_demand "❓"
     DateTime created_at 
     DateTime updated_at 
     }
@@ -356,6 +388,16 @@ failed failed
     }
   
 
+  "wastewater_treatment_systems" {
+    Int id "🗝️"
+    Int report_id 
+    String system_name 
+    Decimal capacity_m3_per_day "❓"
+    DateTime created_at 
+    DateTime updated_at 
+    }
+  
+
   "wastewater_parameters" {
     Int id "🗝️"
     Int report_id 
@@ -363,15 +405,7 @@ failed failed
     String unit "❓"
     Decimal input_value "❓"
     Decimal output_value "❓"
-    DateTime created_at 
-    DateTime updated_at 
-    }
-  
-
-  "wastewater_reuse_barriers" {
-    Int id "🗝️"
-    Int report_id 
-    Int barrier_id 
+    String note "❓"
     DateTime created_at 
     DateTime updated_at 
     }
@@ -384,6 +418,10 @@ failed failed
     Decimal other_waste_tons "❓"
     Decimal storage_area "❓"
     Boolean has_exchanged_byproducts "❓"
+    String exchange_barrier_codes 
+    String barrier_proposal "❓"
+    String network_feature_codes 
+    Boolean share_public_data "❓"
     DateTime created_at 
     DateTime updated_at 
     }
@@ -431,6 +469,7 @@ failed failed
     String bin_type 
     Int ordinary_bin_count 
     Int hazardous_bin_count 
+    String note "❓"
     DateTime created_at 
     DateTime updated_at 
     }
@@ -459,25 +498,6 @@ failed failed
     }
   
 
-  "exchange_barriers" {
-    Int id "🗝️"
-    Int report_id 
-    Int barrier_id 
-    String clarification_note "❓"
-    DateTime created_at 
-    DateTime updated_at 
-    }
-  
-
-  "desired_network_features" {
-    Int id "🗝️"
-    Int report_id 
-    Int feature_id 
-    DateTime created_at 
-    DateTime updated_at 
-    }
-  
-
   "air_emissions" {
     Int report_id "🗝️"
     Boolean has_emission "❓"
@@ -489,15 +509,8 @@ failed failed
     Boolean has_ghg_calculation "❓"
     Decimal co2_emission "❓"
     Decimal reduction_potential_percent "❓"
-    DateTime created_at 
-    DateTime updated_at 
-    }
-  
-
-  "air_emission_sources" {
-    Int id "🗝️"
-    Int report_id 
-    Int source_id 
+    String source_codes 
+    String measure_codes 
     DateTime created_at 
     DateTime updated_at 
     }
@@ -508,15 +521,6 @@ failed failed
     Int report_id 
     String parameter_name 
     Decimal value "❓"
-    DateTime created_at 
-    DateTime updated_at 
-    }
-  
-
-  "emission_reduction_measures" {
-    Int id "🗝️"
-    Int report_id 
-    Int measure_id 
     DateTime created_at 
     DateTime updated_at 
     }
@@ -560,6 +564,10 @@ failed failed
     "reports" }o--|| "report_periods" : "period"
     "reports" }o--|o "users" : "submittedBy"
     "reports" }o--|o "users" : "reviewedBy"
+    "report_step_progress" |o--|| "report_step_key" : "enum:step_key"
+    "report_step_progress" |o--|| "report_step_status" : "enum:status"
+    "report_step_progress" }o--|| "reports" : "report"
+    "report_step_progress" }o--|o "users" : "completedBy"
     "production_info" |o--|| "reports" : "report"
     "resource_cost" |o--|| "reports" : "report"
     "environmental_compliance" |o--|| "reports" : "report"
@@ -572,9 +580,8 @@ failed failed
     "fuel_usage" }o--|| "reports" : "report"
     "wastewater" |o--|| "reports" : "report"
     "wastewater_stage_allocation" }o--|| "reports" : "report"
+    "wastewater_treatment_systems" }o--|| "reports" : "report"
     "wastewater_parameters" }o--|| "reports" : "report"
-    "wastewater_reuse_barriers" }o--|| "reports" : "report"
-    "wastewater_reuse_barriers" }o--|| "option_lists" : "barrier"
     "solid_waste" |o--|| "reports" : "report"
     "solid_waste_details" }o--|| "reports" : "report"
     "hazardous_waste_recyclables" }o--|| "reports" : "report"
@@ -584,16 +591,8 @@ failed failed
     "byproduct_exchanges" }o--|| "reports" : "report"
     "byproduct_exchanges" }o--|o "option_lists" : "exchangeType"
     "secondary_material_needs" }o--|| "reports" : "report"
-    "exchange_barriers" }o--|| "reports" : "report"
-    "exchange_barriers" }o--|| "option_lists" : "barrier"
-    "desired_network_features" }o--|| "reports" : "report"
-    "desired_network_features" }o--|| "option_lists" : "feature"
     "air_emissions" |o--|| "reports" : "report"
-    "air_emission_sources" }o--|| "reports" : "report"
-    "air_emission_sources" }o--|| "option_lists" : "source"
     "air_emission_parameters" }o--|| "reports" : "report"
-    "emission_reduction_measures" }o--|| "reports" : "report"
-    "emission_reduction_measures" }o--|| "option_lists" : "measure"
     "report_files" }o--|| "reports" : "report"
     "report_files" }o--|o "users" : "uploadedBy"
     "report_files" }o--|o "option_lists" : "documentType"

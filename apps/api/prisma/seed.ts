@@ -40,10 +40,6 @@ const optionGroups: ReadonlyArray<{
   values: ReadonlyArray<string>;
 }> = [
   {
-    group: 'fuel_type',
-    values: ['Than', 'Gas-LPG', 'Sinh khối', 'Dầu DO-FO', 'Khác'],
-  },
-  {
     group: 'waste_group',
     values: ['Hữu cơ', 'Tái chế', 'Phế phẩm', 'CTR khác'],
   },
@@ -60,40 +56,8 @@ const optionGroups: ReadonlyArray<{
     values: ['Đã đấu nối', 'Chưa đấu nối', 'Khác'],
   },
   {
-    group: 'wastewater_reuse_barrier',
-    values: ['Chi phí', 'Chất lượng nước', 'Công nghệ', 'Khác'],
-  },
-  {
     group: 'exchange_type',
     values: ['Mua bán', 'Miễn phí', 'Khác'],
-  },
-  {
-    group: 'exchange_barrier',
-    values: ['Kỹ thuật', 'Pháp lý', 'Chi phí', 'Thiếu thông tin', 'Khác'],
-  },
-  {
-    group: 'network_feature',
-    values: [
-      'Tìm kiếm đối tác',
-      'Đăng tin trao đổi',
-      'Bản đồ KCN',
-      'Đánh giá đối tác',
-      'Hợp đồng mẫu',
-    ],
-  },
-  {
-    group: 'air_emission_source',
-    values: ['Lò hơi', 'Đốt nhiên liệu', 'Sơn', 'Hóa chất', 'Khác'],
-  },
-  {
-    group: 'emission_reduction_measure',
-    values: [
-      'Tiết kiệm năng lượng',
-      'Tái sử dụng nhiệt',
-      'Năng lượng tái tạo',
-      'Thu hồi khí',
-      'Khác',
-    ],
   },
   {
     group: 'document_type',

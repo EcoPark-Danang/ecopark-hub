@@ -157,6 +157,30 @@ Danh mục lựa chọn dùng chung (generic lookup table) cho các câu hỏi c
 - Ràng buộc: `UNIQUE(option_group, value)`.
 - Không xóa cứng lựa chọn đã được dùng trong báo cáo; dùng `is_active = false`.
 - FK từ các bảng con dùng `ON DELETE RESTRICT`.
+- Chỉ dùng cho câu hỏi chọn 1 (`exchange_type`, `document_type`…). Câu hỏi chọn nhiều
+  không dùng bảng này; xem quy ước cột `text[]` bên dưới.
+
+#### Quy ước cột lựa chọn nhiều (`text[]`)
+
+Các câu hỏi checkbox chọn nhiều lưu thành một cột `text[]` trên bảng 1–1 của bước,
+thay cho bảng con 1-N + `option_lists`:
+
+- Lưu **mã** (ví dụ `{legal,data}`), không lưu nhãn tiếng Việt. Danh sách mã đặt
+  trong `@ecopark-hub/api-contract`, validate bằng Zod ở API.
+- Ô "Khác" có nội dung lưu thành một phần tử `other:<nội dung>`; tick "Khác" không
+  nhập gì lưu `other`. Mỗi mảng có tối đa một phần tử `other…`; chỉ tách ở dấu `:`
+  đầu tiên. API trả `codes` (chứa `other`) và `other` (text) riêng.
+- Mặc định `'{}'`. Đếm DN chọn "Khác" cần
+  `EXISTS (SELECT 1 FROM unnest(col) x WHERE x = 'other' OR x LIKE 'other:%')`.
+
+| Bảng.cột                             | Câu hỏi                                 |
+| :----------------------------------- | :-------------------------------------- |
+| `wastewater_reuse.reuse_purpose`     | Mục đích tái sử dụng nước thải (bước 3) |
+| `wastewater_reuse.barrier_codes`     | Trở ngại tái sử dụng nước thải (bước 3) |
+| `solid_waste.exchange_barrier_codes` | Rào cản trao đổi phụ phẩm (bước 5)      |
+| `solid_waste.network_feature_codes`  | Tính năng nền tảng mong muốn (bước 5)   |
+| `air_emissions.source_codes`         | Nguồn phát sinh khí thải (bước 6)       |
+| `air_emissions.measure_codes`        | Giải pháp giảm thiểu khí thải (bước 6)  |
 
 ### 2.7. `officer_zone_assignments` (bổ sung)
 
@@ -200,6 +224,7 @@ Bảng trung tâm — đại diện cho 1 lần doanh nghiệp nộp báo cáo t
 
 - Ràng buộc: `UNIQUE(business_id, period_id)` — mỗi doanh nghiệp chỉ có 1 report/kỳ; nộp lại cập nhật cùng bản ghi.
 - Mọi thay đổi `status` ghi vào `report_status_history` (bảng 3.7) trong cùng transaction.
+- Tiến trình từng bước của báo cáo 6 bước nằm ở `report_step_progress` (bảng 3.8).
 
 ### 3.2. `production_info` (1–1 với `reports`)
 
@@ -228,7 +253,7 @@ Thông tin tài nguyên (nước, điện, năng lượng tái tạo, lò hơi) 
 | `clean_water_m3`               | `numeric(18,4)` | NULL                        | Lượng nước sạch tiêu thụ (m³/tháng)                  |
 | `water_source`                 | `varchar(255)`  | NULL                        | Nguồn nước (cấp nước máy / giếng khoan / sông hồ...) |
 | `electricity_kwh`              | `numeric(18,4)` | NULL                        | Lượng điện tiêu thụ (kWh/tháng)                      |
-| `renewable_energy_kw`          | `numeric(18,4)` | NULL                        | Điện tái tạo đang sử dụng (kW/tháng)                 |
+| `renewable_energy_kw`          | `numeric(18,4)` | NULL                        | Điện tái tạo đang sử dụng (UI bước 1 nhập kWh/tháng) |
 | `boiler_capacity_ton_per_hour` | `numeric(18,4)` | NULL                        | Công suất lò hơi (tấn/giờ)                           |
 | `energy_cost_electricity_vnd`  | `numeric(18,2)` | NULL                        | Chi phí điện ước tính (VNĐ/tháng)                    |
 | `energy_cost_fuel_vnd`         | `numeric(18,2)` | NULL                        | Chi phí nhiên liệu ước tính (VNĐ/tháng)              |
@@ -239,17 +264,17 @@ Thông tin tài nguyên (nước, điện, năng lượng tái tạo, lò hơi) 
 
 Hồ sơ pháp lý môi trường và thực trạng quan trắc định kỳ.
 
-| Tên cột (EN)                     | Kiểu dữ liệu | Ràng buộc                   | Mô tả (VN)                                      |
-| :------------------------------- | :----------- | :-------------------------- | :---------------------------------------------- |
-| `report_id`                      | `int`        | PK, FK → `reports.id` (1-1) | Khóa chính đồng thời là khóa ngoại              |
-| `has_eia`                        | `boolean`    | NULL                        | Có ĐTM / Kế hoạch BVMT hay không                |
-| `has_env_permit`                 | `boolean`    | NULL                        | Có giấy phép môi trường hay không               |
-| `has_iso14001`                   | `boolean`    | NULL                        | Có hệ thống ISO 14001 hay không                 |
-| `has_cp_recp`                    | `boolean`    | NULL                        | Có hệ thống sản xuất sạch hơn (CP/RECP)         |
-| `has_periodic_monitoring`        | `boolean`    | NULL                        | Có thực hiện quan trắc định kỳ hay không        |
-| `monitoring_frequency_per_month` | `int`        | NULL                        | Tần suất quan trắc (số lần/tháng)               |
-| `monitoring_parameters`          | `text`       | NULL                        | Các thông số quan trắc (cách nhau bởi dấu phẩy) |
-| `monitoring_connected_to_zone`   | `boolean`    | NULL                        | Kết quả quan trắc có kết nối dữ liệu KCN        |
+| Tên cột (EN)                   | Kiểu dữ liệu | Ràng buộc                   | Mô tả (VN)                                                 |
+| :----------------------------- | :----------- | :-------------------------- | :--------------------------------------------------------- |
+| `report_id`                    | `int`        | PK, FK → `reports.id` (1-1) | Khóa chính đồng thời là khóa ngoại                         |
+| `has_eia`                      | `boolean`    | NULL                        | Có ĐTM / Kế hoạch BVMT hay không                           |
+| `has_env_permit`               | `boolean`    | NULL                        | Có giấy phép môi trường hay không                          |
+| `has_iso14001`                 | `boolean`    | NULL                        | Có hệ thống ISO 14001 hay không                            |
+| `has_cp_recp`                  | `boolean`    | NULL                        | Có hệ thống sản xuất sạch hơn (CP/RECP)                    |
+| `has_periodic_monitoring`      | `boolean`    | NULL                        | Có thực hiện quan trắc định kỳ hay không                   |
+| `monitoring_interval_months`   | `int`        | NULL                        | Số tháng giữa hai lần quan trắc (3/4/6/12 hoặc DN tự nhập) |
+| `monitoring_parameters`        | `text`       | NULL                        | Các thông số quan trắc (cách nhau bởi dấu phẩy)            |
+| `monitoring_connected_to_zone` | `boolean`    | NULL                        | Kết quả quan trắc có kết nối dữ liệu KCN                   |
 
 ### 3.5. `eco_readiness` (1–1 với `reports`)
 
@@ -268,13 +293,13 @@ Mức độ sẵn sàng chuyển đổi theo mô hình KCN sinh thái.
 
 ### 3.6. `wastewater_reuse` (1–1 với `reports`)
 
-Tiềm năng tái sử dụng nước thải sau xử lý.
+Tiềm năng tái sử dụng nước thải sau xử lý. Chỉ có dòng khi `wastewater.has_reuse_demand = true`.
 
 | Tên cột (EN)                      | Kiểu dữ liệu    | Ràng buộc                   | Mô tả (VN)                                                         |
 | :-------------------------------- | :-------------- | :-------------------------- | :----------------------------------------------------------------- |
 | `report_id`                       | `int`           | PK, FK → `reports.id` (1-1) | Khóa chính đồng thời là khóa ngoại                                 |
 | `desired_reuse_volume_m3_per_day` | `numeric(18,4)` | NULL                        | Lượng nước thải mong muốn tái sử dụng (m³/ngày)                    |
-| `reuse_purpose`                   | `text`          | NULL                        | Mục đích tái sử dụng (chuỗi text gộp, cách nhau bằng dấu phẩy)     |
+| `reuse_purpose`                   | `text[]`        | DEFAULT '{}'                | Mã mục đích tái sử dụng (quy ước `text[]` ở 2.6)                   |
 | `reuse_quality_type`              | `varchar(100)`  | NULL                        | Tiêu chí chất lượng nước (theo chất lượng / quy định ngành / khác) |
 | `reuse_quality_tss_max`           | `numeric(18,4)` | NULL                        | Ngưỡng TSS tối đa mong muốn (mg/l)                                 |
 | `reuse_quality_bod_max`           | `numeric(18,4)` | NULL                        | Ngưỡng BOD tối đa mong muốn (mg/l)                                 |
@@ -282,6 +307,7 @@ Tiềm năng tái sử dụng nước thải sau xử lý.
 | `reuse_quality_other_params`      | `text`          | NULL                        | Mô tả thông số khác                                                |
 | `max_acceptable_cost_vnd_per_m3`  | `numeric(18,2)` | NULL                        | Chi phí tối đa chấp nhận trả (VNĐ/m³)                              |
 | `pilot_readiness_level`           | `varchar(100)`  | NULL                        | Mức độ sẵn sàng tham gia thí điểm                                  |
+| `barrier_codes`                   | `text[]`        | DEFAULT '{}'                | Mã trở ngại tái sử dụng (thay bảng `wastewater_reuse_barriers`)    |
 
 ### 3.7. `report_status_history` (bổ sung)
 
@@ -301,6 +327,34 @@ Lịch sử chuyển trạng thái của báo cáo, phục vụ audit và hiển
 - Chỉ ghi thêm (append-only); không cập nhật/xóa lịch sử.
 - `changed_by` dùng `ON DELETE SET NULL` để giữ lịch sử khi user bị xóa mềm.
 
+### 3.8. `report_step_progress` (bổ sung)
+
+Trạng thái từng bước của báo cáo 6 bước; nguồn dữ liệu chuẩn cho thanh tiến trình,
+lưu nháp và kiểm tra trước khi nộp.
+
+| Tên cột (EN)      | Kiểu dữ liệu     | Ràng buộc                   | Mô tả (VN)                                                      |
+| :---------------- | :--------------- | :-------------------------- | :-------------------------------------------------------------- |
+| `id`              | `serial`         | PK                          | Khóa chính tự tăng                                              |
+| `report_id`       | `int`            | FK → `reports.id`, NOT NULL | Thuộc báo cáo nào (`ON DELETE CASCADE`)                         |
+| `step_key`        | `enum`           | NOT NULL                    | Mã bước (xem bên dưới)                                          |
+| `status`          | `enum`           | NOT NULL                    | `draft` \| `completed`                                          |
+| `draft_data`      | `jsonb`          | NULL                        | Dữ liệu nháp (cùng shape body API của bước); chỉ có khi `draft` |
+| `completed_at`    | `timestamptz(3)` | NULL                        | Thời điểm hoàn thành gần nhất                                   |
+| `completed_by_id` | `int`            | FK → `users.id`, NULL       | Người hoàn thành (`ON DELETE SET NULL`)                         |
+| `created_at`      | `timestamptz(3)` | NOT NULL, DEFAULT now()     | Thời điểm tạo                                                   |
+| `updated_at`      | `timestamptz(3)` | NOT NULL                    | Thời điểm cập nhật                                              |
+
+- `step_key`: `general_production` | `environment_eco_industrial` | `wastewater_reuse`
+  | `solid_waste` | `byproduct_exchange` | `emissions`.
+- Ràng buộc: `UNIQUE(report_id, step_key)`; index `completed_by_id`.
+- CHECK `report_step_progress_state_chk`: `draft` ⇒ có `draft_data`; `completed` ⇒
+  `draft_data IS NULL` và có `completed_at`.
+- Bước chưa làm thì không có dòng. Trạng thái chỉ đi một chiều: (chưa có) → `draft`
+  → `completed`. Bước đã `completed` không cho lưu nháp nữa (API trả `CONFLICT`).
+- Lưu nháp chỉ ghi `draft_data`, không ghi bảng dữ liệu của bước. Hoàn thành bước
+  ghi bảng dữ liệu và xóa `draft_data` trong cùng transaction.
+- Nộp báo cáo yêu cầu đủ 6 dòng `completed`.
+
 ---
 
 ## 4. Nhóm 3 — Child: Production (Bảng Con — Sản Xuất)
@@ -309,14 +363,26 @@ Lịch sử chuyển trạng thái của báo cáo, phục vụ audit và hiển
 
 Chi tiết các loại nhiên liệu sử dụng trong kỳ báo cáo (1-N với `reports`).
 
-| Tên cột (EN) | Kiểu dữ liệu    | Ràng buộc                   | Mô tả (VN)                                                      |
-| :----------- | :-------------- | :-------------------------- | :-------------------------------------------------------------- |
-| `id`         | `serial`        | PK                          | Khóa chính tự tăng                                              |
-| `report_id`  | `int`           | FK → `reports.id`, NOT NULL | Thuộc báo cáo nào                                               |
-| `fuel_type`  | `varchar(100)`  | NOT NULL                    | Loại nhiên liệu (Than / Gas-LPG / Sinh khối / Dầu DO-FO / Khác) |
-| `coal_type`  | `varchar(100)`  | NULL                        | Loại than cụ thể (khi `fuel_type = 'Than'`)                     |
-| `quantity`   | `numeric(18,4)` | NULL                        | Khối lượng tiêu thụ                                             |
-| `unit`       | `varchar(50)`   | NULL                        | Đơn vị tính                                                     |
+| Tên cột (EN) | Kiểu dữ liệu    | Ràng buộc                   | Mô tả (VN)                  |
+| :----------- | :-------------- | :-------------------------- | :-------------------------- |
+| `id`         | `serial`        | PK                          | Khóa chính tự tăng          |
+| `report_id`  | `int`           | FK → `reports.id`, NOT NULL | Thuộc báo cáo nào           |
+| `fuel_name`  | `varchar(100)`  | NOT NULL                    | Ô nhiên liệu (xem bên dưới) |
+| `quantity`   | `numeric(18,4)` | NULL                        | Khối lượng tiêu thụ         |
+| `unit`       | `varchar(50)`   | NULL                        | Đơn vị tính                 |
+
+Mỗi ô nhiên liệu của UI bước 1 có khối lượng thì tạo một dòng; phần trước dấu `:`
+đầu tiên của `fuel_name` xác định ô (cùng quy ước `other:<text>` của cột `text[]`):
+
+| Ô UI      | `fuel_name`                                  | `unit`            |
+| :-------- | :------------------------------------------- | :---------------- |
+| Than      | `coal:<loại than>`, hoặc `coal` khi bỏ trống | `tấn/tháng`       |
+| Sinh khối | `biomass`                                    | `tấn/tháng`       |
+| LPG       | `lpg`                                        | `kg/tháng`        |
+| Dầu DO/FO | `diesel`                                     | `lít/tháng`       |
+| Khác      | `other:<tên nhiên liệu>`                     | Đơn vị DN tự nhập |
+
+- Mỗi ô tối đa một dòng trong một báo cáo (kiểm tra ở API).
 
 ---
 
@@ -333,6 +399,9 @@ Tổng quan phát sinh và xử lý nước thải.
 | `wwtp_capacity`     | `numeric(18,4)` | NULL                        | Tổng công suất HTXL nước thải nội bộ    |
 | `operating_cost`    | `numeric(18,2)` | NULL                        | Chi phí vận hành HTXL                   |
 | `connection_status` | `varchar(100)`  | NULL                        | Hiện trạng đấu nối thu gom tập trung    |
+| `has_reuse_demand`  | `boolean`       | NULL                        | Có nhu cầu dùng nước thải đã xử lý      |
+
+- `has_reuse_demand = false` thì không có dòng `wastewater_reuse` của report.
 
 ### 5.2. `wastewater_stage_allocation` (1-N với `reports`)
 
@@ -344,6 +413,19 @@ Phân bổ lưu lượng nước thải theo từng công đoạn sản xuất.
 | `report_id`  | `int`          | FK → `reports.id`, NOT NULL | Thuộc báo cáo nào                         |
 | `stage_name` | `varchar(255)` | NOT NULL                    | Tên công đoạn sản xuất                    |
 | `percentage` | `numeric(5,2)` | NOT NULL                    | Tỷ lệ % lưu lượng nước thải của công đoạn |
+
+- Tổng `percentage` của một report phải bằng 100 (kiểm tra ở API).
+
+### 5.2a. `wastewater_treatment_systems` (1-N với `reports`)
+
+Phân bổ hệ thống / module xử lý nước thải tại chỗ và công suất từng hệ.
+
+| Tên cột (EN)          | Kiểu dữ liệu    | Ràng buộc                   | Mô tả (VN)                 |
+| :-------------------- | :-------------- | :-------------------------- | :------------------------- |
+| `id`                  | `serial`        | PK                          | Khóa chính tự tăng         |
+| `report_id`           | `int`           | FK → `reports.id`, NOT NULL | Thuộc báo cáo nào          |
+| `system_name`         | `varchar(255)`  | NOT NULL                    | Tên hệ thống / module XLNT |
+| `capacity_m3_per_day` | `numeric(18,4)` | NULL                        | Công suất (m³/ngày đêm)    |
 
 ### 5.3. `wastewater_parameters` (1-N với `reports`)
 
@@ -357,16 +439,10 @@ Nồng độ ô nhiễm theo từng thông số quan trắc (đầu vào & đầ
 | `unit`           | `varchar(50)`   | NULL                        | Đơn vị đo                                            |
 | `input_value`    | `numeric(18,4)` | NULL                        | Giá trị đầu vào HTXL                                 |
 | `output_value`   | `numeric(18,4)` | NULL                        | Giá trị đầu ra HTXL                                  |
+| `note`           | `varchar(500)`  | NULL                        | Quy chuẩn / ghi chú                                  |
 
-### 5.4. `wastewater_reuse_barriers` (1-N với `reports`)
-
-Rào cản khiến doanh nghiệp chưa tái sử dụng nước thải.
-
-| Tên cột (EN) | Kiểu dữ liệu | Ràng buộc                        | Mô tả (VN)                                   |
-| :----------- | :----------- | :------------------------------- | :------------------------------------------- |
-| `id`         | `serial`     | PK                               | Khóa chính tự tăng                           |
-| `report_id`  | `int`        | FK → `reports.id`, NOT NULL      | Thuộc báo cáo nào                            |
-| `barrier_id` | `int`        | FK → `option_lists.id`, NOT NULL | Chi phí / Chất lượng nước / Công nghệ / Khác |
+Trở ngại tái sử dụng nước thải lưu ở `wastewater_reuse.barrier_codes` (bảng
+`wastewater_reuse_barriers` đã bỏ).
 
 ---
 
@@ -374,16 +450,21 @@ Rào cản khiến doanh nghiệp chưa tái sử dụng nước thải.
 
 ### 6.1. `solid_waste` (1–1 với `reports`)
 
-Tổng hợp về chất thải rắn của doanh nghiệp.
+Tổng hợp về chất thải rắn (bước 4) và trao đổi phụ phẩm (bước 5) của doanh nghiệp.
+Mỗi bước chỉ cập nhật các cột của bước mình, không ghi đè cả dòng.
 
-| Tên cột (EN)               | Kiểu dữ liệu    | Ràng buộc                   | Mô tả (VN)                                         |
-| :------------------------- | :-------------- | :-------------------------- | :------------------------------------------------- |
-| `report_id`                | `int`           | PK, FK → `reports.id` (1-1) | Khóa chính đồng thời là khóa ngoại                 |
-| `ordinary_waste_tons`      | `numeric(18,4)` | NULL                        | Tổng khối lượng CTR thông thường (tấn)             |
-| `hazardous_waste_tons`     | `numeric(18,4)` | NULL                        | Tổng khối lượng CTNH (tấn)                         |
-| `other_waste_tons`         | `numeric(18,4)` | NULL                        | Tổng khối lượng CTR khác (tấn)                     |
-| `storage_area`             | `numeric(18,2)` | NULL                        | Diện tích khu vực lưu giữ CTR (m²)                 |
-| `has_exchanged_byproducts` | `boolean`       | NULL                        | Đã từng trao đổi phụ phẩm/CTR với DN khác hay chưa |
+| Tên cột (EN)               | Kiểu dữ liệu    | Ràng buộc                   | Mô tả (VN)                                                 |
+| :------------------------- | :-------------- | :-------------------------- | :--------------------------------------------------------- |
+| `report_id`                | `int`           | PK, FK → `reports.id` (1-1) | Khóa chính đồng thời là khóa ngoại                         |
+| `ordinary_waste_tons`      | `numeric(18,4)` | NULL                        | Tổng khối lượng CTR thông thường (tấn)                     |
+| `hazardous_waste_tons`     | `numeric(18,4)` | NULL                        | Tổng khối lượng CTNH (tấn)                                 |
+| `other_waste_tons`         | `numeric(18,4)` | NULL                        | Tổng khối lượng CTR khác (tấn)                             |
+| `storage_area`             | `numeric(18,2)` | NULL                        | Diện tích khu vực lưu giữ CTR (m²)                         |
+| `has_exchanged_byproducts` | `boolean`       | NULL                        | Bước 5: đã từng trao đổi phụ phẩm/CTR với DN khác hay chưa |
+| `exchange_barrier_codes`   | `text[]`        | DEFAULT '{}'                | Bước 5: mã rào cản trao đổi phụ phẩm                       |
+| `barrier_proposal`         | `text`          | NULL                        | Bước 5: làm rõ ý kiến đề xuất & giải pháp tháo gỡ          |
+| `network_feature_codes`    | `text[]`        | DEFAULT '{}'                | Bước 5: mã tính năng nền tảng mong muốn                    |
+| `share_public_data`        | `boolean`       | NULL                        | Bước 5: sẵn sàng chia sẻ công khai dữ liệu Cung - Cầu      |
 
 ### 6.2. `solid_waste_details` (1-N với `reports`)
 
@@ -402,13 +483,13 @@ Liệt kê chi tiết từng loại CTR phát sinh theo 4 nhóm.
 
 Danh sách chất thải nguy hại có tiềm năng tái chế.
 
-| Tên cột (EN)       | Kiểu dữ liệu    | Ràng buộc                   | Mô tả (VN)                |
-| :----------------- | :-------------- | :-------------------------- | :------------------------ |
-| `id`               | `serial`        | PK                          | Khóa chính tự tăng        |
-| `report_id`        | `int`           | FK → `reports.id`, NOT NULL | Thuộc báo cáo nào         |
-| `waste_type`       | `varchar(255)`  | NOT NULL                    | Loại CTNH tái chế được    |
-| `quantity`         | `numeric(18,4)` | NULL                        | Khối lượng phát sinh      |
-| `treatment_method` | `varchar(500)`  | NULL                        | Biện pháp xử lý / thu gom |
+| Tên cột (EN)       | Kiểu dữ liệu    | Ràng buộc                   | Mô tả (VN)                      |
+| :----------------- | :-------------- | :-------------------------- | :------------------------------ |
+| `id`               | `serial`        | PK                          | Khóa chính tự tăng              |
+| `report_id`        | `int`           | FK → `reports.id`, NOT NULL | Thuộc báo cáo nào               |
+| `waste_type`       | `varchar(255)`  | NOT NULL                    | Loại CTNH tái chế được          |
+| `quantity`         | `numeric(18,4)` | NULL                        | Khối lượng phát sinh (kg/tháng) |
+| `treatment_method` | `varchar(500)`  | NULL                        | Biện pháp xử lý / thu gom       |
 
 ### 6.4. `waste_collection` (1-N với `reports`)
 
@@ -421,8 +502,8 @@ Hiện trạng thu gom, vận chuyển chất thải. Ràng buộc `UNIQUE(repor
 | `waste_category`   | `enum`         | NOT NULL                    | `ordinary` \| `hazardous`                  |
 | `is_collected`     | `boolean`      | NULL                        | Đã thực hiện thu gom & vận chuyển hay chưa |
 | `collector_name`   | `varchar(300)` | NULL                        | Tên đơn vị thu gom                         |
-| `frequency_count`  | `int`          | NULL                        | Số lần thu gom                             |
-| `frequency_period` | `varchar(50)`  | NULL                        | Chu kỳ tính (Ngày / Tuần / Tháng)          |
+| `frequency_count`  | `int`          | NULL                        | Không dùng ở báo cáo 6 bước                |
+| `frequency_period` | `varchar(255)` | NULL                        | Tần suất thu gom do DN tự nhập             |
 
 ### 6.5. `waste_storage_equipment` (1-N với `reports`)
 
@@ -435,6 +516,7 @@ Số lượng thiết bị/thùng chứa chất thải theo từng loại thùng
 | `bin_type`            | `varchar(100)` | NOT NULL                    | Loại thiết bị/thùng chứa (1100L, 660L, 240L, v.v.) |
 | `ordinary_bin_count`  | `int`          | DEFAULT 0                   | Số lượng dùng cho CTR thông thường                 |
 | `hazardous_bin_count` | `int`          | DEFAULT 0                   | Số lượng dùng cho CTNH                             |
+| `note`                | `varchar(500)` | NULL                        | Ghi chú                                            |
 
 ### 6.6. `byproduct_exchanges` (1-N với `reports`)
 
@@ -446,7 +528,7 @@ Thông tin các lần trao đổi phụ phẩm, chất thải với doanh nghi�
 | `report_id`               | `int`           | FK → `reports.id`, NOT NULL  | Thuộc báo cáo nào              |
 | `partner_business_name`   | `varchar(300)`  | NOT NULL                     | Tên doanh nghiệp đối tác       |
 | `partner_production_type` | `varchar(300)`  | NULL                         | Loại hình sản xuất của đối tác |
-| `quantity`                | `numeric(18,4)` | NULL                         | Khối lượng trao đổi            |
+| `quantity`                | `numeric(18,4)` | NULL                         | Khối lượng trao đổi (tấn)      |
 | `frequency`               | `varchar(100)`  | NULL                         | Tần suất trao đổi              |
 | `exchange_type_id`        | `int`           | FK → `option_lists.id`, NULL | Mua bán / Miễn phí / Khác      |
 
@@ -461,26 +543,9 @@ Nhu cầu muốn nhận nguyên liệu/phế phẩm thứ cấp từ doanh nghi�
 | `byproduct_type` | `varchar(255)` | NOT NULL                    | Loại phế phẩm muốn nhận  |
 | `purpose`        | `text`         | NULL                        | Mục đích sử dụng dự kiến |
 
-### 6.8. `exchange_barriers` (1-N với `reports`)
-
-Các rào cản khiến doanh nghiệp gặp khó khăn khi trao đổi phụ phẩm.
-
-| Tên cột (EN)         | Kiểu dữ liệu | Ràng buộc                        | Mô tả (VN)                                            |
-| :------------------- | :----------- | :------------------------------- | :---------------------------------------------------- |
-| `id`                 | `serial`     | PK                               | Khóa chính tự tăng                                    |
-| `report_id`          | `int`        | FK → `reports.id`, NOT NULL      | Thuộc báo cáo nào                                     |
-| `barrier_id`         | `int`        | FK → `option_lists.id`, NOT NULL | Kỹ thuật / Pháp lý / Chi phí / Thiếu thông tin / Khác |
-| `clarification_note` | `text`       | NULL                             | Ghi chú giải thích cho trở ngại đã chọn               |
-
-### 6.9. `desired_network_features` (1-N với `reports`)
-
-Các tính năng mong muốn trên mạng lưới kết nối trao đổi chất thải KCN.
-
-| Tên cột (EN) | Kiểu dữ liệu | Ràng buộc                        | Mô tả (VN)              |
-| :----------- | :----------- | :------------------------------- | :---------------------- |
-| `id`         | `serial`     | PK                               | Khóa chính tự tăng      |
-| `report_id`  | `int`        | FK → `reports.id`, NOT NULL      | Thuộc báo cáo nào       |
-| `feature_id` | `int`        | FK → `option_lists.id`, NOT NULL | Tên tính năng mong muốn |
+Rào cản trao đổi phụ phẩm và tính năng nền tảng mong muốn lưu ở
+`solid_waste.exchange_barrier_codes` / `network_feature_codes` (bảng
+`exchange_barriers`, `desired_network_features` đã bỏ).
 
 ---
 
@@ -490,30 +555,22 @@ Các tính năng mong muốn trên mạng lưới kết nối trao đổi chất
 
 Tổng quan về khí thải của doanh nghiệp trong kỳ báo cáo.
 
-| Tên cột (EN)                           | Kiểu dữ liệu    | Ràng buộc                   | Mô tả (VN)                                    |
-| :------------------------------------- | :-------------- | :-------------------------- | :-------------------------------------------- |
-| `report_id`                            | `int`           | PK, FK → `reports.id` (1-1) | Khóa chính đồng thời là khóa ngoại            |
-| `has_emission`                         | `boolean`       | NULL                        | Có phát sinh khí thải hay không               |
-| `flow_rate`                            | `numeric(18,4)` | NULL                        | Lưu lượng khí thải (Nm³/h)                    |
-| `has_treatment_system`                 | `boolean`       | NULL                        | Có hệ thống xử lý khí thải                    |
-| `treatment_technology`                 | `varchar(300)`  | NULL                        | Công nghệ/thiết bị xử lý đang áp dụng         |
-| `treatment_efficiency_percent`         | `numeric(5,2)`  | NULL                        | Hiệu suất xử lý khí thải (%)                  |
-| `operating_cost_million_vnd_per_month` | `numeric(18,2)` | NULL                        | Chi phí vận hành (triệu đồng/tháng)           |
-| `has_ghg_calculation`                  | `boolean`       | NULL                        | Đã tính toán tổng phát thải GHG               |
-| `co2_emission`                         | `numeric(18,4)` | NULL                        | Tổng phát thải GHG tương đương (tấn CO₂e/năm) |
-| `reduction_potential_percent`          | `numeric(5,2)`  | NULL                        | Tiềm năng giảm phát thải ước tính (%)         |
+| Tên cột (EN)                           | Kiểu dữ liệu    | Ràng buộc                   | Mô tả (VN)                                     |
+| :------------------------------------- | :-------------- | :-------------------------- | :--------------------------------------------- |
+| `report_id`                            | `int`           | PK, FK → `reports.id` (1-1) | Khóa chính đồng thời là khóa ngoại             |
+| `has_emission`                         | `boolean`       | NULL                        | Có phát sinh khí thải hay không                |
+| `flow_rate`                            | `numeric(18,4)` | NULL                        | Lưu lượng khí thải (Nm³/h)                     |
+| `has_treatment_system`                 | `boolean`       | NULL                        | Có hệ thống xử lý khí thải                     |
+| `treatment_technology`                 | `varchar(300)`  | NULL                        | Công nghệ/thiết bị xử lý đang áp dụng          |
+| `treatment_efficiency_percent`         | `numeric(5,2)`  | NULL                        | Hiệu suất xử lý khí thải (%)                   |
+| `operating_cost_million_vnd_per_month` | `numeric(18,2)` | NULL                        | Chi phí vận hành (triệu đồng/tháng)            |
+| `has_ghg_calculation`                  | `boolean`       | NULL                        | Đã tính toán tổng phát thải GHG                |
+| `co2_emission`                         | `numeric(18,4)` | NULL                        | Tổng phát thải GHG tương đương (tấn CO₂e/năm)  |
+| `reduction_potential_percent`          | `numeric(5,2)`  | NULL                        | Tiềm năng giảm phát thải ước tính (%)          |
+| `source_codes`                         | `text[]`        | DEFAULT '{}'                | Mã nguồn phát sinh khí thải                    |
+| `measure_codes`                        | `text[]`        | DEFAULT '{}'                | Mã giải pháp giảm thiểu (`none` đứng một mình) |
 
-### 7.2. `air_emission_sources` (1-N với `reports`)
-
-Các nguồn phát sinh khí thải của doanh nghiệp.
-
-| Tên cột (EN) | Kiểu dữ liệu | Ràng buộc                        | Mô tả (VN)                                      |
-| :----------- | :----------- | :------------------------------- | :---------------------------------------------- |
-| `id`         | `serial`     | PK                               | Khóa chính tự tăng                              |
-| `report_id`  | `int`        | FK → `reports.id`, NOT NULL      | Thuộc báo cáo nào                               |
-| `source_id`  | `int`        | FK → `option_lists.id`, NOT NULL | Lò hơi / Đốt nhiên liệu / Sơn / Hóa chất / Khác |
-
-### 7.3. `air_emission_parameters` (1-N với `reports`)
+### 7.2. `air_emission_parameters` (1-N với `reports`)
 
 Giá trị đo được của từng thông số khí thải.
 
@@ -524,15 +581,8 @@ Giá trị đo được của từng thông số khí thải.
 | `parameter_name` | `varchar(100)`  | NOT NULL                    | Tên thông số (SO₂, NOx, CO, Bụi, VOC, Khác) |
 | `value`          | `numeric(18,4)` | NULL                        | Giá trị đo được                             |
 
-### 7.4. `emission_reduction_measures` (1-N với `reports`)
-
-Các giải pháp giảm phát thải khí đã được áp dụng.
-
-| Tên cột (EN) | Kiểu dữ liệu | Ràng buộc                        | Mô tả (VN)                                                     |
-| :----------- | :----------- | :------------------------------- | :------------------------------------------------------------- |
-| `id`         | `serial`     | PK                               | Khóa chính tự tăng                                             |
-| `report_id`  | `int`        | FK → `reports.id`, NOT NULL      | Thuộc báo cáo nào                                              |
-| `measure_id` | `int`        | FK → `option_lists.id`, NOT NULL | Tiết kiệm NL / Tái sử dụng nhiệt / NL tái tạo / Thu hồi khí... |
+Nguồn phát sinh và giải pháp giảm thiểu lưu ở `air_emissions.source_codes` /
+`measure_codes` (bảng `air_emission_sources`, `emission_reduction_measures` đã bỏ).
 
 ---
 

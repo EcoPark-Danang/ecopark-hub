@@ -1,7 +1,7 @@
 # Report Submission API Contract
 
 Status: Draft for FE/BE implementation review
-Date: 2026-11-16
+Date: 2026-11-16 (updated 2026-11-19: draft storage, step payloads, 6-step schema)
 Scope: MVP report submission flow
 
 This document is the shared implementation contract for the six-step report
@@ -17,9 +17,10 @@ There are two supported flows:
    the current period or an earlier non-archived period.
 
 The MVP uses six UI steps, in order. Users may return to an earlier step, but
-cannot skip an incomplete step. Draft values are persisted per step. Step 3's
-file upload UI remains visible but is disabled and does not persist files in
-the MVP.
+cannot skip an incomplete step. Draft values are persisted per step until the
+step is completed; after that the step is only saved through full validation
+(see 4.4 and 4.5). Step 3's file upload UI remains visible but is disabled and
+does not persist files in the MVP.
 
 An approved report is immutable. Only an `admin` may reopen it, with a reason,
 and the same report becomes editable again. There is no revision column and no
@@ -143,6 +144,21 @@ The server is the source of truth for progress and completion. The database
 may use safe internal enum names, but public responses and `:stepKey` paths
 use these FE-compatible values.
 
+Progress is persisted in `report_step_progress` (one row per report and step).
+The public step status is derived from it:
+
+| `report_step_progress` | Public `ReportStepStatus` |
+| ---------------------- | ------------------------- |
+| no row                 | `not_started`             |
+| `status = draft`       | `in_progress`             |
+| `status = completed`   | `completed`               |
+
+A step only moves forward: `not_started` → `in_progress` → `completed`, or
+`not_started` → `completed` directly. A completed step never returns to
+`in_progress`. `currentStep` is the first step that is not `completed`
+(`emissions` when all six are completed). `completedSteps` lists the completed
+steps in UI order.
+
 ## 4. Endpoint contracts
 
 ### 4.1 Get setup data
@@ -236,6 +252,21 @@ values, progress for all six steps, current step, status, and version. Missing
 step values are returned as `null` or empty arrays according to the field
 type; FE should hydrate the form from this response when resuming.
 
+`sections[stepKey]` is read from a different source depending on the step
+status:
+
+| Step status   | `sections[stepKey]`                                                 |
+| ------------- | ------------------------------------------------------------------- |
+| `not_started` | `null`                                                              |
+| `in_progress` | The last draft exactly as saved (`report_step_progress.draft_data`) |
+| `completed`   | Built from the normalized step tables (section 6)                   |
+
+A draft may be incomplete, so FE must fill defaults for any missing field when
+hydrating. If a stored draft no longer parses against the current step schema
+(for example after a contract change), the server returns `null` for that
+section, keeps the status `in_progress`, and adds the step key to
+`meta.discardedDrafts`. The server must not return `500` for this case.
+
 ### 4.4 Save a step draft
 
 ```http
@@ -252,14 +283,33 @@ Request shape:
 }
 ```
 
-This is a partial upsert for the selected step. It is allowed only while the
-report is editable (`draft` or `rejected`, or an admin-reopened report).
-Validation covers field types, allowed enums, array item shapes, and business
-rules that can be evaluated from the step alone. It does not require all six
-steps to be complete.
+This saves a draft of the selected step. It is allowed only while the report
+is editable (`draft` or `rejected`, or an admin-reopened report), and only while
+the step is `not_started` or `in_progress`.
+
+- `data` is the **whole current form state** of the step, not a diff. The
+  server replaces the previous draft; it never merges drafts.
+- Validation is the deep-partial form of the step schema in section 6: every
+  field is optional, but a field that is present must have the right type,
+  length, and enum value. Required fields, minimum row counts, and cross-field
+  rules (for example "stage percentages total 100") are not checked.
+- The draft is stored as JSON in `report_step_progress.draft_data` with
+  `status = draft`. The normalized step tables are **not** written, so
+  statistics and reviewers only ever see completed data.
+- Request bodies above 256 KB are rejected with `VALIDATION_ERROR`.
 
 Response returns the updated `ReportDetail`, including incremented `version`
-and step status `in_progress` unless it was already `completed`.
+and step status `in_progress`.
+
+Errors:
+
+- `400 VALIDATION_ERROR`: wrong type, length, or enum value;
+- `409 STEP_ALREADY_COMPLETED`: the step is already `completed`; edit it
+  through 4.5 instead. FE hides "Lưu nháp" for completed steps and, on this
+  error, refetches the report;
+- `409 STEP_ORDER_CONFLICT`: a previous step is not `completed`;
+- `409 REPORT_IMMUTABLE`: report cannot be edited;
+- `412 REPORT_EDIT_CONFLICT`: stale `If-Match`.
 
 ### 4.5 Complete a step
 
@@ -279,6 +329,19 @@ The server validates the full step payload, persists it atomically, marks the
 step `completed`, and returns the updated detail. The next step is not
 automatically marked complete. The server may expose the next step as
 `currentStep` only when all preceding steps are complete.
+
+In one transaction the server:
+
+1. applies the conditional normalization rules of the step (section 6);
+2. replaces the step's rows in the normalized tables (child rows are deleted
+   and re-inserted; 1–1 tables are upserted, touching only the step's own
+   columns);
+3. sets `report_step_progress` to `status = completed`, `draft_data = null`,
+   `completed_at = now()`, `completed_by_id = <user>`;
+4. increments the report `version` and writes the audit record.
+
+This endpoint is also how a user edits an already completed step: the step
+stays `completed` and its rows are replaced.
 
 Errors:
 
@@ -307,6 +370,20 @@ writes the status history and audit record in the same database transaction.
 
 Errors include `REPORT_NOT_READY`, `VALIDATION_ERROR`,
 `REPORT_EDIT_CONFLICT`, and `REPORT_IMMUTABLE`.
+
+- `REPORT_NOT_READY` lists the steps that are not `completed` in
+  `details.issues[]` with `path: ["steps", "<stepKey>"]`, so FE can send the
+  user to the first one.
+- An `overdue` report cannot be edited or submitted (`REPORT_IMMUTABLE`). For a
+  `business` user the server also checks `period.submissionDeadline` at request
+  time, so a report is blocked even before a job marks it `overdue`
+  (`PERIOD_NOT_ELIGIBLE`). `data_entry` and `officer` keep the earlier-period
+  rights from section 1.
+
+FE flow on step 6: "Hoàn tất & Nộp Báo Cáo" calls 4.5 for `emissions`; on
+success FE shows the confirmation dialog ("Báo cáo đã hoàn thành, sẵn sàng để
+nộp"). Confirm calls this endpoint; cancel leaves the report as `draft` with all
+six steps completed, and the user can submit later from the report.
 
 ### 4.7 Admin reopen
 
@@ -425,88 +502,309 @@ type ReportDetail = {
 
 The API uses integer resource IDs to match the current Prisma models and
 existing API conventions. The implementation should replace the six `object` placeholders with strict
-shared types. Numeric measurements should be transported as decimal strings
-where precision matters; never require FE to parse formatted strings such as
-`"32,500"`.
+shared types. Measurements are JSON numbers: every value in this form fits
+well within the safe range of a JS number, and the server stores them as
+`DECIMAL` (at most 4 decimal places, 2 for percentages and VND amounts). Never
+send or accept formatted strings such as `"32,500"`.
 
 ## 6. Step payload contract
 
-These are the canonical field names. FE form names, API DTO names, and Prisma
-mapping names must be reconciled to this list before implementation.
+These are the canonical field names. They are the FE form field names, so the
+FE sends its form values without renaming. The same shape is used by `PATCH`
+(as a deep-partial draft), by `POST .../complete` (full validation), and by
+`sections[stepKey]` in the report detail.
 
-### Step 1: `general-production`
+### 6.0 Common rules
 
-`businessName`, `taxCode`, `industrialPark`, `address`, `contactName`,
-`titleDepartment`, `phone`, `productionField`, `totalEmployees`,
-`officialEmployees`, `seasonalEmployees`, `otherEmployees`, `materials`,
-`capacity`, `cleanWaterSource`, `cleanWaterMonthly`, `gridElectricityMonthly`,
-`renewableElectricityMonthly`, `boilerCapacity`, `coalMonthly`,
-`biomassMonthly`, `lpgMonthly`, `dieselMonthly`, `otherFuelName`,
-`otherFuelMonthly`, `electricityCostMonthly`, `fuelCostMonthly`,
-`recycledRevenueMonthly`, `environmentalDamageCost`.
+- **Text:** trimmed by the server. An empty string is stored as `NULL` and
+  returned as `""` for text inputs, so FE can bind it directly.
+- **Numbers:** JSON numbers (section 5). An optional number that the user left
+  empty is sent as `null`, never `""`.
+- **Radio answers** keep their FE codes in the API (`'co' | 'chua'`,
+  `'yes' | 'no'`…); the server maps them to the `BOOLEAN` columns listed below.
+- **Option codes** come from `@ecopark-hub/api-contract` (`report-options.ts`).
+  Unknown codes are a `VALIDATION_ERROR`.
+- **Multi-select with "Khác":** the API carries the codes and the free text
+  separately (`barriers: ['legal', 'other']`, `barrierOther: 'Kho bãi'`). The
+  server stores them in one `TEXT[]` column as `{legal,"other:Kho bãi"}` and
+  splits them again on read. The text is kept only when `other` is selected;
+  max 500 characters.
+- **Child rows** (`processRows[]`, `equipment[]`…) are replaced as a whole on
+  completion. Row order is the array order.
+- **Conditional fields:** the FE keeps hidden values in form state, but on
+  completion the server applies the "Normalization" rules of each step and
+  stores `NULL` / `[]` for hidden parts. It never trusts hidden values.
+- "On complete" is the rule for `POST .../complete`. `PATCH` checks only type,
+  length, and code of the fields that are present.
 
-### Step 2: `environment-eco-industrial`
+### 6.1 Step 1: `general-production`
 
-`environmentalDocument`, `environmentalPermit`, `iso14001`, `cleanProduction`,
-`regularMonitoring`, `monitoringFrequency`, `monitoringParameters`,
-`automaticConnection`, `eipKnowledge`, `leadershipInterest`, `readinessJoin`,
-`readinessReason`, `supportNeeds[]`.
+Tables: `reports` (reporter), `production_info`, `resource_cost`, `fuel_usage`.
 
-### Step 3: `wastewater-reuse`
+| Field                         | Type            | On complete                  | DB                                           |
+| ----------------------------- | --------------- | ---------------------------- | -------------------------------------------- |
+| `businessName`                | string          | read-only                    | `businesses.name`                            |
+| `taxCode`                     | string          | read-only                    | `businesses.tax_code`                        |
+| `industrialPark`              | string          | read-only                    | `industrial_zones.name`                      |
+| `address`                     | string          | read-only                    | `businesses.address`                         |
+| `contactName`                 | string          | required, 1–200              | `reports.reporter_name`                      |
+| `titleDepartment`             | string          | optional, ≤ 100              | `reports.reporter_title`                     |
+| `phone`                       | string          | required, 1–30               | `reports.reporter_phone`                     |
+| `productionField`             | string          | required, 1–500              | `production_info.business_sector`            |
+| `totalEmployees`              | integer         | required, ≥ 0                | `production_info.total_employees`            |
+| `officialEmployees`           | integer         | required, ≥ 0                | `production_info.full_time_workers`          |
+| `seasonalEmployees`           | integer \| null | optional, ≥ 0                | `production_info.seasonal_workers`           |
+| `otherEmployees`              | integer \| null | optional, ≥ 0                | `production_info.other_workers`              |
+| `materials`                   | string          | required, 1–255              | see 11.1                                     |
+| `capacity`                    | string          | required, 1–255              | see 11.1                                     |
+| `cleanWaterSource`            | string          | required, 1–255              | `resource_cost.water_source`                 |
+| `cleanWaterMonthly`           | number          | required, ≥ 0 (m³/tháng)     | `resource_cost.clean_water_m3`               |
+| `gridElectricityMonthly`      | number          | required, ≥ 0 (kWh/tháng)    | `resource_cost.electricity_kwh`              |
+| `renewableElectricityMonthly` | number \| null  | optional, ≥ 0 (kWh/tháng)    | `resource_cost.renewable_energy_kw`          |
+| `boilerCapacity`              | number \| null  | optional, ≥ 0 (tấn/giờ)      | `resource_cost.boiler_capacity_ton_per_hour` |
+| `coalType`                    | string          | optional, ≤ 90               | `fuel_usage` row `coal:<coalType>`           |
+| `coalMonthly`                 | number \| null  | optional, ≥ 0 (tấn/tháng)    | `fuel_usage.quantity` of the `coal` row      |
+| `biomassMonthly`              | number \| null  | optional, ≥ 0 (tấn/tháng)    | `fuel_usage.quantity` of the `biomass` row   |
+| `lpgMonthly`                  | number \| null  | optional, ≥ 0 (kg/tháng)     | `fuel_usage.quantity` of the `lpg` row       |
+| `dieselMonthly`               | number \| null  | optional, ≥ 0 (lít/tháng)    | `fuel_usage.quantity` of the `diesel` row    |
+| `otherFuelName`               | string          | required with quantity, ≤ 90 | `fuel_usage` row `other:<otherFuelName>`     |
+| `otherFuelMonthly`            | number \| null  | optional, ≥ 0                | `fuel_usage.quantity` of the `other` row     |
+| `otherFuelUnit`               | string          | required with quantity, ≤ 50 | `fuel_usage.unit` of the `other` row         |
+| `electricityCostMonthly`      | number          | required, ≥ 0 (VND/tháng)    | `resource_cost.energy_cost_electricity_vnd`  |
+| `fuelCostMonthly`             | number \| null  | optional, ≥ 0 (VND/tháng)    | `resource_cost.energy_cost_fuel_vnd`         |
+| `recycledRevenueMonthly`      | number \| null  | optional, ≥ 0 (VND/tháng)    | `resource_cost.recycling_revenue_vnd`        |
+| `environmentalDamageCost`     | string          | optional                     | `resource_cost.environmental_damage_cost`    |
 
-`wastewaterFlow`, `processRows[]`, `treatmentCapacity`, `treatmentSystems[]`,
-`pollutants[]`, `operatingCost`, `dischargeMode`, `reuseDemand`, `reuseVolume`,
-`reusePurposes[]`, `reusePurposeOther`, `qualityStandard`,
-`pollutantQuality`, `industryQuality`, `specialQuality`, `maxReuseCost`,
-`pilotReadiness`, `obstacles[]`, `obstaclesOther`.
+- The business block (`businessName`, `taxCode`, `industrialPark`, `address`)
+  is returned from the business profile and shown read-only. The server
+  ignores these fields on write; tax code and zone are changed only through
+  the business profile flow.
+- **Fuels.** Each fuel slot with a quantity becomes one `fuel_usage` row; a
+  slot without a quantity has no row. The slot is the part of `fuel_name`
+  before the first `:`, the same convention as `other:<text>` in the `TEXT[]`
+  columns:
 
-`reuseDemand` controls the conditional reuse fields. When it is `no`, reuse
-detail fields are empty or null and are not required for step completion.
+  | Slot      | `fuel_name`                             | `unit`                   |
+  | --------- | --------------------------------------- | ------------------------ |
+  | Than      | `coal:<coalType>`, or `coal` when empty | `tấn/tháng`              |
+  | Sinh khối | `biomass`                               | `tấn/tháng`              |
+  | LPG       | `lpg`                                   | `kg/tháng`               |
+  | Dầu DO/FO | `diesel`                                | `lít/tháng`              |
+  | Khác      | `other:<otherFuelName>`                 | `otherFuelUnit` as typed |
 
-The UI may show the file picker, but upload is disabled at the current product
-scope. File content and `ReportFile` metadata are not accepted or persisted by
-the MVP API.
+  On read the server splits `fuel_name` back into the slot and its text. Each
+  slot has at most one row per report (checked by the API). `coalType` and
+  `otherFuelName` are limited to 90 characters so the prefixed value fits
+  `VARCHAR(100)`.
 
-### Step 4: `solid-waste`
+### 6.2 Step 2: `environment-eco-industrial`
 
-`ordinaryWaste`, `hazardousWaste`, `byproductWaste`, `ordinaryGroups`,
-`hazardousRows[]`, `storageArea`, `equipment[]`, `ordinaryContract`,
-`ordinaryCollector`, `ordinaryFrequency`, `hazardousContract`,
-`hazardousCollector`, `hazardousFrequency`.
+Tables: `environmental_compliance`, `eco_readiness`.
 
-`ordinaryGroups` is an object, not an array:
+| Field                    | Type                                               | On complete                                        | DB                                                                                    |
+| ------------------------ | -------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `environmentalDocument`  | `'da_co' \| 'chua_co'`                             | required                                           | `environmental_compliance.has_eia`                                                    |
+| `environmentalPermit`    | `'da_cap' \| 'chua_co'`                            | required                                           | `environmental_compliance.has_env_permit`                                             |
+| `iso14001`               | `'da_chung_nhan' \| 'chua_ap_dung'`                | required                                           | `environmental_compliance.has_iso14001`                                               |
+| `cleanProduction`        | `'da_trien_khai' \| 'chua_tham_gia'`               | required                                           | `environmental_compliance.has_cp_recp`                                                |
+| `regularMonitoring`      | `'co' \| 'chua'`                                   | required                                           | `environmental_compliance.has_periodic_monitoring`                                    |
+| `monitoringFrequency`    | `'3m' \| '4m' \| '6m' \| '12m' \| 'other'` \| null | required when `regularMonitoring = co`             | `environmental_compliance.monitoring_interval_months`                                 |
+| `monitoringCustomMonths` | integer \| null                                    | required when `monitoringFrequency = other`, 1–120 | same column                                                                           |
+| `monitoringParameters`   | string                                             | optional                                           | `environmental_compliance.monitoring_parameters`                                      |
+| `automaticConnection`    | `'co' \| 'chua'`                                   | required                                           | `environmental_compliance.monitoring_connected_to_zone`                               |
+| `eipKnowledge`           | `'well_known' \| 'unknown'`                        | required                                           | `eco_readiness.has_eco_zone_awareness`                                                |
+| `leadershipInterest`     | `'high' \| 'medium' \| 'low'`                      | required                                           | `eco_readiness.interest_level`                                                        |
+| `readinessJoin`          | `'yes' \| 'no'`                                    | required                                           | `eco_readiness.willing_to_join`                                                       |
+| `readinessReason`        | string                                             | optional                                           | `eco_readiness.reason_not_willing`                                                    |
+| `supportNeeds[]`         | `('finance' \| 'technology' \| 'policy')[]`        | may be empty                                       | `eco_readiness.needs_financial_support`, `needs_tech_support`, `needs_policy_support` |
+
+- The first value of each two-value radio maps to `true` (`da_co`, `da_cap`,
+  `da_chung_nhan`, `da_trien_khai`, `co`, `well_known`, `yes`).
+- Both monitoring fields are stored as one number of months between two
+  monitoring runs: a preset (`MONITORING_FREQUENCY_MONTHS`: `3m` → 3, `4m` → 4,
+  `6m` → 6, `12m` → 12) or `monitoringCustomMonths` when `other`. On read, 3,
+  4, 6, or 12 returns the preset with `monitoringCustomMonths = null`; any
+  other value returns `other` with that number. So a custom entry of 3 reads
+  back as the `3m` preset.
+- Normalization: `regularMonitoring = chua` → the interval and
+  `monitoringParameters` are `NULL`. `readinessJoin = yes` →
+  `readinessReason` is `NULL`.
+
+### 6.3 Step 3: `wastewater-reuse`
+
+Tables: `wastewater`, `wastewater_stage_allocation`,
+`wastewater_treatment_systems`, `wastewater_parameters`, `wastewater_reuse`.
+
+| Field                | Type                                   | On complete                                       | DB                                                 |
+| -------------------- | -------------------------------------- | ------------------------------------------------- | -------------------------------------------------- |
+| `wastewaterFlow`     | number                                 | required, > 0 (m³/ngày)                           | `wastewater.flow_rate`                             |
+| `processRows[]`      | `{ stage, percentage }[]`              | ≥ 1 row; total = 100 (± 0.01)                     | `wastewater_stage_allocation`                      |
+| `treatmentCapacity`  | number                                 | required, ≥ 0 (m³/ngày đêm)                       | `wastewater.wwtp_capacity`                         |
+| `treatmentSystems[]` | `{ name, capacity }[]`                 | ≥ 1 row                                           | `wastewater_treatment_systems`                     |
+| `pollutants[]`       | `WastewaterPollutant[]`                | ≥ 1 row                                           | `wastewater_parameters`                            |
+| `operatingCost`      | number \| null                         | optional, ≥ 0 (unit: see 11.2)                    | `wastewater.operating_cost`                        |
+| `dischargeMode`      | `DISCHARGE_MODE_CODES`                 | required                                          | `wastewater.connection_status`                     |
+| `reuseDemand`        | `'yes' \| 'no'`                        | required                                          | `wastewater.has_reuse_demand`                      |
+| `reuseVolume`        | number \| null                         | when `reuseDemand = yes`: required, > 0 (m³/ngày) | `wastewater_reuse.desired_reuse_volume_m3_per_day` |
+| `reusePurposes[]`    | `REUSE_PURPOSE_CODES[]`                | when `yes`: ≥ 1                                   | `wastewater_reuse.reuse_purpose` (`TEXT[]`)        |
+| `reusePurposeOther`  | string                                 | when `other` is selected                          | same column, `other:<text>`                        |
+| `qualityStandard`    | `REUSE_QUALITY_STANDARD_CODES` \| null | when `yes`: required                              | `wastewater_reuse.reuse_quality_type`              |
+| `pollutantQuality`   | string                                 | optional                                          | `wastewater_reuse.reuse_quality_other_params`      |
+| `industryQuality`    | string                                 | optional                                          | same column                                        |
+| `specialQuality`     | string                                 | optional                                          | same column                                        |
+| `maxReuseCost`       | number \| null                         | when `yes`: required, ≥ 0 (VND/m³)                | `wastewater_reuse.max_acceptable_cost_vnd_per_m3`  |
+| `pilotReadiness`     | `PILOT_READINESS_CODES` \| null        | when `yes`: required                              | `wastewater_reuse.pilot_readiness_level`           |
+| `obstacles[]`        | `WASTEWATER_REUSE_BARRIER_CODES[]`     | when `not_ready`: may be empty                    | `wastewater_reuse.barrier_codes` (`TEXT[]`)        |
+| `obstaclesOther`     | string                                 | when `other` is selected                          | same column, `other:<text>`                        |
+
+```ts
+type ProcessRow = { stage: string /* 1–255 */; percentage: number /* 0–100 */ };
+type TreatmentSystem = {
+  name: string /* 1–255 */;
+  capacity: number | null; /* ≥ 0, m³/ngày đêm */
+};
+type WastewaterPollutant = {
+  parameter: string; // 1–100 → parameter_name
+  unit: string; // ≤ 50 → unit
+  influent: number | null; // ≥ 0 → input_value
+  effluent: number | null; // ≥ 0 → output_value
+  standard: string; // ≤ 500, "Quy chuẩn / Ghi chú" → note
+};
+```
+
+- `pollutants[].influent` and `effluent` change from string to
+  `number | null`. A new report starts with seven rows (pH, TSS, BOD, COD,
+  N-NH4, T-N, T-P).
+- Only the text of the selected `qualityStandard` is stored, in
+  `reuse_quality_other_params`; the columns `reuse_quality_tss_max`,
+  `reuse_quality_bod_max`, and `reuse_quality_cod_max` are not used.
+- Normalization: `reuseDemand = no` → the `wastewater_reuse` row is deleted
+  and every reuse field reads back as empty. `pilotReadiness ≠ not_ready` →
+  `obstacles = []`.
+- File upload (section 5 of the UI) is out of scope; see section 1.
+
+### 6.4 Step 4: `solid-waste`
+
+Tables: `solid_waste` (step 4 columns only), `solid_waste_details`,
+`hazardous_waste_recyclables`, `waste_storage_equipment`, `waste_collection`.
+
+| Field                | Type                       | On complete                      | DB                                                |
+| -------------------- | -------------------------- | -------------------------------- | ------------------------------------------------- |
+| `ordinaryWaste`      | number                     | required, ≥ 0 (tấn/tháng)        | `solid_waste.ordinary_waste_tons`                 |
+| `hazardousWaste`     | number                     | required, ≥ 0 (tấn/tháng)        | `solid_waste.hazardous_waste_tons`                |
+| `byproductWaste`     | number                     | required, ≥ 0 (tấn/tháng)        | `solid_waste.other_waste_tons`                    |
+| `ordinaryGroups`     | `OrdinaryGroups`           | all four keys; rows may be empty | `solid_waste_details` (`waste_group` = group key) |
+| `hazardousRows[]`    | `WasteRow[]`               | ≥ 1 row (see 11.3)               | `hazardous_waste_recyclables`                     |
+| `storageArea`        | number                     | required, ≥ 0 (m²)               | `solid_waste.storage_area`                        |
+| `equipment[]`        | `EquipmentRow[]`           | ≥ 1 row (see 11.3)               | `waste_storage_equipment`                         |
+| `ordinaryContract`   | `'signed' \| 'not_signed'` | required                         | `waste_collection.is_collected` (`ordinary`)      |
+| `ordinaryCollector`  | string                     | optional, ≤ 300                  | `waste_collection.collector_name`                 |
+| `ordinaryFrequency`  | string                     | optional, ≤ 255                  | `waste_collection.frequency_period`               |
+| `hazardousContract`  | `'signed' \| 'not_signed'` | required                         | `waste_collection.is_collected` (`hazardous`)     |
+| `hazardousCollector` | string                     | optional, ≤ 300                  | `waste_collection.collector_name`                 |
+| `hazardousFrequency` | string                     | optional, ≤ 255                  | `waste_collection.frequency_period`               |
 
 ```ts
 type WasteRow = {
-  category: string;
-  amount: number;
-  handling: string;
+  category: string; // 1–255 → waste_type
+  amount: number; // ≥ 0, kg/tháng → quantity_kg_per_month / quantity
+  handling: string; // ≤ 500 → treatment_method
 };
-
 type OrdinaryGroups = Record<
   'organic' | 'recyclable' | 'productionScrap' | 'other',
   { rows: WasteRow[] }
 >;
+type EquipmentRow = {
+  name: string; // 1–100 → bin_type
+  ordinaryCount: number; // integer ≥ 0 → ordinary_bin_count
+  hazardousCount: number; // integer ≥ 0 → hazardous_bin_count
+  note: string; // ≤ 500 → note
+};
 ```
 
-### Step 5: `byproduct-exchange`
+- `waste_collection` always has two rows per report (`ordinary`,
+  `hazardous`), upserted on `(report_id, waste_category)`.
+- Frequency is free text entered by the business; `frequency_count` is not
+  used.
+- Normalization: `<category>Contract = not_signed` → collector and frequency
+  are `NULL`.
+- Completing step 4 must not change the step 5 columns of `solid_waste`.
 
-`hasExchanged`, `exchangePartners[]`, `demandRows[]`, `barriers[]`,
-`barrierOther`, `barrierNotes`, `sharePublic`, `platformFeatures[]`,
-`platformFeatureOther`.
+### 6.5 Step 5: `byproduct-exchange`
 
-### Step 6: `emissions`
+Tables: `solid_waste` (step 5 columns only), `byproduct_exchanges`,
+`secondary_material_needs`.
 
-`hasEmission`, `emissionSources[]`, `otherSource`, `totalFlow`, `pollutants[]`,
-`treatmentStatus`, `treatmentTechnology`, `treatmentEfficiency`,
-`treatmentCost`, `ghgStatus`, `ghgTotal`, `solutions[]`, `otherSolution`,
-`reductionPotential`.
+| Field                  | Type                       | On complete              | DB                                              |
+| ---------------------- | -------------------------- | ------------------------ | ----------------------------------------------- |
+| `hasExchanged`         | `'yes' \| 'no'`            | required                 | `solid_waste.has_exchanged_byproducts`          |
+| `exchangePartners[]`   | `ExchangePartner[]`        | when `yes`: may be empty | `byproduct_exchanges`                           |
+| `demandRows[]`         | `{ material, purpose }[]`  | ≥ 1 row (see 11.3)       | `secondary_material_needs`                      |
+| `barriers[]`           | `EXCHANGE_BARRIER_CODES[]` | may be empty             | `solid_waste.exchange_barrier_codes` (`TEXT[]`) |
+| `barrierOther`         | string                     | when `other` is selected | same column, `other:<text>`                     |
+| `barrierNotes`         | string                     | optional                 | `solid_waste.barrier_proposal`                  |
+| `sharePublic`          | boolean                    | required                 | `solid_waste.share_public_data`                 |
+| `platformFeatures[]`   | `NETWORK_FEATURE_CODES[]`  | may be empty             | `solid_waste.network_feature_codes` (`TEXT[]`)  |
+| `platformFeatureOther` | string                     | when `other` is selected | same column, `other:<text>`                     |
 
-The current UI uses numeric values for `treatmentEfficiency`, `treatmentCost`,
-and `reductionPotential`, and string values for `totalFlow`, `ghgTotal`, and
-pollutant concentrations. The API DTO must normalize this explicitly; it must
-not accept formatted numeric strings such as `"32,500"` as an alternative
-representation.
+```ts
+type ExchangePartner = {
+  name: string; // 1–300 → partner_business_name
+  industry: string; // ≤ 300 → partner_production_type
+  volume: number | null; // ≥ 0, tấn → quantity
+  frequency: (typeof EXCHANGE_FREQUENCY_CODES)[number]; // → frequency
+  exchangeType: (typeof EXCHANGE_TYPE_CODES)[number]; // → exchange_type_id (see 11.4)
+};
+type DemandRow = {
+  material: string; // 1–255 → byproduct_type
+  purpose: string; // → purpose
+};
+```
+
+- `exchangePartners[].volume` changes from free text to a number in tấn.
+- The "Khối lượng & yêu cầu" column of the demand table is removed; there is
+  no `requirement` field.
+- Normalization: `hasExchanged = no` → `exchangePartners = []`.
+- Completing step 5 writes only the step 5 columns of `solid_waste` (upsert;
+  creates the row when step 4 has not created it).
+
+### 6.6 Step 6: `emissions`
+
+Tables: `air_emissions`, `air_emission_parameters`.
+
+| Field                 | Type                                 | On complete                                   | DB                                                   |
+| --------------------- | ------------------------------------ | --------------------------------------------- | ---------------------------------------------------- |
+| `hasEmission`         | `'yes' \| 'no'`                      | required                                      | `air_emissions.has_emission`                         |
+| `emissionSources[]`   | `AIR_EMISSION_SOURCE_CODES[]`        | may be empty                                  | `air_emissions.source_codes` (`TEXT[]`)              |
+| `otherSource`         | string                               | when `other` is selected                      | same column, `other:<text>`                          |
+| `totalFlow`           | number \| null                       | optional, ≥ 0 (Nm³/h)                         | `air_emissions.flow_rate`                            |
+| `pollutants[]`        | `{ parameter, concentration }[]`     | when `yes`: ≥ 1 row                           | `air_emission_parameters`                            |
+| `treatmentStatus`     | `'has_system' \| 'direct'` \| null   | when `yes`: required                          | `air_emissions.has_treatment_system`                 |
+| `treatmentTechnology` | string                               | optional, ≤ 300                               | `air_emissions.treatment_technology`                 |
+| `treatmentEfficiency` | number \| null                       | when `has_system`: required, 0–100 (%)        | `air_emissions.treatment_efficiency_percent`         |
+| `treatmentCost`       | number \| null                       | when `has_system`: required, ≥ 0 (tr.đ/tháng) | `air_emissions.operating_cost_million_vnd_per_month` |
+| `ghgStatus`           | `'done' \| 'no'` \| null             | when `yes`: required                          | `air_emissions.has_ghg_calculation`                  |
+| `ghgTotal`            | number \| null                       | optional, ≥ 0 (tCO₂e/năm)                     | `air_emissions.co2_emission`                         |
+| `solutions[]`         | `EMISSION_REDUCTION_MEASURE_CODES[]` | may be empty; `none` cannot be combined       | `air_emissions.measure_codes` (`TEXT[]`)             |
+| `otherSolution`       | string                               | when `other` is selected                      | same column, `other:<text>`                          |
+| `reductionPotential`  | number \| null                       | when `yes` and no `none`: required, 0–100 (%) | `air_emissions.reduction_potential_percent`          |
+
+```ts
+type AirPollutant = {
+  parameter: string; // 1–100 → parameter_name
+  concentration: number | null; // ≥ 0, mg/Nm³ → value
+};
+```
+
+- `totalFlow`, `ghgTotal`, and `pollutants[].concentration` change from string
+  to `number | null`. The QCVN 19 column is removed.
+- Normalization:
+  - `hasEmission = no` → sources, flow, pollutants, treatment, GHG, and
+    solutions are empty (`[]` / `NULL`), matching the hidden UI;
+  - `treatmentStatus = direct` → technology, efficiency, and cost are `NULL`;
+  - `ghgStatus = no` → `ghgTotal` is `NULL`;
+  - `solutions` contains `none` → stored as `{none}`, `reductionPotential` is
+    `NULL`.
 
 ## 7. FE/BE/QA implementation checklist
 
@@ -539,16 +837,31 @@ representation.
 
 The database must add or confirm:
 
-- `ReportPeriod.submissionDeadline`;
-- `ReportPeriod.archivedAt` and `archivedById`;
-- report status compatibility for public `under_review` (existing persisted
-  `submitted` rows require an explicit migration decision);
-- report `version` for optimistic concurrency;
-- nullable business and period snapshots;
-- one `ReportStepProgress` row per report and step, or an equivalent
-  normalized representation;
-- `ReportStatusHistory` for status transitions and reopen reasons;
-- `UNIQUE(business_id, period_id)` remains the report identity rule.
+| Requirement                                                     | State                                                                    |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Step tables match the payloads in section 6                     | Done: migration `20261119090000_report_6_step_schema`                    |
+| One `ReportStepProgress` row per report and step                | Done: `report_step_progress` (`draft` / `completed`, `draft_data` JSONB) |
+| `ReportStatusHistory` for status transitions and reopen reasons | Exists                                                                   |
+| `UNIQUE(business_id, period_id)` as the report identity rule    | Exists                                                                   |
+| `ReportPeriod.submissionDeadline`                               | **Missing**                                                              |
+| `ReportPeriod.archivedAt` and `archivedById`                    | **Missing**                                                              |
+| Report `version` for optimistic concurrency                     | **Missing**                                                              |
+| Nullable business and period snapshots                          | **Missing**                                                              |
+| `approvedAt` (returned in `ReportDetail`)                       | **Missing** (`reviewed_at` exists)                                       |
+| Public `under_review` status                                    | **Decision needed**: persisted enum still has `submitted` (see 11.5)     |
+
+The missing items block the setup, drafts, submit, and reopen endpoints and
+the `If-Match` check; they need one more migration before the API work starts.
+
+Step data is persisted in two places by design:
+
+- `report_step_progress.draft_data` holds the draft of an `in_progress` step.
+  It is never read by statistics or review screens.
+- The normalized step tables hold the data of `completed` steps. They are the
+  authoritative report data, and submit validates from them.
+
+A database CHECK constraint enforces that a `draft` row has `draft_data` and a
+`completed` row has no `draft_data` and has `completed_at`.
 
 Every mutation that changes report data, status, progress, snapshot, history,
 or audit data must run through the repository-owned transaction. A failed
@@ -563,7 +876,13 @@ outside the transaction and are not part of this MVP contract.
 - Use `POST /api/reports/drafts` for the “Bắt đầu tạo báo cáo” action and for
   resume.
 - Hydrate all six steps from `GET /api/reports/:reportId`.
-- Save with `PATCH`; mark a step complete with `/complete`.
+- Save a draft with `PATCH` ("Lưu nháp", sends the whole step form); mark a
+  step complete with `/complete` ("Tiếp tục"). Hide "Lưu nháp" for completed
+  steps and handle `STEP_ALREADY_COMPLETED` by refetching.
+- Warn before leaving a completed step with unsaved changes, since it cannot
+  be saved as a draft.
+- Send numbers as numbers (section 6 lists the fields that change from string)
+  and option codes from `@ecopark-hub/api-contract`.
 - Keep `reportId`, `version`, `currentStep`, and progress from server response.
 - Send `If-Match` on every mutation and handle `412` by refetching.
 - Do not enable file upload behavior in MVP.
@@ -573,7 +892,10 @@ outside the transaction and are not part of this MVP contract.
 - Implement the seven routes with shared DTOs and error codes.
 - Enforce role, business ownership, period policy, sequential order, status,
   and version checks server-side.
-- Persist normalized report sections rather than one authoritative JSON blob.
+- Persist completed sections in the normalized report tables; keep drafts only
+  in `report_step_progress.draft_data`.
+- Keep one helper that converts between the API pair (`codes`, `other`) and the
+  stored `TEXT[]` with `other:<text>`, used by every multi-select column.
 - Implement period status derivation from `submissionDeadline` and
   `archivedAt`.
 - Add migrations, repository transactions, audit/history writes, and tests for
@@ -592,3 +914,24 @@ outside the transaction and are not part of this MVP contract.
 7. Approved reports cannot be patched or submitted.
 8. Admin reopen requires a reason and makes the same report editable.
 9. A failed audit write rolls back the report mutation.
+10. Saving a draft does not change the normalized step tables; completing the
+    step does, and clears the draft.
+11. `PATCH` on a completed step returns `409 STEP_ALREADY_COMPLETED`;
+    `/complete` on the same step succeeds and replaces its data.
+12. A multi-select with "Khác" round-trips: `['legal', 'other']` + `'Kho bãi'`
+    reads back unchanged after completion.
+13. A business user cannot save or submit after `submissionDeadline`.
+
+## 11. Open decisions
+
+These do not change the endpoints, but each needs an answer before the related
+field is implemented. Until then the server uses the stated default.
+
+| #    | Question                                                                                                                                                                                | Default until decided                                                                                          |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| 11.1 | Step 1 `materials` and `capacity` stay free text (for example "Thép cán nóng (350 tấn/tháng)"), but `production_info` only has number + unit columns.                                   | Add `production_info.materials_description` and `capacity_description` (`VARCHAR(255)`) in the next migration. |
+| 11.2 | Unit of step 3 `operatingCost` (VND/m³ or VND/tháng).                                                                                                                                   | Number in VND/tháng; FE shows the unit next to the input.                                                      |
+| 11.3 | `hazardousRows[]`, `equipment[]` (step 4) and `demandRows[]` (step 5) require at least one row, so a business without hazardous recyclables or material needs cannot complete the step. | Keep ≥ 1 as the FE does today; changing it only relaxes validation.                                            |
+| 11.4 | `exchangeType` codes (`commercial`, `free`, `freight_support`, `offset`) do not match the `exchange_type` seed (Mua bán / Miễn phí / Khác), and `option_lists` has no code column.      | Update the seed to the four UI labels and map code ↔ label in the API.                                         |
+| 11.5 | Public `under_review` vs persisted `submitted`.                                                                                                                                         | Map `submitted` ↔ `under_review` in the API; no enum migration.                                                |
+| 11.6 | Whether an admin reject should reopen individual steps for draft saving (a future `needs_revision` step status).                                                                        | Out of scope: a rejected report keeps its steps `completed`, which are edited through `/complete`.             |

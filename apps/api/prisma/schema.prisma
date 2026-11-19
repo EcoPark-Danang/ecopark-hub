@@ -67,6 +67,24 @@ enum ReportCycleCode {
   @@map("report_cycle_code")
 }
 
+enum ReportStepKey {
+  general_production
+  environment_eco_industrial
+  wastewater_reuse
+  solid_waste
+  byproduct_exchange
+  emissions
+
+  @@map("report_step_key")
+}
+
+enum ReportStepStatus {
+  draft
+  completed
+
+  @@map("report_step_status")
+}
+
 enum WasteCategory {
   ordinary
   hazardous
@@ -152,18 +170,19 @@ model User {
   updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt        DateTime?  @map("deleted_at") @db.Timestamptz(3)
 
-  business            Business?               @relation(fields: [businessId], references: [id], onDelete: Restrict)
-  createdBusinesses   Business[]              @relation("BusinessCreatedBy")
-  updatedBusinesses   Business[]              @relation("BusinessUpdatedBy")
-  submittedReports    Report[]                @relation("ReportSubmittedBy")
-  reviewedReports     Report[]                @relation("ReportReviewedBy")
-  reportStatusChanges ReportStatusHistory[]   @relation("ReportStatusChangedBy")
-  uploadedReportFiles ReportFile[]            @relation("ReportFileUploadedBy")
-  officerAssignments  OfficerZoneAssignment[] @relation("OfficerZoneAssignments")
-  accountTokens       AccountToken[]          @relation("AccountTokenUser")
-  createdTokens       AccountToken[]          @relation("AccountTokenCreatedBy")
-  authSessions        AuthSession[]
-  auditLogs           AuditLog[]              @relation("AuditActor")
+  business             Business?               @relation(fields: [businessId], references: [id], onDelete: Restrict)
+  createdBusinesses    Business[]              @relation("BusinessCreatedBy")
+  updatedBusinesses    Business[]              @relation("BusinessUpdatedBy")
+  submittedReports     Report[]                @relation("ReportSubmittedBy")
+  reviewedReports      Report[]                @relation("ReportReviewedBy")
+  reportStatusChanges  ReportStatusHistory[]   @relation("ReportStatusChangedBy")
+  completedReportSteps ReportStepProgress[]    @relation("ReportStepCompletedBy")
+  uploadedReportFiles  ReportFile[]            @relation("ReportFileUploadedBy")
+  officerAssignments   OfficerZoneAssignment[] @relation("OfficerZoneAssignments")
+  accountTokens        AccountToken[]          @relation("AccountTokenUser")
+  createdTokens        AccountToken[]          @relation("AccountTokenCreatedBy")
+  authSessions         AuthSession[]
+  auditLogs            AuditLog[]              @relation("AuditActor")
 
   @@index([role])
   @@index([status])
@@ -290,13 +309,8 @@ model OptionList {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  wastewaterReuseBarriers   WastewaterReuseBarrier[]   @relation("WastewaterReuseBarrierOption")
-  exchangeBarriers          ExchangeBarrier[]          @relation("ExchangeBarrierOption")
-  desiredNetworkFeatures    DesiredNetworkFeature[]    @relation("DesiredNetworkFeatureOption")
-  airEmissionSources        AirEmissionSource[]        @relation("AirEmissionSourceOption")
-  emissionReductionMeasures EmissionReductionMeasure[] @relation("EmissionReductionMeasureOption")
-  byproductExchanges        ByproductExchange[]        @relation("ByproductExchangeTypeOption")
-  reportFiles               ReportFile[]               @relation("ReportFileDocumentTypeOption")
+  byproductExchanges ByproductExchange[] @relation("ByproductExchangeTypeOption")
+  reportFiles        ReportFile[]        @relation("ReportFileDocumentTypeOption")
 
   @@unique([optionGroup, value])
   @@index([optionGroup, sortOrder])
@@ -344,11 +358,12 @@ model Report {
   ecoReadiness               EcoReadiness?
   wastewaterReuse            WastewaterReuse?
   statusHistory              ReportStatusHistory[]
+  stepProgress               ReportStepProgress[]
   fuelUsage                  FuelUsage[]
   wastewater                 Wastewater?
   wastewaterStageAllocations WastewaterStageAllocation[]
+  wastewaterTreatmentSystems WastewaterTreatmentSystem[]
   wastewaterParameters       WastewaterParameter[]
-  wastewaterReuseBarriers    WastewaterReuseBarrier[]
   solidWaste                 SolidWaste?
   solidWasteDetails          SolidWasteDetail[]
   hazardousWasteRecyclables  HazardousWasteRecyclable[]
@@ -356,12 +371,8 @@ model Report {
   wasteStorageEquipment      WasteStorageEquipment[]
   byproductExchanges         ByproductExchange[]
   secondaryMaterialNeeds     SecondaryMaterialNeed[]
-  exchangeBarriers           ExchangeBarrier[]
-  desiredNetworkFeatures     DesiredNetworkFeature[]
   airEmissions               AirEmissions?
-  airEmissionSources         AirEmissionSource[]
   airEmissionParameters      AirEmissionParameter[]
-  emissionReductionMeasures  EmissionReductionMeasure[]
   reportFiles                ReportFile[]
 
   @@unique([businessId, periodId])
@@ -371,6 +382,29 @@ model Report {
   @@index([submittedById])
   @@index([reviewedById])
   @@map("reports")
+}
+
+/// Trạng thái từng bước của báo cáo 6 bước.
+/// - draft: dữ liệu nháp nằm trong draft_data (shape của body API), chưa ghi bảng thật.
+/// - completed: đã qua validate đầy đủ, dữ liệu nằm trong bảng thật; không cho lưu nháp nữa.
+/// CHECK constraint report_step_progress_state_chk (raw SQL trong migration) đảm bảo hai trạng thái trên.
+model ReportStepProgress {
+  id            Int              @id @default(autoincrement())
+  reportId      Int              @map("report_id")
+  stepKey       ReportStepKey    @map("step_key")
+  status        ReportStepStatus
+  draftData     Json?            @map("draft_data")
+  completedAt   DateTime?        @map("completed_at") @db.Timestamptz(3)
+  completedById Int?             @map("completed_by_id")
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report      Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  completedBy User?  @relation("ReportStepCompletedBy", fields: [completedById], references: [id], onDelete: SetNull)
+
+  @@unique([reportId, stepKey])
+  @@index([completedById])
+  @@map("report_step_progress")
 }
 
 model ProductionInfo {
@@ -397,6 +431,7 @@ model ResourceCost {
   cleanWaterM3             Decimal? @map("clean_water_m3") @db.Decimal(18, 4)
   waterSource              String?  @map("water_source") @db.VarChar(255)
   electricityKwh           Decimal? @map("electricity_kwh") @db.Decimal(18, 4)
+  /// Đơn vị theo UI bước 1 (kWh/tháng); giữ tên cột cũ.
   renewableEnergyKw        Decimal? @map("renewable_energy_kw") @db.Decimal(18, 4)
   boilerCapacityTonPerHour Decimal? @map("boiler_capacity_ton_per_hour") @db.Decimal(18, 4)
   energyCostElectricityVnd Decimal? @map("energy_cost_electricity_vnd") @db.Decimal(18, 2)
@@ -412,17 +447,18 @@ model ResourceCost {
 }
 
 model EnvironmentalCompliance {
-  reportId                    Int      @id @map("report_id")
-  hasEia                      Boolean? @map("has_eia")
-  hasEnvPermit                Boolean? @map("has_env_permit")
-  hasIso14001                 Boolean? @map("has_iso14001")
-  hasCpRecp                   Boolean? @map("has_cp_recp")
-  hasPeriodicMonitoring       Boolean? @map("has_periodic_monitoring")
-  monitoringFrequencyPerMonth Int?     @map("monitoring_frequency_per_month")
-  monitoringParameters        String?  @map("monitoring_parameters")
-  monitoringConnectedToZone   Boolean? @map("monitoring_connected_to_zone")
-  createdAt                   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt                   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  reportId                  Int      @id @map("report_id")
+  hasEia                    Boolean? @map("has_eia")
+  hasEnvPermit              Boolean? @map("has_env_permit")
+  hasIso14001               Boolean? @map("has_iso14001")
+  hasCpRecp                 Boolean? @map("has_cp_recp")
+  hasPeriodicMonitoring     Boolean? @map("has_periodic_monitoring")
+  /// Số tháng giữa hai lần quan trắc (3, 4, 6, 12 hoặc số DN tự nhập).
+  monitoringIntervalMonths  Int?     @map("monitoring_interval_months")
+  monitoringParameters      String?  @map("monitoring_parameters")
+  monitoringConnectedToZone Boolean? @map("monitoring_connected_to_zone")
+  createdAt                 DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                 DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
 
@@ -449,7 +485,8 @@ model EcoReadiness {
 model WastewaterReuse {
   reportId                   Int      @id @map("report_id")
   desiredReuseVolumeM3PerDay Decimal? @map("desired_reuse_volume_m3_per_day") @db.Decimal(18, 4)
-  reusePurpose               String?  @map("reuse_purpose")
+  /// Mã mục đích tái sử dụng; ô "Khác" lưu dạng "other:<nội dung>".
+  reusePurpose               String[] @default([]) @map("reuse_purpose")
   reuseQualityType           String?  @map("reuse_quality_type") @db.VarChar(100)
   reuseQualityTssMax         Decimal? @map("reuse_quality_tss_max") @db.Decimal(18, 4)
   reuseQualityBodMax         Decimal? @map("reuse_quality_bod_max") @db.Decimal(18, 4)
@@ -457,6 +494,8 @@ model WastewaterReuse {
   reuseQualityOtherParams    String?  @map("reuse_quality_other_params")
   maxAcceptableCostVndPerM3  Decimal? @map("max_acceptable_cost_vnd_per_m3") @db.Decimal(18, 2)
   pilotReadinessLevel        String?  @map("pilot_readiness_level") @db.VarChar(100)
+  /// Mã trở ngại tái sử dụng; ô "Khác" lưu dạng "other:<nội dung>".
+  barrierCodes               String[] @default([]) @map("barrier_codes")
   createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt                  DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -485,8 +524,8 @@ model ReportStatusHistory {
 model FuelUsage {
   id        Int      @id @default(autoincrement())
   reportId  Int      @map("report_id")
-  fuelType  String   @map("fuel_type") @db.VarChar(100)
-  coalType  String?  @map("coal_type") @db.VarChar(100)
+  /// Ô nhiên liệu bước 1: 'coal:<loại than>' | 'coal' | 'biomass' | 'lpg' | 'diesel' | 'other:<tên>'.
+  fuelName  String   @map("fuel_name") @db.VarChar(100)
   quantity  Decimal? @db.Decimal(18, 4)
   unit      String?  @db.VarChar(50)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -504,6 +543,8 @@ model Wastewater {
   wwtpCapacity     Decimal? @map("wwtp_capacity") @db.Decimal(18, 4)
   operatingCost    Decimal? @map("operating_cost") @db.Decimal(18, 2)
   connectionStatus String?  @map("connection_status") @db.VarChar(100)
+  /// false: DN không có nhu cầu tái sử dụng, không có dòng wastewater_reuse.
+  hasReuseDemand   Boolean? @map("has_reuse_demand")
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -526,6 +567,20 @@ model WastewaterStageAllocation {
   @@map("wastewater_stage_allocation")
 }
 
+model WastewaterTreatmentSystem {
+  id               Int      @id @default(autoincrement())
+  reportId         Int      @map("report_id")
+  systemName       String   @map("system_name") @db.VarChar(255)
+  capacityM3PerDay Decimal? @map("capacity_m3_per_day") @db.Decimal(18, 4)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@map("wastewater_treatment_systems")
+}
+
 model WastewaterParameter {
   id            Int      @id @default(autoincrement())
   reportId      Int      @map("report_id")
@@ -533,6 +588,7 @@ model WastewaterParameter {
   unit          String?  @db.VarChar(50)
   inputValue    Decimal? @map("input_value") @db.Decimal(18, 4)
   outputValue   Decimal? @map("output_value") @db.Decimal(18, 4)
+  note          String?  @db.VarChar(500)
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -542,21 +598,8 @@ model WastewaterParameter {
   @@map("wastewater_parameters")
 }
 
-model WastewaterReuseBarrier {
-  id        Int      @id @default(autoincrement())
-  reportId  Int      @map("report_id")
-  barrierId Int      @map("barrier_id")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
-
-  report  Report     @relation(fields: [reportId], references: [id], onDelete: Cascade)
-  barrier OptionList @relation("WastewaterReuseBarrierOption", fields: [barrierId], references: [id], onDelete: Restrict)
-
-  @@index([reportId])
-  @@index([barrierId])
-  @@map("wastewater_reuse_barriers")
-}
-
+/// Dùng chung cho bước 4 (lượng, lưu trữ CTR) và bước 5 (trao đổi phụ phẩm).
+/// Mỗi bước chỉ được update cột của bước mình, không ghi đè cả dòng.
 model SolidWaste {
   reportId               Int      @id @map("report_id")
   ordinaryWasteTons      Decimal? @map("ordinary_waste_tons") @db.Decimal(18, 4)
@@ -564,6 +607,14 @@ model SolidWaste {
   otherWasteTons         Decimal? @map("other_waste_tons") @db.Decimal(18, 4)
   storageArea            Decimal? @map("storage_area") @db.Decimal(18, 2)
   hasExchangedByproducts Boolean? @map("has_exchanged_byproducts")
+  /// Bước 5: mã rào cản trao đổi phụ phẩm; ô "Khác" lưu dạng "other:<nội dung>".
+  exchangeBarrierCodes   String[] @default([]) @map("exchange_barrier_codes")
+  /// Bước 5: "Làm rõ ý kiến đề xuất & Giải pháp tháo gỡ cụ thể".
+  barrierProposal        String?  @map("barrier_proposal")
+  /// Bước 5: mã tính năng nền tảng mong muốn; ô "Khác" lưu dạng "other:<nội dung>".
+  networkFeatureCodes    String[] @default([]) @map("network_feature_codes")
+  /// Bước 5: sẵn sàng chia sẻ công khai dữ liệu Cung - Cầu phụ phẩm.
+  sharePublicData        Boolean? @map("share_public_data")
   createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -592,6 +643,7 @@ model HazardousWasteRecyclable {
   id              Int      @id @default(autoincrement())
   reportId        Int      @map("report_id")
   wasteType       String   @map("waste_type") @db.VarChar(255)
+  /// kg/tháng
   quantity        Decimal? @db.Decimal(18, 4)
   treatmentMethod String?  @map("treatment_method") @db.VarChar(500)
   createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
@@ -609,8 +661,10 @@ model WasteCollection {
   wasteCategory   WasteCategory @map("waste_category")
   isCollected     Boolean?      @map("is_collected")
   collectorName   String?       @map("collector_name") @db.VarChar(300)
+  /// Không dùng ở báo cáo 6 bước; tần suất lưu dạng text trong frequency_period.
   frequencyCount  Int?          @map("frequency_count")
-  frequencyPeriod String?       @map("frequency_period") @db.VarChar(50)
+  /// Tần suất thu gom do DN tự nhập (ví dụ "Cách ngày (3 lần/tuần)").
+  frequencyPeriod String?       @map("frequency_period") @db.VarChar(255)
   createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -627,6 +681,7 @@ model WasteStorageEquipment {
   binType           String   @map("bin_type") @db.VarChar(100)
   ordinaryBinCount  Int      @default(0) @map("ordinary_bin_count")
   hazardousBinCount Int      @default(0) @map("hazardous_bin_count")
+  note              String?  @db.VarChar(500)
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -641,6 +696,7 @@ model ByproductExchange {
   reportId              Int      @map("report_id")
   partnerBusinessName   String   @map("partner_business_name") @db.VarChar(300)
   partnerProductionType String?  @map("partner_production_type") @db.VarChar(300)
+  /// Tấn
   quantity              Decimal? @db.Decimal(18, 4)
   frequency             String?  @db.VarChar(100)
   exchangeTypeId        Int?     @map("exchange_type_id")
@@ -669,37 +725,6 @@ model SecondaryMaterialNeed {
   @@map("secondary_material_needs")
 }
 
-model ExchangeBarrier {
-  id                Int      @id @default(autoincrement())
-  reportId          Int      @map("report_id")
-  barrierId         Int      @map("barrier_id")
-  clarificationNote String?  @map("clarification_note")
-  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
-
-  report  Report     @relation(fields: [reportId], references: [id], onDelete: Cascade)
-  barrier OptionList @relation("ExchangeBarrierOption", fields: [barrierId], references: [id], onDelete: Restrict)
-
-  @@index([reportId])
-  @@index([barrierId])
-  @@map("exchange_barriers")
-}
-
-model DesiredNetworkFeature {
-  id        Int      @id @default(autoincrement())
-  reportId  Int      @map("report_id")
-  featureId Int      @map("feature_id")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
-
-  report  Report     @relation(fields: [reportId], references: [id], onDelete: Cascade)
-  feature OptionList @relation("DesiredNetworkFeatureOption", fields: [featureId], references: [id], onDelete: Restrict)
-
-  @@index([reportId])
-  @@index([featureId])
-  @@map("desired_network_features")
-}
-
 model AirEmissions {
   reportId                        Int      @id @map("report_id")
   hasEmission                     Boolean? @map("has_emission")
@@ -709,29 +734,19 @@ model AirEmissions {
   treatmentEfficiencyPercent      Decimal? @map("treatment_efficiency_percent") @db.Decimal(5, 2)
   operatingCostMillionVndPerMonth Decimal? @map("operating_cost_million_vnd_per_month") @db.Decimal(18, 2)
   hasGhgCalculation               Boolean? @map("has_ghg_calculation")
+  /// tCO2e/năm
   co2Emission                     Decimal? @map("co2_emission") @db.Decimal(18, 4)
   reductionPotentialPercent       Decimal? @map("reduction_potential_percent") @db.Decimal(5, 2)
+  /// Mã nguồn phát sinh khí thải; ô "Khác" lưu dạng "other:<nội dung>".
+  sourceCodes                     String[] @default([]) @map("source_codes")
+  /// Mã giải pháp giảm thiểu; ô "Khác" lưu dạng "other:<nội dung>"; "none" không đi cùng mã khác.
+  measureCodes                    String[] @default([]) @map("measure_codes")
   createdAt                       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt                       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
 
   @@map("air_emissions")
-}
-
-model AirEmissionSource {
-  id        Int      @id @default(autoincrement())
-  reportId  Int      @map("report_id")
-  sourceId  Int      @map("source_id")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
-
-  report Report     @relation(fields: [reportId], references: [id], onDelete: Cascade)
-  source OptionList @relation("AirEmissionSourceOption", fields: [sourceId], references: [id], onDelete: Restrict)
-
-  @@index([reportId])
-  @@index([sourceId])
-  @@map("air_emission_sources")
 }
 
 model AirEmissionParameter {
@@ -746,21 +761,6 @@ model AirEmissionParameter {
 
   @@index([reportId])
   @@map("air_emission_parameters")
-}
-
-model EmissionReductionMeasure {
-  id        Int      @id @default(autoincrement())
-  reportId  Int      @map("report_id")
-  measureId Int      @map("measure_id")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
-
-  report  Report     @relation(fields: [reportId], references: [id], onDelete: Cascade)
-  measure OptionList @relation("EmissionReductionMeasureOption", fields: [measureId], references: [id], onDelete: Restrict)
-
-  @@index([reportId])
-  @@index([measureId])
-  @@map("emission_reduction_measures")
 }
 
 model ReportFile {
