@@ -395,7 +395,7 @@ model ReportStepProgress {
   status        ReportStepStatus
   draftData     Json?            @map("draft_data")
   completedAt   DateTime?        @map("completed_at") @db.Timestamptz(3)
-  completedById Int?             @map("completed_by")
+  completedById Int?             @map("completed_by_id")
   createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt     DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 

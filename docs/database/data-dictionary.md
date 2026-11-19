@@ -332,21 +332,21 @@ Lịch sử chuyển trạng thái của báo cáo, phục vụ audit và hiển
 Trạng thái từng bước của báo cáo 6 bước; nguồn dữ liệu chuẩn cho thanh tiến trình,
 lưu nháp và kiểm tra trước khi nộp.
 
-| Tên cột (EN)   | Kiểu dữ liệu     | Ràng buộc                   | Mô tả (VN)                                                      |
-| :------------- | :--------------- | :-------------------------- | :-------------------------------------------------------------- |
-| `id`           | `serial`         | PK                          | Khóa chính tự tăng                                              |
-| `report_id`    | `int`            | FK → `reports.id`, NOT NULL | Thuộc báo cáo nào (`ON DELETE CASCADE`)                         |
-| `step_key`     | `enum`           | NOT NULL                    | Mã bước (xem bên dưới)                                          |
-| `status`       | `enum`           | NOT NULL                    | `draft` \| `completed`                                          |
-| `draft_data`   | `jsonb`          | NULL                        | Dữ liệu nháp (cùng shape body API của bước); chỉ có khi `draft` |
-| `completed_at` | `timestamptz(3)` | NULL                        | Thời điểm hoàn thành gần nhất                                   |
-| `completed_by` | `int`            | FK → `users.id`, NULL       | Người hoàn thành (`ON DELETE SET NULL`)                         |
-| `created_at`   | `timestamptz(3)` | NOT NULL, DEFAULT now()     | Thời điểm tạo                                                   |
-| `updated_at`   | `timestamptz(3)` | NOT NULL                    | Thời điểm cập nhật                                              |
+| Tên cột (EN)      | Kiểu dữ liệu     | Ràng buộc                   | Mô tả (VN)                                                      |
+| :---------------- | :--------------- | :-------------------------- | :-------------------------------------------------------------- |
+| `id`              | `serial`         | PK                          | Khóa chính tự tăng                                              |
+| `report_id`       | `int`            | FK → `reports.id`, NOT NULL | Thuộc báo cáo nào (`ON DELETE CASCADE`)                         |
+| `step_key`        | `enum`           | NOT NULL                    | Mã bước (xem bên dưới)                                          |
+| `status`          | `enum`           | NOT NULL                    | `draft` \| `completed`                                          |
+| `draft_data`      | `jsonb`          | NULL                        | Dữ liệu nháp (cùng shape body API của bước); chỉ có khi `draft` |
+| `completed_at`    | `timestamptz(3)` | NULL                        | Thời điểm hoàn thành gần nhất                                   |
+| `completed_by_id` | `int`            | FK → `users.id`, NULL       | Người hoàn thành (`ON DELETE SET NULL`)                         |
+| `created_at`      | `timestamptz(3)` | NOT NULL, DEFAULT now()     | Thời điểm tạo                                                   |
+| `updated_at`      | `timestamptz(3)` | NOT NULL                    | Thời điểm cập nhật                                              |
 
 - `step_key`: `general_production` | `environment_eco_industrial` | `wastewater_reuse`
   | `solid_waste` | `byproduct_exchange` | `emissions`.
-- Ràng buộc: `UNIQUE(report_id, step_key)`; index `completed_by`.
+- Ràng buộc: `UNIQUE(report_id, step_key)`; index `completed_by_id`.
 - CHECK `report_step_progress_state_chk`: `draft` ⇒ có `draft_data`; `completed` ⇒
   `draft_data IS NULL` và có `completed_at`.
 - Bước chưa làm thì không có dòng. Trạng thái chỉ đi một chiều: (chưa có) → `draft`

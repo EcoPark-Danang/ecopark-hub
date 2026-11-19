@@ -228,7 +228,7 @@ CREATE TABLE "report_step_progress" (
     "status" "report_step_status" NOT NULL,
     "draft_data" JSONB,
     "completed_at" TIMESTAMPTZ(3),
-    "completed_by" INTEGER,
+    "completed_by_id" INTEGER,
     "created_at" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ(3) NOT NULL,
 
@@ -242,8 +242,8 @@ CREATE TABLE "report_step_progress" (
 
 CREATE UNIQUE INDEX "report_step_progress_report_id_step_key_key" ON "report_step_progress"("report_id", "step_key");
 
-CREATE INDEX "report_step_progress_completed_by_idx" ON "report_step_progress"("completed_by");
+CREATE INDEX "report_step_progress_completed_by_id_idx" ON "report_step_progress"("completed_by_id");
 
 ALTER TABLE "report_step_progress" ADD CONSTRAINT "report_step_progress_report_id_fkey" FOREIGN KEY ("report_id") REFERENCES "reports"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
-ALTER TABLE "report_step_progress" ADD CONSTRAINT "report_step_progress_completed_by_fkey" FOREIGN KEY ("completed_by") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "report_step_progress" ADD CONSTRAINT "report_step_progress_completed_by_id_fkey" FOREIGN KEY ("completed_by_id") REFERENCES "users"("id") ON DELETE SET NULL ON UPDATE CASCADE;

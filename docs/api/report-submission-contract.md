@@ -337,7 +337,7 @@ In one transaction the server:
    and re-inserted; 1–1 tables are upserted, touching only the step's own
    columns);
 3. sets `report_step_progress` to `status = completed`, `draft_data = null`,
-   `completed_at = now()`, `completed_by = <user>`;
+   `completed_at = now()`, `completed_by_id = <user>`;
 4. increments the report `version` and writes the audit record.
 
 This endpoint is also how a user edits an already completed step: the step

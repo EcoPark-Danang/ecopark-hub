@@ -260,7 +260,7 @@ failed failed
     ReportStepStatus status 
     Json draft_data "❓"
     DateTime completed_at "❓"
-    Int completed_by "❓"
+    Int completed_by_id "❓"
     DateTime created_at 
     DateTime updated_at 
     }
