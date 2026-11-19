@@ -3,6 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, FormProvider, useForm } from 'react-hook-form';
 
+import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -24,6 +25,7 @@ import {
   ReportFieldStack,
   ReportInfoAlert,
   ReportSection,
+  ReportUnitInput,
 } from './ReportFormPrimitives';
 import { ReportFormShell } from './ReportFormShell';
 import { ReportNumberField } from './ReportNumberField';
@@ -51,12 +53,14 @@ const DEFAULT_VALUES: Step1GeneralProductionValues = {
   gridElectricityMonthly: 0,
   renewableElectricityMonthly: undefined,
   boilerCapacity: undefined,
+  coalType: '',
   coalMonthly: undefined,
   biomassMonthly: undefined,
   lpgMonthly: undefined,
   dieselMonthly: undefined,
   otherFuelName: '',
   otherFuelMonthly: undefined,
+  otherFuelUnit: '',
   electricityCostMonthly: 0,
   fuelCostMonthly: undefined,
   recycledRevenueMonthly: undefined,
@@ -238,17 +242,17 @@ export function Step1GeneralProduction() {
 
           <ReportSection title="4. Nước & Điện năng sử dụng (TB/tháng)">
             <div className="grid gap-4 sm:grid-cols-2">
+              <ReportNumberField<Step1GeneralProductionValues>
+                label="Nước sạch"
+                name="cleanWaterMonthly"
+                required
+                unit="m³/tháng"
+              />
               <ReportTextField<Step1GeneralProductionValues>
                 label="Nguồn nước"
                 name="cleanWaterSource"
                 placeholder="Nguồn nước (vd: Thủy cục KCN)"
                 required
-              />
-              <ReportNumberField<Step1GeneralProductionValues>
-                label="Nước sạch sử dụng"
-                name="cleanWaterMonthly"
-                required
-                unit="m³/tháng"
               />
               <ReportNumberField<Step1GeneralProductionValues>
                 label="Điện lưới quốc gia (EVN)"
@@ -269,13 +273,36 @@ export function Step1GeneralProduction() {
             </div>
           </ReportSection>
 
-          <ReportSection title="5. Nhiên liệu đốt trực tiếp (TB/tháng)">
+          <ReportSection title="5. Loại nhiên liệu sử dụng/tháng">
             <div className="grid gap-4 sm:grid-cols-2">
-              <ReportNumberField<Step1GeneralProductionValues>
-                label="Than đá"
-                name="coalMonthly"
-                unit="tấn/tháng"
-              />
+              <ReportFieldStack>
+                <ReportFieldLabel htmlFor="report-coalType">
+                  Than
+                </ReportFieldLabel>
+                <div className="grid grid-cols-[2fr_3fr] gap-2">
+                  <Input
+                    aria-label="Loại than"
+                    id="report-coalType"
+                    placeholder="Loại than"
+                    {...form.register('coalType')}
+                  />
+                  <ReportUnitInput
+                    aria-invalid={Boolean(form.formState.errors.coalMonthly)}
+                    aria-label="Khối lượng than"
+                    id="report-coalMonthly"
+                    placeholder="0"
+                    type="number"
+                    unit="tấn/tháng"
+                    {...form.register('coalMonthly', {
+                      setValueAs: (value: string) =>
+                        value === '' ? undefined : Number(value),
+                    })}
+                  />
+                </div>
+                <ReportFieldError
+                  message={form.formState.errors.coalMonthly?.message}
+                />
+              </ReportFieldStack>
               <ReportNumberField<Step1GeneralProductionValues>
                 label="Sinh khối (Viên nén/Trấu)"
                 name="biomassMonthly"
@@ -291,25 +318,43 @@ export function Step1GeneralProduction() {
                 name="dieselMonthly"
                 unit="lít/tháng"
               />
-            </div>
-            <div className="grid gap-2 sm:grid-cols-3">
-              <ReportFieldStack>
-                <ReportFieldLabel htmlFor="report-otherFuelName">
-                  Nhiên liệu khác (nếu có)
-                </ReportFieldLabel>
-                <input
-                  className="h-10 w-full rounded-md border border-input bg-background px-3.5 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                  id="report-otherFuelName"
-                  placeholder="Tên nhiên liệu"
-                  {...form.register('otherFuelName')}
-                />
-              </ReportFieldStack>
               <div className="sm:col-span-2">
-                <ReportNumberField<Step1GeneralProductionValues>
-                  label="Số lượng tiêu thụ"
-                  name="otherFuelMonthly"
-                  unit="đơn vị/tháng"
-                />
+                <ReportFieldStack>
+                  <ReportFieldLabel htmlFor="report-otherFuelName">
+                    Nhiên liệu khác (nếu có)
+                  </ReportFieldLabel>
+                  <div className="grid gap-2 sm:grid-cols-[3fr_2fr_2fr]">
+                    <Input
+                      aria-label="Tên nhiên liệu khác"
+                      id="report-otherFuelName"
+                      placeholder="Tên nhiên liệu"
+                      {...form.register('otherFuelName')}
+                    />
+                    <Input
+                      aria-invalid={Boolean(
+                        form.formState.errors.otherFuelMonthly,
+                      )}
+                      aria-label="Khối lượng nhiên liệu khác mỗi tháng"
+                      id="report-otherFuelMonthly"
+                      placeholder="Khối lượng"
+                      type="number"
+                      {...form.register('otherFuelMonthly', {
+                        setValueAs: (value: string) =>
+                          value === '' ? undefined : Number(value),
+                      })}
+                    />
+                    <ReportUnitInput
+                      aria-label="Đơn vị nhiên liệu khác"
+                      id="report-otherFuelUnit"
+                      placeholder="Đơn vị"
+                      unit="/tháng"
+                      {...form.register('otherFuelUnit')}
+                    />
+                  </div>
+                  <ReportFieldError
+                    message={form.formState.errors.otherFuelMonthly?.message}
+                  />
+                </ReportFieldStack>
               </div>
             </div>
           </ReportSection>
