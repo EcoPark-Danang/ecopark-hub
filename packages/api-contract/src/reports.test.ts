@@ -40,6 +40,7 @@ describe('report submission contract', () => {
       'REPORT_EDIT_CONFLICT',
       'REPORT_IMMUTABLE',
       'STEP_ORDER_CONFLICT',
+      'STEP_ALREADY_COMPLETED',
       'REPORT_NOT_READY',
       'REPORT_STATUS_INVALID',
       'PERIOD_NOT_ELIGIBLE',
