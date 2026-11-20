@@ -1,0 +1,104 @@
+import type { ReportReviewDetail } from '../types';
+
+/**
+ * Sample review data mirroring the Figma design (node 172:789).
+ *
+ * `GET /api/reports/:reportId` still returns placeholder `sections`, so the
+ * review screen renders this view model until the step readers land.
+ */
+export function createSampleReportReview(reportId: number): ReportReviewDetail {
+  return {
+    id: reportId,
+    code: `BC-2026-Q4-${String(reportId).padStart(4, '0')}`,
+    statusLabel: 'Chờ thẩm định',
+    periodLabel: 'Đợt định kỳ Q4/2026',
+    businessName: 'Công ty Cổ phần Thép Dana-Ý',
+    zoneLabel: 'Hòa Khánh, Đà Nẵng',
+    submitterLabel: 'Nguyễn Văn An · HSE',
+    submittedAt: '2026-11-08T16:40:00+07:00',
+    stepUpdatedAt: {
+      'general-production': '2026-11-08T16:40:00+07:00',
+    },
+    exceedances: [
+      {
+        id: 'cod',
+        label: 'COD (+18%)',
+        stepKey: 'wastewater-reuse',
+        severity: 'critical',
+      },
+      {
+        id: 'total-nitrogen',
+        label: 'T-N (+12%)',
+        stepKey: 'wastewater-reuse',
+        severity: 'critical',
+      },
+      {
+        id: 'treatment-sludge',
+        label: 'Bùn thải HTXL',
+        stepKey: 'solid-waste',
+        severity: 'warning',
+      },
+    ],
+    stepNotes: {
+      'general-production': [
+        {
+          id: 'note-solar-invoice',
+          content:
+            'Đề nghị bổ sung hoá đơn điện mặt trời để đối chiếu 12.000 kWh.',
+          createdAt: '2026-11-14T09:12:00+07:00',
+        },
+      ],
+    },
+    steps: {
+      'general-production': {
+        business: {
+          name: 'Công ty Cổ phần Thép Dana-Ý',
+          taxCode: '0400123456',
+          zoneName: 'KCN Hòa Khánh, TP. Đà Nẵng',
+          address:
+            'Đường số 9, KCN Hòa Khánh, P. Hòa Khánh Bắc, Q. Liên Chiểu, TP. Đà Nẵng',
+        },
+        reporter: {
+          name: 'Nguyễn Văn An',
+          title: 'Trưởng phòng HSE & Kỹ thuật Môi trường',
+          phone: '0905 123 456',
+        },
+        production: {
+          sector: 'Luyện cán thép & Sản phẩm sau thép',
+          totalEmployees: 850,
+          fullTimeWorkers: 790,
+          seasonalWorkers: 45,
+          otherWorkers: 15,
+          materials: [
+            { name: 'Phôi thép SP20', quantity: 28500, unit: 'tấn/tháng' },
+            {
+              name: 'Hợp kim Silico Mangan',
+              quantity: 210,
+              unit: 'tấn/tháng',
+            },
+            { name: 'Oxy hóa lỏng', quantity: 12000, unit: 'm³' },
+          ],
+          plantCapacity: { quantity: 350000, unit: 'tấn/năm' },
+          operatingRatePercent: 88.5,
+        },
+        resources: {
+          gridElectricityKwhPerMonth: 3450200,
+          rooftopSolarKwp: 1250,
+          cleanWaterM3PerMonth: 18400,
+          boilerCapacityTonPerHour: 65,
+        },
+        fuels: {
+          coalTonPerMonth: 0,
+          biomassTonPerMonth: 480,
+          lpgKgPerMonth: 0,
+          oilLitrePerMonth: 12000,
+        },
+        costs: {
+          electricityMillionVndPerMonth: 7450,
+          fuelMillionVndPerMonth: 3200,
+          byproductRevenueMillionVndPerYear: 1820,
+        },
+      },
+    },
+  };
+}
