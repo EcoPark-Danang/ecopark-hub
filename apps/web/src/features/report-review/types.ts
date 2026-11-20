@@ -63,6 +63,59 @@ export type ReviewStep1GeneralProductionData = {
   };
 };
 
+export type ReviewMonitoringFrequency = '3m' | '6m' | '12m' | 'other';
+
+export type ReviewLeadershipInterest = 'high' | 'medium' | 'low';
+
+export type ReviewSupportNeed = 'finance' | 'technology' | 'policy';
+
+export type ReviewAttachment = {
+  name: string;
+  url: string | null;
+};
+
+/**
+ * Step 2 view model. Core fields follow
+ * `docs/api/contracts/report-step-2-environment-eco-industrial.md`; the
+ * reference/note fields are reviewer-only details shown when available.
+ * `null` booleans mean the business has not answered the question.
+ */
+export type ReviewStep2EnvironmentEcoIndustrialData = {
+  legal: {
+    hasEia: boolean | null;
+    /** e.g. `QĐ 2145 (2019)` */
+    eiaReference: string | null;
+    hasEnvPermit: boolean | null;
+    /** e.g. `112/GPMT (2024)` */
+    envPermitReference: string | null;
+    envPermitFile: ReviewAttachment | null;
+  };
+  certifications: {
+    hasIso14001: boolean | null;
+    iso14001Year: number | null;
+    iso14001ValidUntil: string | null;
+    hasCleanProduction: boolean | null;
+  };
+  monitoring: {
+    isPeriodic: boolean | null;
+    frequency: ReviewMonitoringFrequency | null;
+    /** Free text from the business, comma separated (e.g. `pH, TSS, COD`). */
+    parameters: string | null;
+    parametersNote: string | null;
+    connectedToZone: boolean | null;
+    connectionNote: string | null;
+  };
+  ecoAwareness: {
+    knowsEcoIndustrialPark: boolean | null;
+    leadershipInterest: ReviewLeadershipInterest | null;
+  };
+  readiness: {
+    willingToJoin: boolean | null;
+    reasonNotWilling: string | null;
+    supportNeeds: ReviewSupportNeed[];
+  };
+};
+
 export type ReportReviewDetail = {
   id: number;
   code: string;
@@ -77,6 +130,7 @@ export type ReportReviewDetail = {
   stepNotes: Partial<Record<ReportStepKey, ReviewStepNote[]>>;
   steps: {
     'general-production': ReviewStep1GeneralProductionData;
+    'environment-eco-industrial': ReviewStep2EnvironmentEcoIndustrialData;
   };
 };
 

@@ -18,6 +18,7 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
     submittedAt: '2026-11-08T16:40:00+07:00',
     stepUpdatedAt: {
       'general-production': '2026-11-08T16:40:00+07:00',
+      'environment-eco-industrial': '2026-11-08T16:40:00+07:00',
     },
     exceedances: [
       {
@@ -97,6 +98,41 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
           electricityMillionVndPerMonth: 7450,
           fuelMillionVndPerMonth: 3200,
           byproductRevenueMillionVndPerYear: 1820,
+        },
+      },
+      'environment-eco-industrial': {
+        legal: {
+          hasEia: true,
+          eiaReference: 'QĐ 2145 (2019)',
+          hasEnvPermit: true,
+          envPermitReference: '112/GPMT (2024)',
+          envPermitFile: {
+            name: 'Quyết_định_phê_duyệt_GPMT_2024.pdf',
+            url: null,
+          },
+        },
+        certifications: {
+          hasIso14001: true,
+          iso14001Year: 2025,
+          iso14001ValidUntil: '2027-12-15T00:00:00+07:00',
+          hasCleanProduction: false,
+        },
+        monitoring: {
+          isPeriodic: true,
+          frequency: '3m',
+          parameters: 'pH, TSS, BOD, COD, Bụi, CO, SO2',
+          parametersNote: 'Thực hiện đầy đủ theo đợt Q4',
+          connectedToZone: false,
+          connectionNote: 'Dùng SCADA nội bộ cơ sở',
+        },
+        ecoAwareness: {
+          knowsEcoIndustrialPark: true,
+          leadershipInterest: 'medium',
+        },
+        readiness: {
+          willingToJoin: true,
+          reasonNotWilling: null,
+          supportNeeds: ['finance', 'technology', 'policy'],
         },
       },
     },
