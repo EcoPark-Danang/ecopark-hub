@@ -51,6 +51,8 @@ is active and not deleted.
 | Businesses      | `PATCH /businesses/:id`           | Yes  | `admin`, `data_entry`                        |
 | Businesses      | `DELETE /businesses/:id`          | Yes  | `admin`                                      |
 | Businesses      | `POST /businesses/:id/invitation` | Yes  | `admin`                                      |
+| Reports         | `GET /reports/setup`              | Yes  | `business`, `data_entry`, `officer`          |
+| Reports         | `POST /reports/drafts`            | Yes  | `business`, `data_entry`, `officer`          |
 | Users           | `GET /users`                      | Yes  | `admin`                                      |
 | Users           | `POST /users`                     | Yes  | `admin`                                      |
 | Users           | `PATCH /users/:id`                | Yes  | `admin`                                      |

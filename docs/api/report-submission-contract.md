@@ -123,7 +123,7 @@ type ReportStepKey =
   | 'byproduct-exchange'
   | 'emissions';
 
-type ReportStepStatus = 'not_started' | 'in_progress' | 'completed';
+type ReportStepStatus = 'draft' | 'completed';
 type ReportStatus =
   'draft' | 'under_review' | 'approved' | 'rejected' | 'overdue';
 ```
@@ -144,19 +144,21 @@ The server is the source of truth for progress and completion. The database
 may use safe internal enum names, but public responses and `:stepKey` paths
 use these FE-compatible values.
 
-Progress is persisted in `report_step_progress` (one row per report and step).
-The public step status is derived from it:
+Progress is persisted as six rows per report in `report_step_progress`. The API
+returns the persisted step status directly:
 
-| `report_step_progress` | Public `ReportStepStatus` |
-| ---------------------- | ------------------------- |
-| no row                 | `not_started`             |
-| `status = draft`       | `in_progress`             |
-| `status = completed`   | `completed`               |
+| `report_step_progress` | Public `ReportStepStatus` | Meaning                                                    |
+| ---------------------- | ------------------------- | ---------------------------------------------------------- |
+| `status = draft`       | `draft`                   | Untouched or saved draft; inspect `draft_data` when needed |
+| `status = completed`   | `completed`               | Completed step                                             |
 
-A step only moves forward: `not_started` → `in_progress` → `completed`, or
-`not_started` → `completed` directly. A completed step never returns to
-`in_progress`. `currentStep` is the first step that is not `completed`
-(`emissions` when all six are completed). `completedSteps` lists the completed
+Use `Prisma.DbNull` to explicitly clear `draftData` in a Prisma write. The
+database excludes the JSON literal `null`, so a SQL `NULL` value always
+represents an untouched draft when the row has status `draft`.
+
+A step only moves forward: `draft` → `completed`. A completed step never
+returns to `draft`. `currentStep` is the first step that is not `completed`
+(`null` when all six are completed). `completedSteps` lists the completed
 steps in UI order.
 
 ## 4. Endpoint contracts
@@ -168,9 +170,10 @@ GET /api/reports/setup?businessId=<integer>
 ```
 
 `businessId` is optional for a business user and required for
-`data_entry`/`officer` when the UI needs business-specific periods. This is
-the endpoint used by the Step 0 screen shown before the six form steps: the
-screen with the “Doanh nghiệp” and “Kỳ báo cáo” dropdowns.
+`data_entry`/`officer` when the UI needs business-specific periods. Staff
+requests without `businessId` return the business options and `periods: []`.
+The Step 0 screen calls this endpoint for the “Doanh nghiệp” and “Kỳ báo cáo”
+dropdowns before the six form steps.
 
 Response:
 
@@ -195,10 +198,12 @@ Response:
 }
 ```
 
-`period.status` is derived server-side: `upcoming`, `open`, `closed`, or
-`archived`. `archived` requires persisted `archivedAt`; it must not be
-invented from dates alone. `submissionDeadline` is distinct from `endDate`:
-the former controls submission, the latter describes the measured period.
+`period.status` is derived server-side and can be `upcoming`, `open`,
+`closed`, `archived`, or `configuration_required`. An archived period has a
+persisted `archivedAt`. A period with a null `submissionDeadline` is excluded
+from selectable options. An unarchived period in that case has status
+`configuration_required`. `submissionDeadline` controls submission.
+`endDate` describes the measured period.
 
 If a report already exists, `report` contains:
 
@@ -231,8 +236,9 @@ Request:
 The operation is idempotent for `(businessId, periodId)`:
 
 - if a draft or rejected report exists, return its summary for resume;
-- if no report exists, create one with status `draft`, the first step as
-  current, and empty step progress;
+- if no report exists, create one with status `draft`, `version: 1`, the first
+  step as current, and six `draft` progress rows with SQL `NULL` in
+  `draft_data`. The public summary has `completedSteps: []`;
 - if an `under_review`, approved, or overdue report exists, do not create a
   duplicate and return the documented read-only/immutable error.
 
@@ -255,16 +261,15 @@ type; FE should hydrate the form from this response when resuming.
 `sections[stepKey]` is read from a different source depending on the step
 status:
 
-| Step status   | `sections[stepKey]`                                                 |
-| ------------- | ------------------------------------------------------------------- |
-| `not_started` | `null`                                                              |
-| `in_progress` | The last draft exactly as saved (`report_step_progress.draft_data`) |
-| `completed`   | Built from the normalized step tables (section 6)                   |
+| Step status | `sections[stepKey]`                                                                           |
+| ----------- | --------------------------------------------------------------------------------------------- |
+| `draft`     | The last draft exactly as saved (`report_step_progress.draft_data`), or `null` when untouched |
+| `completed` | Built from the normalized step tables (section 6)                                             |
 
 A draft may be incomplete, so FE must fill defaults for any missing field when
 hydrating. If a stored draft no longer parses against the current step schema
 (for example after a contract change), the server returns `null` for that
-section, keeps the status `in_progress`, and adds the step key to
+section, keeps the status `draft`, and adds the step key to
 `meta.discardedDrafts`. The server must not return `500` for this case.
 
 ### 4.4 Save a step draft
@@ -285,7 +290,7 @@ Request shape:
 
 This saves a draft of the selected step. It is allowed only while the report
 is editable (`draft` or `rejected`, or an admin-reopened report), and only while
-the step is `not_started` or `in_progress`.
+the step is `draft`.
 
 - `data` is the **whole current form state** of the step, not a diff. The
   server replaces the previous draft; it never merges drafts.
@@ -299,7 +304,7 @@ the step is `not_started` or `in_progress`.
 - Request bodies above 256 KB are rejected with `VALIDATION_ERROR`.
 
 Response returns the updated `ReportDetail`, including incremented `version`
-and step status `in_progress`.
+and step status `draft`.
 
 Errors:
 
@@ -465,7 +470,7 @@ type ReportDetail = {
   periodId: number;
   status: ReportStatus;
   version: number;
-  currentStep: ReportStepKey;
+  currentStep: ReportStepKey | null;
   completedSteps: ReportStepKey[];
   progress: Record<
     ReportStepKey,
@@ -496,7 +501,7 @@ type ReportDetail = {
   createdAt: string;
   updatedAt: string;
   submittedAt: string | null;
-  approvedAt: string | null;
+  reviewedAt: string | null;
 };
 ```
 
@@ -843,25 +848,26 @@ The database must add or confirm:
 | One `ReportStepProgress` row per report and step                | Done: `report_step_progress` (`draft` / `completed`, `draft_data` JSONB) |
 | `ReportStatusHistory` for status transitions and reopen reasons | Exists                                                                   |
 | `UNIQUE(business_id, period_id)` as the report identity rule    | Exists                                                                   |
-| `ReportPeriod.submissionDeadline`                               | **Missing**                                                              |
-| `ReportPeriod.archivedAt` and `archivedById`                    | **Missing**                                                              |
-| Report `version` for optimistic concurrency                     | **Missing**                                                              |
+| `ReportPeriod.submissionDeadline`                               | Nullable. Legacy periods require explicit configuration.                 |
+| `ReportPeriod.archivedAt` and `archivedById`                    | Nullable. Deleting the user clears the archive actor.                    |
+| Report `version` for optimistic concurrency                     | Defaults to `1`.                                                         |
 | Nullable business and period snapshots                          | **Missing**                                                              |
-| `approvedAt` (returned in `ReportDetail`)                       | **Missing** (`reviewed_at` exists)                                       |
-| Public `under_review` status                                    | **Decision needed**: persisted enum still has `submitted` (see 11.5)     |
+| `reviewedAt` (returned in `ReportDetail`)                       | Stored as `reviewed_at`.                                                 |
+| Public and persisted `under_review` status                      | The follow-up migration renames the enum label in reports and history.   |
 
-The missing items block the setup, drafts, submit, and reopen endpoints and
-the `If-Match` check; they need one more migration before the API work starts.
+Snapshot storage is a prerequisite for submit and reopen.
 
 Step data is persisted in two places by design:
 
-- `report_step_progress.draft_data` holds the draft of an `in_progress` step.
+- `report_step_progress.draft_data` holds the saved payload of a `draft` step;
+  it is null when the step has not received saved input yet.
   It is never read by statistics or review screens.
 - The normalized step tables hold the data of `completed` steps. They are the
   authoritative report data, and submit validates from them.
 
-A database CHECK constraint enforces that a `draft` row has `draft_data` and a
-`completed` row has no `draft_data` and has `completed_at`.
+A database CHECK constraint allows a `draft` row with SQL `NULL` or a
+non-null JSON payload. A `completed` row requires SQL `NULL` in
+`draft_data` and a `completed_at` timestamp.
 
 Every mutation that changes report data, status, progress, snapshot, history,
 or audit data must run through the repository-owned transaction. A failed
@@ -933,5 +939,4 @@ field is implemented. Until then the server uses the stated default.
 | 11.2 | Unit of step 3 `operatingCost` (VND/m³ or VND/tháng).                                                                                                                                   | Number in VND/tháng; FE shows the unit next to the input.                                                      |
 | 11.3 | `hazardousRows[]`, `equipment[]` (step 4) and `demandRows[]` (step 5) require at least one row, so a business without hazardous recyclables or material needs cannot complete the step. | Keep ≥ 1 as the FE does today; changing it only relaxes validation.                                            |
 | 11.4 | `exchangeType` codes (`commercial`, `free`, `freight_support`, `offset`) do not match the `exchange_type` seed (Mua bán / Miễn phí / Khác), and `option_lists` has no code column.      | Update the seed to the four UI labels and map code ↔ label in the API.                                         |
-| 11.5 | Public `under_review` vs persisted `submitted`.                                                                                                                                         | Map `submitted` ↔ `under_review` in the API; no enum migration.                                                |
 | 11.6 | Whether an admin reject should reopen individual steps for draft saving (a future `needs_revision` step status).                                                                        | Out of scope: a rejected report keeps its steps `completed`, which are edited through `/complete`.             |
