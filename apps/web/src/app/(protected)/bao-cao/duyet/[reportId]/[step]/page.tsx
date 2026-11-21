@@ -6,6 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import {
   ReviewStep1GeneralProduction,
   ReviewStep2EnvironmentEcoIndustrial,
+  ReviewStep3WastewaterReuse,
   ReviewStep5ByproductExchange,
   ReviewStep6Emissions,
   ReviewStep6EmissionsPreview,
@@ -48,6 +49,14 @@ export default function ReportReviewStepPage({
           return (
             <ReviewStep2EnvironmentEcoIndustrial
               data={detail.steps['environment-eco-industrial']}
+            />
+          );
+        }
+
+        if (reviewStep.key === 'wastewater-reuse') {
+          return (
+            <ReviewStep3WastewaterReuse
+              data={detail.steps['wastewater-reuse']}
             />
           );
         }

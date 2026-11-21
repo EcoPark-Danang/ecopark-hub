@@ -116,6 +116,78 @@ export type ReviewStep2EnvironmentEcoIndustrialData = {
   };
 };
 
+export type ReviewWastewaterConnection =
+  'direct_treatment_plant' | 'no_connection' | 'receiving_water';
+
+export type ReviewWaterReusePurpose =
+  | 'floor_cleaning'
+  | 'landscaping'
+  | 'cooling_tower'
+  | 'main_production'
+  | 'fire_water'
+  | 'other';
+
+export type ReviewWaterQualityType =
+  'pollutant_parameters' | 'industry_standard' | 'special';
+
+export type ReviewPilotReadiness =
+  'ready_now' | 'support_needed' | 'considering' | 'not_ready';
+
+export type ReviewWaterReuseBarrier =
+  'investment_cost' | 'quality_stability' | 'technology' | 'other';
+
+export type ReviewWastewaterParameter = {
+  parameter: string;
+  unit: string | null;
+  influent: number | null;
+  effluent: number | null;
+};
+
+export type ReviewMonitoringFile = {
+  id: number;
+  fileName: string;
+  sizeBytes: number | null;
+  /** Download/preview URL; not in the step 3 contract yet. */
+  url: string | null;
+};
+
+/**
+ * Step 3 view model, following
+ * `docs/api/contracts/report-step-3-wastewater-reuse.md`.
+ */
+export type ReviewStep3WastewaterReuseData = {
+  /** Reviewer-only label, e.g. `Q4/2026`. */
+  monitoringPeriodLabel: string | null;
+  wastewater: {
+    flowM3PerDay: number | null;
+    /** Free text with unit, e.g. `12,800 VNĐ/m³` (contract Q3). */
+    operatingCost: string | null;
+    connectionMode: ReviewWastewaterConnection | null;
+  };
+  stageAllocations: { stageName: string; percentage: number | null }[];
+  treatment: {
+    totalCapacityM3PerDay: number | null;
+    systems: { name: string; capacityM3PerDay: number | null }[];
+  };
+  pollutants: ReviewWastewaterParameter[];
+  monitoringFiles: ReviewMonitoringFile[];
+  reuse: {
+    desiredVolumeM3PerDay: number | null;
+    purposes: ReviewWaterReusePurpose[];
+    purposeOther: string | null;
+    qualityTypes: ReviewWaterQualityType[];
+    quality: {
+      pollutantParameters: string | null;
+      industryStandard: string | null;
+      special: string | null;
+    };
+    maxCostVndPerM3: number | null;
+    pilotReadiness: ReviewPilotReadiness | null;
+    barriers: ReviewWaterReuseBarrier[];
+    barrierOther: string | null;
+  };
+};
+
 export type ReviewExchangeFrequency =
   'weekly' | 'monthly' | 'per_batch' | 'irregular';
 
@@ -233,6 +305,7 @@ export type ReportReviewDetail = {
   steps: {
     'general-production': ReviewStep1GeneralProductionData;
     'environment-eco-industrial': ReviewStep2EnvironmentEcoIndustrialData;
+    'wastewater-reuse': ReviewStep3WastewaterReuseData;
     'byproduct-exchange': ReviewStep5ByproductExchangeData;
     emissions: ReviewStep6EmissionsData;
   };

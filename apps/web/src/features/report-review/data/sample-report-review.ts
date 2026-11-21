@@ -19,6 +19,7 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
     stepUpdatedAt: {
       'general-production': '2026-11-08T16:40:00+07:00',
       'environment-eco-industrial': '2026-11-08T16:40:00+07:00',
+      'wastewater-reuse': '2026-11-08T16:40:00+07:00',
       'byproduct-exchange': '2026-11-08T16:40:00+07:00',
       emissions: '2026-11-08T16:40:00+07:00',
     },
@@ -135,6 +136,98 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
           willingToJoin: true,
           reasonNotWilling: null,
           supportNeeds: ['finance', 'technology', 'policy'],
+        },
+      },
+      // Figma node 183:2052.
+      'wastewater-reuse': {
+        monitoringPeriodLabel: 'Q4/2026',
+        wastewater: {
+          flowM3PerDay: 280,
+          operatingCost: '12,800 VNĐ/m³',
+          connectionMode: 'direct_treatment_plant',
+        },
+        stageAllocations: [
+          { stageName: 'Làm mát', percentage: 45 },
+          { stageName: 'Tẩy rửa & súc bồn', percentage: 25 },
+          { stageName: 'Gia công mạ', percentage: 15 },
+          { stageName: 'Sinh hoạt', percentage: 15 },
+        ],
+        treatment: {
+          totalCapacityM3PerDay: 400,
+          systems: [
+            { name: 'Hệ 1', capacityM3PerDay: 150 },
+            { name: 'Hệ 2', capacityM3PerDay: 100 },
+            { name: 'Hệ 3', capacityM3PerDay: 100 },
+            { name: 'Hệ 4', capacityM3PerDay: 50 },
+          ],
+        },
+        pollutants: [
+          {
+            parameter: 'pH',
+            unit: null,
+            influent: 9.2,
+            effluent: 7.3,
+          },
+          {
+            parameter: 'TSS',
+            unit: 'mg/L',
+            influent: 285,
+            effluent: 32.5,
+          },
+          {
+            parameter: 'BOD',
+            unit: 'mg/L',
+            influent: 420,
+            effluent: 24,
+          },
+          {
+            parameter: 'COD',
+            unit: 'mg/L',
+            influent: 710,
+            effluent: 168,
+          },
+          {
+            parameter: 'N-NH₄',
+            unit: 'mg/L',
+            influent: 38.4,
+            effluent: 6.5,
+          },
+          {
+            parameter: 'T-N',
+            unit: 'mg/L',
+            influent: 54,
+            effluent: 44,
+          },
+          {
+            parameter: 'T-P',
+            unit: 'mg/L',
+            influent: 12.5,
+            effluent: 3.1,
+          },
+        ],
+        monitoringFiles: [
+          {
+            id: 901,
+            fileName: 'KQ_QuanTrac_Q4_2026.pdf',
+            sizeBytes: 3355443,
+            url: null,
+          },
+        ],
+        reuse: {
+          desiredVolumeM3PerDay: 180,
+          purposes: ['floor_cleaning', 'cooling_tower', 'landscaping'],
+          purposeOther: null,
+          qualityTypes: ['pollutant_parameters'],
+          quality: {
+            pollutantParameters:
+              'TSS ≤ 10 mg/L, BOD₅ ≤ 15 mg/L, COD ≤ 30 mg/L, pH 6.5 – 8.5, không mùi hóa chất (đáp ứng tương đương QCVN 40:2011/BTNMT Cột A)',
+            industryStandard: null,
+            special: null,
+          },
+          maxCostVndPerM3: 7500,
+          pilotReadiness: 'support_needed',
+          barriers: [],
+          barrierOther: null,
         },
       },
       // Figma node 185:4216.
