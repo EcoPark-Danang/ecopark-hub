@@ -6,6 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import {
   ReviewStep1GeneralProduction,
   ReviewStep2EnvironmentEcoIndustrial,
+  ReviewStep5ByproductExchange,
   ReviewStepPlaceholder,
   findReviewStepBySegment,
 } from '@/features/report-review';
@@ -45,6 +46,14 @@ export default function ReportReviewStepPage({
           return (
             <ReviewStep2EnvironmentEcoIndustrial
               data={detail.steps['environment-eco-industrial']}
+            />
+          );
+        }
+
+        if (reviewStep.key === 'byproduct-exchange') {
+          return (
+            <ReviewStep5ByproductExchange
+              data={detail.steps['byproduct-exchange']}
             />
           );
         }

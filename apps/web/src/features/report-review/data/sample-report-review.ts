@@ -19,6 +19,7 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
     stepUpdatedAt: {
       'general-production': '2026-11-08T16:40:00+07:00',
       'environment-eco-industrial': '2026-11-08T16:40:00+07:00',
+      'byproduct-exchange': '2026-11-08T16:40:00+07:00',
     },
     exceedances: [
       {
@@ -133,6 +134,68 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
           willingToJoin: true,
           reasonNotWilling: null,
           supportNeeds: ['finance', 'technology', 'policy'],
+        },
+      },
+      // Figma node 185:4216.
+      'byproduct-exchange': {
+        exchange: {
+          hasExchanged: true,
+          partners: [
+            {
+              businessName: 'Công ty TNHH Cơ Khí Hoà Khánh',
+              productionType: 'Gia công cơ khí chính xác',
+              byproduct: 'Vụn kim loại gia công cơ khí, phôi thép vụn',
+              volume: '14.5 tấn/tháng',
+              frequency: 'weekly',
+              exchangeType: 'commercial',
+            },
+            {
+              businessName: 'Xí nghiệp Bao Bì Carton Hải Vân',
+              productionType: 'Sản xuất bao bì carton sóng',
+              byproduct: 'Bìa carton, giấy bao gói phế liệu',
+              volume: '8.0 tấn/tháng',
+              frequency: 'monthly',
+              exchangeType: 'free',
+            },
+          ],
+        },
+        materialNeeds: [
+          {
+            materialType: 'Kim loại & phôi vụn (sắt, nhôm, đồng)',
+            purpose: 'Đúc phôi thô phục vụ tái luyện phôi cán',
+            requirement: null,
+          },
+          {
+            materialType: 'Dăm gỗ & mùn cưa khô',
+            purpose: 'Đốt lò hơi tầng sôi thay thế than cám',
+            requirement: null,
+          },
+          {
+            materialType: 'Hạt nhựa tái sinh (PP / HDPE)',
+            purpose: 'Phối trộn tạo màng film bọc bao gói',
+            requirement: null,
+          },
+          {
+            materialType: 'Giấy bìa carton phế liệu',
+            purpose: 'Tái nghiền bột giấy làm tấm lót công nghiệp',
+            requirement: null,
+          },
+          {
+            materialType: 'Dung môi sạch thu hồi / Rửa khuôn',
+            purpose: 'Chưng cất phân đoạn, tẩy rửa thiết bị dập',
+            requirement: null,
+          },
+        ],
+        barriers: {
+          codes: ['legal', 'quality', 'data'],
+          other: null,
+          proposal:
+            'Kính đề xuất Ban quản lý ban hành quy chế phân loại nội bộ, đơn giản hoá thủ tục vận chuyển phụ phẩm liên nhà máy trong nội bộ KCN Hòa Khánh, có hướng dẫn tiêu chuẩn kỹ thuật rõ ràng để thuận tiện trao đổi.',
+        },
+        network: {
+          sharePublicData: true,
+          features: ['matching', 'pricing', 'ghg'],
+          featureOther: null,
         },
       },
     },

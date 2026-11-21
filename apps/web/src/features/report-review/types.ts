@@ -116,6 +116,60 @@ export type ReviewStep2EnvironmentEcoIndustrialData = {
   };
 };
 
+export type ReviewExchangeFrequency =
+  'weekly' | 'monthly' | 'per_batch' | 'irregular';
+
+export type ReviewExchangeType =
+  'commercial' | 'free' | 'freight_support' | 'offset';
+
+export type ReviewExchangeBarrier =
+  'legal' | 'quality' | 'logistics' | 'data' | 'other';
+
+export type ReviewNetworkFeature =
+  'matching' | 'pricing' | 'ghg' | 'manifest' | 'other';
+
+export type ReviewExchangePartner = {
+  businessName: string;
+  productionType: string | null;
+  /**
+   * By-product / solid waste stream exchanged. Shown in the review design but
+   * not yet part of the step 5 contract.
+   */
+  byproduct: string | null;
+  /** Free text with unit, e.g. `14.5 tấn/tháng` (contract Q1). */
+  volume: string | null;
+  frequency: ReviewExchangeFrequency;
+  exchangeType: ReviewExchangeType;
+};
+
+export type ReviewMaterialNeed = {
+  materialType: string;
+  purpose: string | null;
+  requirement: string | null;
+};
+
+/**
+ * Step 5 view model, following
+ * `docs/api/contracts/report-step-5-byproduct-exchange.md`.
+ */
+export type ReviewStep5ByproductExchangeData = {
+  exchange: {
+    hasExchanged: boolean | null;
+    partners: ReviewExchangePartner[];
+  };
+  materialNeeds: ReviewMaterialNeed[];
+  barriers: {
+    codes: ReviewExchangeBarrier[];
+    other: string | null;
+    proposal: string | null;
+  };
+  network: {
+    sharePublicData: boolean | null;
+    features: ReviewNetworkFeature[];
+    featureOther: string | null;
+  };
+};
+
 export type ReportReviewDetail = {
   id: number;
   code: string;
@@ -131,6 +185,7 @@ export type ReportReviewDetail = {
   steps: {
     'general-production': ReviewStep1GeneralProductionData;
     'environment-eco-industrial': ReviewStep2EnvironmentEcoIndustrialData;
+    'byproduct-exchange': ReviewStep5ByproductExchangeData;
   };
 };
 
