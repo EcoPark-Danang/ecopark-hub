@@ -7,6 +7,8 @@ import {
   ReviewStep1GeneralProduction,
   ReviewStep2EnvironmentEcoIndustrial,
   ReviewStep5ByproductExchange,
+  ReviewStep6Emissions,
+  ReviewStep6EmissionsPreview,
   ReviewStepPlaceholder,
   findReviewStepBySegment,
 } from '@/features/report-review';
@@ -55,6 +57,15 @@ export default function ReportReviewStepPage({
             <ReviewStep5ByproductExchange
               data={detail.steps['byproduct-exchange']}
             />
+          );
+        }
+
+        if (reviewStep.key === 'emissions') {
+          // TEMPORARY: state preview panel for development only.
+          return process.env.NODE_ENV === 'production' ? (
+            <ReviewStep6Emissions data={detail.steps.emissions} />
+          ) : (
+            <ReviewStep6EmissionsPreview data={detail.steps.emissions} />
           );
         }
 

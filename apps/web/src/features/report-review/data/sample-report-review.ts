@@ -20,6 +20,7 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
       'general-production': '2026-11-08T16:40:00+07:00',
       'environment-eco-industrial': '2026-11-08T16:40:00+07:00',
       'byproduct-exchange': '2026-11-08T16:40:00+07:00',
+      emissions: '2026-11-08T16:40:00+07:00',
     },
     exceedances: [
       {
@@ -196,6 +197,58 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
           sharePublicData: true,
           features: ['matching', 'pricing', 'ghg'],
           featureOther: null,
+        },
+      },
+      emissions: {
+        emission: {
+          hasEmission: true,
+          sources: ['boiler', 'fuel_combustion', 'other'],
+          sourceOther: 'Dây chuyền nung phôi và cán thép',
+          flowRateNm3PerHour: 32500,
+        },
+        pollutants: [
+          { parameter: 'Bụi tổng (TSP)', concentration: 68.4, standard: 200 },
+          {
+            parameter: 'Lưu huỳnh đioxit (SO₂)',
+            concentration: 142,
+            standard: 500,
+          },
+          {
+            parameter: 'Nitơ oxit (NOx tính theo NO₂)',
+            concentration: 285.6,
+            standard: 850,
+          },
+          {
+            parameter: 'Cacbon monoxit (CO)',
+            concentration: 310.2,
+            standard: 1000,
+          },
+          {
+            parameter: 'Hợp chất hữu cơ dễ bay hơi (VOC tổng)',
+            concentration: 18.5,
+            standard: null,
+          },
+        ],
+        treatment: {
+          hasSystem: true,
+          technology: 'Xyclon lắng bụi + Tháp hấp thụ kiềm ướt',
+          efficiencyPercent: 88,
+          operatingCostMillionVndPerMonth: 38.5,
+        },
+        ghg: {
+          hasCalculation: true,
+          totalTco2e: 4120.5,
+        },
+        reduction: {
+          measures: [
+            'energy_saving',
+            'heat_reuse',
+            'renewable_energy',
+            'other',
+          ],
+          measureOther:
+            'Chuyển đổi một phần nhiên liệu lò hơi sang viên nén Biomass mùn cưa',
+          potentialPercent: 15.5,
         },
       },
     },

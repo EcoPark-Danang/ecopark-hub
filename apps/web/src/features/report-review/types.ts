@@ -170,6 +170,54 @@ export type ReviewStep5ByproductExchangeData = {
   };
 };
 
+export type ReviewEmissionSource =
+  'boiler' | 'fuel_combustion' | 'coating' | 'chemical' | 'other';
+
+export type ReviewReductionMeasure =
+  | 'energy_saving'
+  | 'heat_reuse'
+  | 'renewable_energy'
+  | 'gas_recovery'
+  | 'other'
+  | 'none';
+
+export type ReviewPollutant = {
+  parameter: string;
+  /** mg/Nm³ */
+  concentration: number | null;
+  /** QCVN 19 (Cột B) limit, mg/Nm³. */
+  standard: number | null;
+};
+
+/**
+ * Step 6 view model, following
+ * `docs/api/contracts/report-step-6-emissions.md`.
+ */
+export type ReviewStep6EmissionsData = {
+  emission: {
+    hasEmission: boolean | null;
+    sources: ReviewEmissionSource[];
+    sourceOther: string | null;
+    flowRateNm3PerHour: number | null;
+  };
+  pollutants: ReviewPollutant[];
+  treatment: {
+    hasSystem: boolean | null;
+    technology: string | null;
+    efficiencyPercent: number | null;
+    operatingCostMillionVndPerMonth: number | null;
+  };
+  ghg: {
+    hasCalculation: boolean | null;
+    totalTco2e: number | null;
+  };
+  reduction: {
+    measures: ReviewReductionMeasure[];
+    measureOther: string | null;
+    potentialPercent: number | null;
+  };
+};
+
 export type ReportReviewDetail = {
   id: number;
   code: string;
@@ -186,6 +234,7 @@ export type ReportReviewDetail = {
     'general-production': ReviewStep1GeneralProductionData;
     'environment-eco-industrial': ReviewStep2EnvironmentEcoIndustrialData;
     'byproduct-exchange': ReviewStep5ByproductExchangeData;
+    emissions: ReviewStep6EmissionsData;
   };
 };
 
