@@ -7,6 +7,7 @@ import {
   ReviewStep1GeneralProduction,
   ReviewStep2EnvironmentEcoIndustrial,
   ReviewStep3WastewaterReuse,
+  ReviewStep4SolidWaste,
   ReviewStep5ByproductExchange,
   ReviewStep6Emissions,
   ReviewStep6EmissionsPreview,
@@ -59,6 +60,10 @@ export default function ReportReviewStepPage({
               data={detail.steps['wastewater-reuse']}
             />
           );
+        }
+
+        if (reviewStep.key === 'solid-waste') {
+          return <ReviewStep4SolidWaste data={detail.steps['solid-waste']} />;
         }
 
         if (reviewStep.key === 'byproduct-exchange') {

@@ -20,6 +20,7 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
       'general-production': '2026-11-08T16:40:00+07:00',
       'environment-eco-industrial': '2026-11-08T16:40:00+07:00',
       'wastewater-reuse': '2026-11-08T16:40:00+07:00',
+      'solid-waste': '2026-11-08T16:40:00+07:00',
       'byproduct-exchange': '2026-11-08T16:40:00+07:00',
       emissions: '2026-11-08T16:40:00+07:00',
     },
@@ -228,6 +229,118 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
           pilotReadiness: 'support_needed',
           barriers: [],
           barrierOther: null,
+        },
+      },
+      'solid-waste': {
+        totals: {
+          ordinaryTonsPerMonth: 14250,
+          hazardousTonsPerMonth: 680,
+          otherTonsPerMonth: 2100,
+        },
+        ordinaryGroups: {
+          organic: [
+            {
+              wasteType: 'Thức ăn thừa căng tin',
+              quantityKgPerMonth: 1200,
+              treatmentMethod: 'Hợp đồng ủ compost vi sinh',
+            },
+            {
+              wasteType: 'Rác cây xanh lá cây sân vườn',
+              quantityKgPerMonth: 650,
+              treatmentMethod: 'Thu gom tập kết ủ mùn sinh học',
+            },
+          ],
+          recyclable: [
+            {
+              wasteType: 'Nhựa PET / HDPE thanh lý',
+              quantityKgPerMonth: 2800,
+              treatmentMethod: 'Phân loại nguồn, bán phế liệu tái chế',
+            },
+            {
+              wasteType: 'Giấy bìa carton kiện đóng gói',
+              quantityKgPerMonth: 1700,
+              treatmentMethod: 'Ép kiện, chuyển giao nhà máy bao bì',
+            },
+          ],
+          production_scrap: [
+            {
+              wasteType: 'Vụn kim loại gia công cơ khí',
+              quantityKgPerMonth: 4900,
+              treatmentMethod: 'Lưu kho phế liệu, bán cơ sở luyện kim',
+            },
+            {
+              wasteType: 'Vải vụn may mặc, sợi đầu tấm',
+              quantityKgPerMonth: 1300,
+              treatmentMethod: 'Chuyển giao đơn vị làm bông ép',
+            },
+          ],
+          other: [
+            {
+              wasteType: 'Bùn thải hệ thống XLNT sinh hoạt',
+              quantityKgPerMonth: 1700,
+              treatmentMethod: 'Hợp đồng vận chuyển làm phụ gia phân bón',
+            },
+            {
+              wasteType: 'Tro xỉ than lò hơi / vật liệu trơ',
+              quantityKgPerMonth: 400,
+              treatmentMethod: 'Chuyển giao nhà máy sản xuất gạch không nung',
+            },
+          ],
+        },
+        hazardousRecyclables: [
+          {
+            wasteType: 'Kim loại dính dầu mỡ',
+            quantityKgPerMonth: 180,
+            treatmentMethod:
+              'Thu gom vào thùng phuy chuyên dụng, chuyển giao xử lý',
+          },
+          {
+            wasteType: 'Giẻ lau dính hóa chất / dầu mỡ',
+            quantityKgPerMonth: 65,
+            treatmentMethod:
+              'Lưu giữ trong thùng kín dán nhãn CTNH đạt tiêu chuẩn',
+          },
+          {
+            wasteType: 'Bao bì kim loại, phuy rỗng dính hóa chất',
+            quantityKgPerMonth: 120,
+            treatmentMethod: 'Súc rửa tuần hoàn tái sử dụng nội bộ',
+          },
+          {
+            wasteType: 'Pin, ắc quy thải chì/axit',
+            quantityKgPerMonth: 45,
+            treatmentMethod:
+              'Khu vực có rãnh chống tràn axit, chuyển giao đơn vị được cấp phép',
+          },
+        ],
+        storage: {
+          areaM2: 165,
+          equipment: [
+            {
+              binType: 'Thùng rác 360 lít',
+              ordinaryCount: 4,
+              hazardousCount: 0,
+              note: 'Trạm tập kết có nắp đậy kín',
+            },
+            {
+              binType: 'Thùng rác 240 lít',
+              ordinaryCount: 18,
+              hazardousCount: 6,
+              note: null,
+            },
+          ],
+        },
+        collection: {
+          ordinary: {
+            isCollected: true,
+            collectorName: 'Cty CP Môi trường Đô thị Đà Nẵng',
+            frequency: '3 lần / tuần',
+          },
+          hazardous: {
+            isCollected: true,
+            collectorName:
+              'Cty TNHH MTV Môi trường Công nghiệp Xanh Miền Trung',
+            frequency: '1 lần / quý',
+          },
         },
       },
       // Figma node 185:4216.

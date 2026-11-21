@@ -242,6 +242,50 @@ export type ReviewStep5ByproductExchangeData = {
   };
 };
 
+export type ReviewSolidWasteGroup =
+  'organic' | 'recyclable' | 'production_scrap' | 'other';
+
+export type ReviewSolidWasteRow = {
+  wasteType: string;
+  quantityKgPerMonth: number | null;
+  treatmentMethod: string | null;
+};
+
+export type ReviewStorageEquipment = {
+  binType: string;
+  ordinaryCount: number | null;
+  hazardousCount: number | null;
+  note: string | null;
+};
+
+export type ReviewWasteCollection = {
+  isCollected: boolean;
+  collectorName: string | null;
+  frequency: string | null;
+};
+
+/**
+ * Step 4 view model, following
+ * `docs/api/contracts/report-step-4-solid-waste.md`.
+ */
+export type ReviewStep4SolidWasteData = {
+  totals: {
+    ordinaryTonsPerMonth: number | null;
+    hazardousTonsPerMonth: number | null;
+    otherTonsPerMonth: number | null;
+  };
+  ordinaryGroups: Record<ReviewSolidWasteGroup, ReviewSolidWasteRow[]>;
+  hazardousRecyclables: ReviewSolidWasteRow[];
+  storage: {
+    areaM2: number | null;
+    equipment: ReviewStorageEquipment[];
+  };
+  collection: {
+    ordinary: ReviewWasteCollection;
+    hazardous: ReviewWasteCollection;
+  };
+};
+
 export type ReviewEmissionSource =
   'boiler' | 'fuel_combustion' | 'coating' | 'chemical' | 'other';
 
@@ -306,6 +350,7 @@ export type ReportReviewDetail = {
     'general-production': ReviewStep1GeneralProductionData;
     'environment-eco-industrial': ReviewStep2EnvironmentEcoIndustrialData;
     'wastewater-reuse': ReviewStep3WastewaterReuseData;
+    'solid-waste': ReviewStep4SolidWasteData;
     'byproduct-exchange': ReviewStep5ByproductExchangeData;
     emissions: ReviewStep6EmissionsData;
   };
