@@ -128,17 +128,128 @@ describe('ReportReviewShell', () => {
       within(drawer).getByRole('radio', { name: /Yêu cầu bổ sung/ }),
     ).toBeChecked();
 
-    await user.type(
-      within(drawer).getByRole('textbox', { name: 'Ý kiến thẩm định' }),
-      'Đề nghị giải trình',
-    );
+    const comment = within(drawer).getByRole('textbox', {
+      name: 'Ý kiến thẩm định',
+    });
 
-    expect(within(drawer).getByText('18/500')).toBeInTheDocument();
+    await user.clear(comment);
+    await user.type(comment, 'Đề nghị giải trình');
+
+    expect(within(drawer).getByText(/^18\/\d+$/)).toBeInTheDocument();
 
     await user.click(
       within(drawer).getByRole('button', { name: /Gửi kết luận/ }),
     );
 
     expect(toastInfo).toHaveBeenCalledOnce();
+  });
+
+  it('lists numbered steps without the word Bước in the conclusion summary', async () => {
+    const user = userEvent.setup();
+
+    renderShell();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Kết luận thẩm định' }),
+    );
+
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Kết luận thẩm định',
+    });
+
+    expect(
+      within(drawer)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual([
+      '1. TT chung & Sản xuất',
+      '2. Quản lý MT & KCN Sinh thái',
+      '3. Nước thải & Tái sử dụng',
+      '4. Quản lý & Xử lý CTR',
+      '5. Trao đổi CTR & Phế phẩm',
+      '6. Khí thải',
+    ]);
+  });
+
+  describe('conclusion comment', () => {
+    const SAMPLE_NOTE =
+      '- Đề nghị bổ sung hoá đơn điện mặt trời để đối chiếu 12.000 kWh.';
+    const DIVIDER = '--------------------';
+    const STEP_1 = `[TT chung & Sản xuất]\n${SAMPLE_NOTE}`;
+
+    async function openComment(user: ReturnType<typeof userEvent.setup>) {
+      await user.click(
+        screen.getByRole('button', { name: 'Kết luận thẩm định' }),
+      );
+
+      return screen.findByRole<HTMLTextAreaElement>('textbox', {
+        name: 'Ý kiến thẩm định',
+      });
+    }
+
+    it('is prefilled with the step notes when the drawer opens', async () => {
+      const user = userEvent.setup();
+
+      renderShell();
+
+      expect(await openComment(user)).toHaveValue(`${STEP_1}\n${DIVIDER}\n\n`);
+    });
+
+    it('picks up notes from other steps on reopen and keeps typed text', async () => {
+      const user = userEvent.setup();
+      const { rerender } = renderShell();
+
+      await user.type(await openComment(user), 'Nhận xét chung');
+      await user.keyboard('{Escape}');
+
+      navigation.segment = '6';
+      rerender(
+        <ReportReviewShell detail={createSampleReportReview(148)}>
+          <p>Nội dung bước</p>
+        </ReportReviewShell>,
+      );
+      await user.type(
+        screen.getByRole('textbox', { name: 'Nội dung ghi chú cho bước này' }),
+        'Thiếu quan trắc{Enter}',
+      );
+
+      expect(await openComment(user)).toHaveValue(
+        `${STEP_1}\n\n[Khí thải]\n- Thiếu quan trắc\n${DIVIDER}\n\nNhận xét chung`,
+      );
+    });
+
+    it('drops deleted notes on reopen and keeps typed text', async () => {
+      const user = userEvent.setup();
+
+      renderShell();
+
+      await user.type(await openComment(user), 'Nhận xét chung');
+      await user.keyboard('{Escape}');
+      await user.click(screen.getByRole('button', { name: /^Xóa ghi chú/ }));
+
+      expect(await openComment(user)).toHaveValue('Nhận xét chung');
+    });
+
+    it('does not restore a summary the officer cleared', async () => {
+      const user = userEvent.setup();
+
+      renderShell();
+
+      await user.clear(await openComment(user));
+      await user.keyboard('{Escape}');
+
+      expect(await openComment(user)).toHaveValue('');
+    });
+
+    it('keeps 500 characters for typing on top of the summary', async () => {
+      const user = userEvent.setup();
+
+      renderShell();
+
+      const comment = await openComment(user);
+
+      expect(comment.value).toContain(SAMPLE_NOTE);
+      expect(comment.maxLength).toBe(comment.value.length + 500);
+    });
   });
 });

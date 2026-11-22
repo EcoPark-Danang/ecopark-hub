@@ -21,11 +21,17 @@ import { cn } from '@/lib/utils';
 
 import { REVIEW_STEPS, getReviewStepHref } from '../config/review-steps';
 import type {
+  ReportReviewDetail,
   ReviewConclusionDraft,
   ReviewConclusionResult,
   ReviewExceedance,
 } from '../types';
+import {
+  formatNotesSummary,
+  syncCommentWithNotes,
+} from '../utils/review-comment';
 
+/** Room for the officer's own words, on top of the notes summary. */
 export const REVIEW_COMMENT_MAX_LENGTH = 500;
 
 const RESULT_OPTIONS: {
@@ -85,7 +91,7 @@ function StepSummary({
                 href={getReviewStepHref(reportId, step)}
                 onClick={onNavigate}
               >
-                Bước {index + 1}. {step.shortLabel}
+                {index + 1}. {step.shortLabel}
               </Link>
               <span className="flex shrink-0 items-center gap-2">
                 {exceeded > 0 ? (
@@ -162,6 +168,7 @@ export function ReviewConclusionDrawer({
   reportId,
   exceedances,
   exceedanceCounts,
+  notes,
   noteCounts,
   onSubmit,
   onSaveDraft,
@@ -171,6 +178,7 @@ export function ReviewConclusionDrawer({
   reportId: number;
   exceedances: readonly ReviewExceedance[];
   exceedanceCounts: Partial<Record<ReportStepKey, number>>;
+  notes: ReportReviewDetail['stepNotes'];
   noteCounts: Partial<Record<ReportStepKey, number>>;
   onSubmit: (draft: ReviewConclusionDraft) => void;
   onSaveDraft: (draft: {
@@ -183,6 +191,21 @@ export function ReviewConclusionDrawer({
     exceedances.length > 0 ? 'needs_revision' : null,
   );
   const [comment, setComment] = useState('');
+  const [syncedSummary, setSyncedSummary] = useState('');
+  const summary = formatNotesSummary(notes);
+
+  // Synced during render, as `open` is set by the parent without a callback.
+  if (open && summary !== syncedSummary) {
+    setSyncedSummary(summary);
+    setComment(syncCommentWithNotes(comment, syncedSummary, summary));
+  }
+
+  // The summary and its blank line must not use up the officer's allowance.
+  const summaryLength = summary ? summary.length + 2 : 0;
+  const commentLimit = Math.max(
+    REVIEW_COMMENT_MAX_LENGTH + summaryLength,
+    comment.length,
+  );
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -283,17 +306,17 @@ export function ReviewConclusionDrawer({
                     Ý kiến thẩm định
                   </label>
                   <textarea
-                    className="h-[86px] w-full resize-y rounded-[4px] border border-slate-300 bg-white p-2.5 text-xs leading-4 text-slate-800 outline-none placeholder:text-slate-400 focus-visible:border-emerald-600 focus-visible:ring-2 focus-visible:ring-emerald-600/20"
+                    className="h-48 w-full shrink-0 resize-y rounded-[4px] border border-slate-300 bg-white p-2.5 text-xs leading-4 text-slate-800 outline-none placeholder:text-slate-400 focus-visible:border-emerald-600 focus-visible:ring-2 focus-visible:ring-emerald-600/20"
                     id={`${fieldId}-comment`}
-                    maxLength={REVIEW_COMMENT_MAX_LENGTH}
+                    maxLength={commentLimit}
                     onChange={(event) => setComment(event.target.value)}
                     placeholder="Nhập nhận xét chung của kiểm duyệt viên..."
                     value={comment}
                   />
-                  <div className="flex items-center justify-between pt-0.5 text-[11px] leading-4 text-slate-500">
-                    <span>Ghi chú theo bước sẽ được gửi kèm kết luận.</span>
+                  <div className="flex items-center justify-between gap-3 pt-0.5 text-[11px] leading-4 text-slate-500">
+                    <span>Ghi chú theo bước được tự động cập nhật khi mở.</span>
                     <span aria-live="polite">
-                      {comment.length}/{REVIEW_COMMENT_MAX_LENGTH}
+                      {comment.length}/{commentLimit}
                     </span>
                   </div>
                 </div>

@@ -187,6 +187,7 @@ export function ReportReviewShell({
         exceedanceCounts={exceedanceCounts}
         exceedances={detail.exceedances}
         noteCounts={noteSummary.counts}
+        notes={notes}
         onOpenChange={setConclusionOpen}
         onSaveDraft={saveConclusionDraft}
         onSubmit={submitConclusion}
