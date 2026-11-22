@@ -36,7 +36,7 @@ closed closed
 
         report_status {
             draft draft
-submitted submitted
+under_review under_review
 approved approved
 rejected rejected
 overdue overdue
@@ -211,6 +211,9 @@ failed failed
     String name 
     DateTime start_date 
     DateTime end_date 
+    DateTime submission_deadline "❓"
+    DateTime archived_at "❓"
+    Int archived_by_id "❓"
     DateTime created_at 
     DateTime updated_at 
     }
@@ -244,6 +247,7 @@ failed failed
     String reporter_phone "❓"
     Int submitted_by "❓"
     ReportStatus status 
+    Int version 
     DateTime submitted_at "❓"
     Int reviewed_by "❓"
     DateTime reviewed_at "❓"
@@ -557,6 +561,7 @@ failed failed
     "email_outbox" |o--|| "email_outbox_status" : "enum:status"
     "report_cycle_types" |o--|| "report_cycle_code" : "enum:code"
     "report_periods" }o--|| "report_cycle_types" : "cycleType"
+    "report_periods" }o--|o "users" : "archivedBy"
     "officer_zone_assignments" }o--|| "users" : "officer"
     "officer_zone_assignments" }o--|| "industrial_zones" : "zone"
     "reports" |o--|| "report_status" : "enum:status"

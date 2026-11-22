@@ -1,0 +1,221 @@
+import { Inject, Injectable } from '@nestjs/common';
+
+import { Prisma } from '@generated/prisma/client.js';
+import {
+  type AuditEventInput,
+  AuditLogService,
+} from '@infrastructure/audit/audit-log.service.js';
+import { PrismaService } from '@infrastructure/prisma/prisma.service.js';
+
+import type { CreateReportDraftDto } from './dto/create-report-draft.dto.js';
+import { REPORT_STEPS } from './reports.constants.js';
+
+const businessOptionSelect = {
+  id: true,
+  name: true,
+  taxCode: true,
+} satisfies Prisma.BusinessSelect;
+
+const selectedBusinessSelect = {
+  ...businessOptionSelect,
+  reportCycleTypeId: true,
+} satisfies Prisma.BusinessSelect;
+
+const reportSummarySelect = {
+  id: true,
+  status: true,
+  version: true,
+  stepProgress: { select: { stepKey: true, status: true } },
+} satisfies Prisma.ReportSelect;
+
+const periodSelect = {
+  id: true,
+  name: true,
+  startDate: true,
+  endDate: true,
+  archivedAt: true,
+  submissionDeadline: true,
+  cycleType: { select: { code: true } },
+  reports: { select: reportSummarySelect },
+} satisfies Prisma.ReportPeriodSelect;
+
+export type ReportSetupBusinessRecord = Prisma.BusinessGetPayload<{
+  select: typeof businessOptionSelect;
+}>;
+
+export type ReportSummaryRecord = Prisma.ReportGetPayload<{
+  select: typeof reportSummarySelect;
+}>;
+
+export type ReportSetupPeriodRecord = Prisma.ReportPeriodGetPayload<{
+  select: typeof periodSelect;
+}>;
+
+type PeriodEligibility = {
+  cycleTypeId: number;
+  includeClosed: boolean;
+  now: Date;
+  calendarDate: Date;
+};
+
+function eligiblePeriodWhere(
+  input: PeriodEligibility,
+): Prisma.ReportPeriodWhereInput {
+  return {
+    cycleTypeId: input.cycleTypeId,
+    archivedAt: null,
+    startDate: { lte: input.calendarDate },
+    submissionDeadline: input.includeClosed
+      ? { not: null }
+      : { gte: input.now },
+  };
+}
+
+function isReportIdentityConflict(error: unknown): boolean {
+  if (
+    !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+    error.code !== 'P2002'
+  ) {
+    return false;
+  }
+
+  // Prisma's PostgreSQL adapter exposes the constraint under the driver cause.
+  const meta = error.meta as
+    | {
+        target?: unknown;
+        driverAdapterError?: {
+          cause?: { constraint?: { fields?: unknown; index?: unknown } };
+        };
+      }
+    | undefined;
+  const constraint = meta?.driverAdapterError?.cause?.constraint;
+  const target = constraint?.fields ?? constraint?.index ?? meta?.target;
+  return (
+    target === 'reports_business_id_period_id_key' ||
+    (Array.isArray(target) &&
+      target.length === 2 &&
+      target.includes('business_id') &&
+      target.includes('period_id'))
+  );
+}
+
+const reportDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+// Prisma represents PostgreSQL DATE values as UTC midnight. Encode the local
+// reporting date the same way before filtering startDate.
+export function reportCalendarDate(now: Date): Date {
+  const parts = reportDateFormatter.formatToParts(now);
+  const year = parts.find((part) => part.type === 'year')?.value;
+  const month = parts.find((part) => part.type === 'month')?.value;
+  const day = parts.find((part) => part.type === 'day')?.value;
+  return new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+}
+
+@Injectable()
+export class ReportsRepository {
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(AuditLogService) private readonly audit: AuditLogService,
+  ) {}
+
+  listSetupBusinesses() {
+    return this.prisma.business.findMany({
+      where: { deletedAt: null },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      select: businessOptionSelect,
+    });
+  }
+
+  findSetupBusiness(businessId: number) {
+    return this.prisma.business.findFirst({
+      where: { id: businessId, deletedAt: null },
+      select: selectedBusinessSelect,
+    });
+  }
+
+  async findOwnSetupBusiness(userId: number) {
+    const user = await this.prisma.user.findFirst({
+      where: {
+        id: userId,
+        role: 'business',
+        status: 'active',
+        deletedAt: null,
+        business: { is: { deletedAt: null, operatingStatus: 'active' } },
+      },
+      select: { business: { select: selectedBusinessSelect } },
+    });
+
+    return user?.business ?? null;
+  }
+
+  listSetupPeriods(input: PeriodEligibility & { businessId: number }) {
+    return this.prisma.reportPeriod.findMany({
+      where: eligiblePeriodWhere(input),
+      orderBy: [{ startDate: 'desc' }, { id: 'desc' }],
+      select: {
+        ...periodSelect,
+        reports: {
+          ...periodSelect.reports,
+          where: { businessId: input.businessId },
+          take: 1,
+        },
+      },
+    });
+  }
+
+  findEligiblePeriod(periodId: number, input: PeriodEligibility) {
+    return this.prisma.reportPeriod.findFirst({
+      where: { id: periodId, ...eligiblePeriodWhere(input) },
+      select: { id: true },
+    });
+  }
+
+  async createOrFindDraftWithAudit(
+    input: CreateReportDraftDto,
+    event: AuditEventInput,
+  ) {
+    const lookup = {
+      where: { businessId_periodId: input },
+      select: reportSummarySelect,
+    } satisfies Prisma.ReportFindUniqueArgs;
+
+    try {
+      return await this.prisma.$transaction(async (transaction) => {
+        const existing = await transaction.report.findUnique(lookup);
+        if (existing) return { created: false, report: existing };
+
+        const report = await transaction.report.create({
+          data: {
+            ...input,
+            status: 'draft',
+            stepProgress: {
+              create: REPORT_STEPS.map(({ internalKey }) => ({
+                stepKey: internalKey,
+                status: 'draft',
+                draftData: Prisma.DbNull,
+              })),
+            },
+          },
+          select: reportSummarySelect,
+        });
+        await this.audit.recordInTransaction(transaction, {
+          ...event,
+          entityId: report.id,
+        });
+        return { created: true, report };
+      });
+    } catch (error) {
+      if (!isReportIdentityConflict(error)) throw error;
+
+      // A failed PostgreSQL transaction is unusable. Read the winner after rollback.
+      const existing = await this.prisma.report.findUnique(lookup);
+      if (!existing) throw error;
+      return { created: false, report: existing };
+    }
+  }
+}

@@ -13,11 +13,7 @@ export type ReportStepKey = (typeof REPORT_STEP_KEYS)[number];
 
 export const reportStepKeySchema = z.enum(REPORT_STEP_KEYS);
 
-export const REPORT_STEP_STATUS_VALUES = [
-  'not_started',
-  'in_progress',
-  'completed',
-] as const;
+export const REPORT_STEP_STATUS_VALUES = ['draft', 'completed'] as const;
 
 export type ReportStepStatus = (typeof REPORT_STEP_STATUS_VALUES)[number];
 
@@ -51,7 +47,7 @@ export type ReportSummary = {
   id: ReportId;
   status: ReportStatus;
   version: number;
-  currentStep: ReportStepKey;
+  currentStep: ReportStepKey | null;
   completedSteps: ReportStepKey[];
 };
 
@@ -61,7 +57,7 @@ export type ReportDetail = {
   periodId: ReportPeriodId;
   status: ReportStatus;
   version: number;
-  currentStep: ReportStepKey;
+  currentStep: ReportStepKey | null;
   completedSteps: ReportStepKey[];
   progress: ReportProgress;
   businessSnapshot: {
@@ -78,7 +74,7 @@ export type ReportDetail = {
   createdAt: string;
   updatedAt: string;
   submittedAt: string | null;
-  approvedAt: string | null;
+  reviewedAt: string | null;
 };
 
 export const REPORT_ERROR_CODES = [

@@ -3,10 +3,13 @@ import {
   REPORT_ERROR_CODES,
   REPORT_STATUS_VALUES,
   REPORT_STEP_KEYS,
+  type ReportDetail,
+  type ReportSummary,
   reportStatusSchema,
   reportStepKeySchema,
+  reportStepStatusSchema,
 } from './reports.js';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 
 describe('report submission contract', () => {
   it('exposes the six steps in UI order', () => {
@@ -32,6 +35,21 @@ describe('report submission contract', () => {
     ]);
     expect(reportStatusSchema.safeParse('under_review').success).toBe(true);
     expect(reportStatusSchema.safeParse('submitted').success).toBe(false);
+  });
+
+  it('shares the database progress status values with the public contract', () => {
+    expect(reportStepStatusSchema.safeParse('draft').success).toBe(true);
+    expect(reportStepStatusSchema.safeParse('completed').success).toBe(true);
+    expect(reportStepStatusSchema.safeParse('not_started').success).toBe(false);
+    expect(reportStepStatusSchema.safeParse('in_progress').success).toBe(false);
+  });
+
+  it('supports all steps completed and exposes the review timestamp', () => {
+    expectTypeOf<null>().toExtend<ReportSummary['currentStep']>();
+    expectTypeOf<null>().toExtend<ReportDetail['currentStep']>();
+    expectTypeOf<ReportDetail>()
+      .toHaveProperty('reviewedAt')
+      .toEqualTypeOf<string | null>();
   });
 
   it('registers report-specific errors in the shared catalog', () => {
