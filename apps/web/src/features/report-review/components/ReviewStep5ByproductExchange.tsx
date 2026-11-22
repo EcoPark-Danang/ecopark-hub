@@ -20,6 +20,7 @@ import type {
   ReviewStep5ByproductExchangeData,
 } from '../types';
 import { EMPTY_VALUE } from '../utils/format';
+import { ReviewSectionHeading } from './ReviewPrimitives';
 
 const UNANSWERED = 'Chưa trả lời';
 
@@ -131,7 +132,7 @@ function MutedText({ children }: { children: ReactNode }) {
   );
 }
 
-function SectionCard({
+function Section({
   title,
   titleAside,
   aside,
@@ -143,17 +144,15 @@ function SectionCard({
   children: ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-[4px] border border-slate-200 bg-white">
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-slate-200 px-5 pb-[15px] pt-3.5">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-          <h3 className="text-sm font-semibold leading-5 text-slate-900">
-            {title}
-          </h3>
-          {titleAside}
-        </div>
-        {aside}
-      </header>
-      {children}
+    <section className="flex flex-col gap-3">
+      <ReviewSectionHeading
+        aside={aside}
+        title={title}
+        titleAside={titleAside}
+      />
+      <div className="overflow-hidden rounded-[4px] border border-slate-200 bg-white">
+        {children}
+      </div>
     </section>
   );
 }
@@ -176,7 +175,7 @@ function ExchangeStatus({
   const { hasExchanged, partners } = exchange;
 
   return (
-    <SectionCard
+    <Section
       aside={
         hasExchanged ? (
           <p className="text-xs leading-4 text-slate-400">
@@ -184,7 +183,7 @@ function ExchangeStatus({
           </p>
         ) : null
       }
-      title="Hiện trạng đã từng trao đổi phụ phẩm / CTR với đơn vị khác trong KCN"
+      title="I. Hiện trạng đã từng trao đổi phụ phẩm / CTR với đơn vị khác trong KCN"
       titleAside={
         hasExchanged === null ? null : hasExchanged ? (
           <Tag icon={Check} size="md" tone="success">
@@ -269,7 +268,7 @@ function ExchangeStatus({
           </table>
         </div>
       )}
-    </SectionCard>
+    </Section>
   );
 }
 
@@ -279,13 +278,13 @@ function MaterialNeeds({
   const showRequirement = materialNeeds.some((need) => need.requirement);
 
   return (
-    <SectionCard
+    <Section
       aside={
         <span className="rounded-[4px] bg-slate-100 px-2 py-0.5 text-xs font-semibold leading-4 text-slate-600">
           {materialNeeds.length} danh mục thu nhận
         </span>
       }
-      title="Nhu cầu nhận nguyên liệu thứ cấp của doanh nghiệp"
+      title="II. Nhu cầu nhận nguyên liệu thứ cấp của doanh nghiệp"
       titleAside={
         <span className="text-xs leading-4 text-slate-500">
           (Tiếp nhận từ các cơ sở khác để tái chế / làm đầu vào sản xuất)
@@ -338,7 +337,7 @@ function MaterialNeeds({
           </table>
         </div>
       )}
-    </SectionCard>
+    </Section>
   );
 }
 
@@ -382,7 +381,7 @@ function Barriers({
   const hasOther = barriers.codes.includes('other');
 
   return (
-    <SectionCard title="Đánh giá trở ngại & rào cản khi tham gia trao đổi phế phẩm">
+    <Section title="III. Đánh giá trở ngại & rào cản khi tham gia trao đổi phế phẩm">
       <DescriptionRows>
         <DescriptionRow label="Các rào cản DN gặp phải">
           {barriers.codes.length > 0 ? (
@@ -420,7 +419,7 @@ function Barriers({
           )}
         </DescriptionRow>
       </DescriptionRows>
-    </SectionCard>
+    </Section>
   );
 }
 
@@ -465,7 +464,7 @@ function NetworkSharing({
   const hasOther = network.features.includes('other');
 
   return (
-    <SectionCard title="Sẵn sàng chia sẻ dữ liệu & Tính năng mong muốn trên mạng lưới cộng sinh công nghiệp">
+    <Section title="IV. Sẵn sàng chia sẻ dữ liệu & Tính năng mong muốn trên mạng lưới cộng sinh công nghiệp">
       <DescriptionRows>
         <DescriptionRow label="Sẵn sàng chia sẻ dữ liệu">
           <ShareStatus value={network.sharePublicData} />
@@ -495,7 +494,7 @@ function NetworkSharing({
           )}
         </DescriptionRow>
       </DescriptionRows>
-    </SectionCard>
+    </Section>
   );
 }
 
@@ -528,7 +527,7 @@ export function ReviewStep5ByproductExchange({
   data: ReviewStep5ByproductExchangeData;
 }) {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-7">
       <ExchangeStatus exchange={data.exchange} />
       <MaterialNeeds materialNeeds={data.materialNeeds} />
       <Barriers barriers={data.barriers} />

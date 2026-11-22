@@ -247,9 +247,9 @@ export function Step6Emissions() {
                 {ghgStatus === 'done' ? (
                   <div className="grid gap-4 sm:grid-cols-2">
                     <ReportTextField<EmissionsReportValues>
-                      label="Tổng ước tính"
+                      label="Tổng ước tính (tấn CO₂ tương đương/năm)"
                       name="ghgTotal"
-                      unit=" tấn/năm"
+                      unit="tCO₂e/năm"
                     />
                   </div>
                 ) : null}

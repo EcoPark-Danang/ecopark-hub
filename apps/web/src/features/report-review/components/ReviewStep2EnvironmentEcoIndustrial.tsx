@@ -2,14 +2,10 @@ import type { ReactNode } from 'react';
 
 import {
   Banknote,
-  ChartLine,
   Check,
-  CircleCheck,
-  Leaf,
   Link as LinkIcon,
   type LucideIcon,
   Scale,
-  ShieldCheck,
   Wrench,
 } from 'lucide-react';
 
@@ -23,6 +19,7 @@ import type {
   ReviewSupportNeed,
 } from '../types';
 import { EMPTY_VALUE, formatReviewDate } from '../utils/format';
+import { ReviewSectionHeading } from './ReviewPrimitives';
 
 const FREQUENCY_LABELS: Record<ReviewMonitoringFrequency, string> = {
   '3m': '1 lần / 3 tháng',
@@ -76,29 +73,6 @@ function StatusBadge({
     >
       {children}
     </span>
-  );
-}
-
-function SectionHeading({
-  icon: Icon,
-  title,
-  aside,
-}: {
-  icon: LucideIcon;
-  title: string;
-  aside?: ReactNode;
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
-      <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase leading-4 tracking-[0.6px] text-slate-700">
-        <Icon
-          aria-hidden="true"
-          className="size-3.5 shrink-0 text-emerald-600"
-        />
-        {title}
-      </h3>
-      {aside}
-    </div>
   );
 }
 
@@ -252,32 +226,9 @@ function LegalAndManagement({
   legal,
   certifications,
 }: Pick<ReviewStep2EnvironmentEcoIndustrialData, 'legal' | 'certifications'>) {
-  const answers = [
-    legal.hasEia,
-    legal.hasEnvPermit,
-    certifications.hasIso14001,
-    certifications.hasCleanProduction,
-  ];
-  const passed = answers.filter((answer) => answer === true).length;
-  const mostlyPassed = passed >= answers.length - 1;
-
   return (
-    <section className="flex flex-col gap-2.5">
-      <SectionHeading
-        aside={
-          <span
-            className={cn(
-              'flex items-center gap-1 text-[11px] font-medium leading-4',
-              mostlyPassed ? 'text-emerald-600' : 'text-amber-600',
-            )}
-          >
-            <CircleCheck aria-hidden="true" className="size-3" />
-            {passed}/{answers.length} chỉ tiêu đạt chuẩn
-          </span>
-        }
-        icon={ShieldCheck}
-        title="Phần I: Hồ sơ pháp lý & Hệ thống quản lý môi trường"
-      />
+    <section className="flex flex-col gap-3">
+      <ReviewSectionHeading title="I. Hồ sơ pháp lý & Hệ thống quản lý môi trường" />
       <FieldGrid>
         <Field label="ĐTM / KH BVMT">
           <DocumentValue
@@ -358,8 +309,8 @@ function PeriodicMonitoring({
     : [];
 
   return (
-    <section className="flex flex-col gap-2.5 pt-1">
-      <SectionHeading
+    <section className="flex flex-col gap-3 pt-1">
+      <ReviewSectionHeading
         aside={
           monitoring.isPeriodic === null ? null : (
             <StatusBadge tone={monitoring.isPeriodic ? 'success' : 'warning'}>
@@ -369,8 +320,7 @@ function PeriodicMonitoring({
             </StatusBadge>
           )
         }
-        icon={ChartLine}
-        title="Phần II: Quan trắc định kỳ & Dữ liệu kết nối"
+        title="II. Quan trắc định kỳ & Dữ liệu kết nối"
       />
       <FieldGrid>
         <Field label="Tần suất">
@@ -450,15 +400,14 @@ function EcoIndustrialReadiness({
   const badge = readinessBadge(readiness);
 
   return (
-    <section className="flex flex-col gap-2.5 pt-1">
-      <SectionHeading
+    <section className="flex flex-col gap-3 pt-1">
+      <ReviewSectionHeading
         aside={
           badge ? (
             <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
           ) : null
         }
-        icon={Leaf}
-        title="Phần III: Sẵn sàng chuyển đổi KCN sinh thái (EIP)"
+        title="III. Sẵn sàng chuyển đổi KCN sinh thái (EIP)"
       />
       <FieldGrid>
         <Field label="Biết mô hình" span={1}>

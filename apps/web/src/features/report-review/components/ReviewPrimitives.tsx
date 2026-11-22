@@ -5,22 +5,26 @@ import { cn } from '@/lib/utils';
 export function ReviewSectionHeading({
   title,
   hint,
+  titleAside,
+  aside,
 }: {
-  title: string;
-  hint?: string;
+  title: ReactNode;
+  hint?: string | undefined;
+  titleAside?: ReactNode;
+  aside?: ReactNode;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-      <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase leading-4 tracking-[0.6px] text-emerald-800">
-        <span
-          aria-hidden="true"
-          className="size-2 shrink-0 rounded-full bg-emerald-600"
-        />
-        {title}
-      </h3>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+        <h3 className="text-xs font-bold uppercase leading-4 tracking-[0.6px] text-emerald-800">
+          {title}
+        </h3>
+        {titleAside}
+      </div>
       {hint ? (
         <p className="text-[11px] leading-[16.5px] text-slate-500">{hint}</p>
       ) : null}
+      {aside}
     </div>
   );
 }
@@ -51,11 +55,7 @@ export function ReviewSubsection({
           surface === 'muted' ? 'border-slate-200' : 'border-slate-100',
         )}
       >
-        <h4 className="flex items-center gap-1.5 text-xs font-semibold leading-4 text-slate-800">
-          <span
-            aria-hidden="true"
-            className="size-1.5 shrink-0 rounded-full bg-emerald-600"
-          />
+        <h4 className="text-xs font-semibold leading-4 text-slate-800">
           {title}
         </h4>
         {hint ? (

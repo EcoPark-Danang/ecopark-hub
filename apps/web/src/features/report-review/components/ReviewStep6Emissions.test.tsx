@@ -17,18 +17,18 @@ describe('ReviewStep6Emissions', () => {
       screen.getByText('Nguồn khác: Dây chuyền nung phôi và cán thép'),
     ).toBeInTheDocument();
     expect(screen.getByText('32,500')).toBeInTheDocument();
-    expect(screen.getByText('4/4 chỉ tiêu đạt chuẩn')).toBeInTheDocument();
     expect(screen.getAllByRole('row')).toHaveLength(6);
     expect(
       screen.getByText('Xyclon lắng bụi + Tháp hấp thụ kiềm ướt'),
     ).toBeInTheDocument();
     expect(screen.getByText('38.5 triệu VNĐ/tháng')).toBeInTheDocument();
     expect(screen.getByText('4,120.5')).toBeInTheDocument();
+    expect(screen.getByText('tCO₂e/năm')).toBeInTheDocument();
     expect(screen.getByText('Tiết kiệm năng lượng')).toBeInTheDocument();
     expect(screen.getByText('15.5')).toBeInTheDocument();
   });
 
-  it('flags pollutants above the QCVN limit', () => {
+  it('shows concentrations without flagging them against a limit', () => {
     const data: ReviewStep6EmissionsData = {
       ...sample,
       pollutants: [
@@ -39,8 +39,8 @@ describe('ReviewStep6Emissions', () => {
 
     render(<ReviewStep6Emissions data={data} />);
 
-    expect(screen.getByText('1/2 chỉ tiêu đạt chuẩn')).toBeInTheDocument();
-    expect(screen.getByText('240')).toHaveClass('text-red-600');
+    expect(screen.getByText('240')).toHaveClass('text-slate-900');
+    expect(screen.getByText('240')).not.toHaveClass('text-red-600');
     expect(
       screen.queryByRole('columnheader', { name: 'QCVN 19 (Cột B)' }),
     ).not.toBeInTheDocument();
@@ -55,14 +55,14 @@ describe('ReviewStep6Emissions', () => {
     render(<ReviewStep6Emissions data={data} />);
 
     expect(
-      screen.queryByText('1. Nguồn phát sinh & Quy mô khí thải công nghiệp'),
+      screen.queryByText('I. Nguồn phát sinh & Quy mô khí thải công nghiệp'),
     ).not.toBeInTheDocument();
     expect(
       screen.getByText('Doanh nghiệp không phát sinh khí thải công nghiệp.'),
     ).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(
-      screen.queryByText('2. Thông số ô nhiễm & Hệ thống xử lý khí thải'),
+      screen.queryByText('II. Thông số ô nhiễm & Hệ thống xử lý khí thải'),
     ).not.toBeInTheDocument();
     expect(screen.queryByText('4,120.5')).not.toBeInTheDocument();
     expect(screen.queryByText('Tiết kiệm năng lượng')).not.toBeInTheDocument();

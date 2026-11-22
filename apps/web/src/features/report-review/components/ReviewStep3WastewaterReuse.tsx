@@ -16,6 +16,7 @@ import type {
   ReviewWaterReusePurpose,
 } from '../types';
 import { EMPTY_VALUE, formatReviewNumber } from '../utils/format';
+import { ReviewSectionHeading } from './ReviewPrimitives';
 
 const UNANSWERED = 'Chưa trả lời';
 
@@ -111,21 +112,16 @@ function MutedText({ children }: { children: ReactNode }) {
 
 function Section({
   title,
-  aside,
+  hint,
   children,
 }: {
   title: string;
-  aside?: ReactNode;
+  hint?: string | undefined;
   children: ReactNode;
 }) {
   return (
     <section className="flex flex-col gap-3">
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <h3 className="text-sm font-semibold leading-5 text-slate-800">
-          {title}
-        </h3>
-        {aside}
-      </header>
+      <ReviewSectionHeading hint={hint} title={title} />
       {children}
     </section>
   );
@@ -190,14 +186,12 @@ function FlowAndTreatment({
 
   return (
     <Section
-      aside={
-        data.monitoringPeriodLabel ? (
-          <p className="text-xs leading-4 text-slate-500">
-            Dữ liệu cập nhật theo hồ sơ quan trắc {data.monitoringPeriodLabel}
-          </p>
-        ) : null
+      hint={
+        data.monitoringPeriodLabel
+          ? `Dữ liệu cập nhật theo hồ sơ quan trắc ${data.monitoringPeriodLabel}`
+          : undefined
       }
-      title="Lưu lượng & hệ thống xử lý"
+      title="I. Lưu lượng & hệ thống xử lý"
     >
       <DescriptionGrid className="grid-cols-[minmax(8rem,2fr)_minmax(0,3fr)] md:grid-cols-[minmax(9rem,1fr)_minmax(0,2fr)_minmax(9rem,1fr)_minmax(0,2fr)]">
         <DescriptionItem label="Lưu lượng nước thải phát sinh">
@@ -358,7 +352,7 @@ function WastewaterQuality({
   monitoringFiles,
 }: Pick<ReviewStep3WastewaterReuseData, 'pollutants' | 'monitoringFiles'>) {
   return (
-    <Section title="Chất lượng nước thải">
+    <Section title="II. Chất lượng nước thải">
       <PollutantTable pollutants={pollutants} />
       <div className="rounded-[4px] border border-slate-200 bg-slate-50 px-4 py-3">
         {monitoringFiles.length > 0 ? (
@@ -422,7 +416,7 @@ function ReusePotential({
   const wideValue = 'md:col-span-3 lg:col-span-7';
 
   return (
-    <Section title="Tiềm năng tái sử dụng">
+    <Section title="III. Tiềm năng tái sử dụng">
       <DescriptionGrid className="grid-cols-[minmax(8rem,2fr)_minmax(0,3fr)] md:grid-cols-4 lg:grid-cols-8">
         <DescriptionItem label="Lượng muốn tái sử dụng">
           <span className="text-base font-semibold leading-6 text-slate-900">
@@ -478,7 +472,7 @@ export function ReviewStep3WastewaterReuse({
   data: ReviewStep3WastewaterReuseData;
 }) {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-7">
       <FlowAndTreatment data={data} />
       <WastewaterQuality
         monitoringFiles={data.monitoringFiles}

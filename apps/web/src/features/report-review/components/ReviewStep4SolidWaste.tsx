@@ -10,6 +10,7 @@ import type {
   ReviewWasteCollection,
 } from '../types';
 import { EMPTY_VALUE, formatReviewNumber } from '../utils/format';
+import { ReviewSectionHeading } from './ReviewPrimitives';
 
 const GROUPS: { key: ReviewSolidWasteGroup; label: string }[] = [
   { key: 'organic', label: 'Nhóm Hữu cơ' },
@@ -30,18 +31,10 @@ function MutedText({ children }: { children: ReactNode }) {
   );
 }
 
-function SectionCard({
-  title,
-  children,
-}: {
-  title: string;
-  children: ReactNode;
-}) {
+function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-4 rounded-[4px] border border-slate-200 bg-white p-5">
-      <h3 className="text-sm font-semibold leading-5 text-slate-900">
-        {title}
-      </h3>
+    <section className="flex flex-col gap-3">
+      <ReviewSectionHeading title={title} />
       {children}
     </section>
   );
@@ -90,7 +83,7 @@ function TotalCell({ label, value }: { label: string; value: number | null }) {
 
 function Totals({ totals }: Pick<ReviewStep4SolidWasteData, 'totals'>) {
   return (
-    <SectionCard title="1. Tổng lượng CTR phát sinh trung bình / tháng">
+    <Section title="I. Tổng lượng CTR phát sinh trung bình / tháng">
       <RuledGrid className="md:grid-cols-3">
         <TotalCell
           label="CTR thông thường"
@@ -105,7 +98,7 @@ function Totals({ totals }: Pick<ReviewStep4SolidWasteData, 'totals'>) {
           value={totals.otherTonsPerMonth}
         />
       </RuledGrid>
-    </SectionCard>
+    </Section>
   );
 }
 
@@ -128,7 +121,7 @@ function OrdinaryWasteTable({
   ordinaryGroups,
 }: Pick<ReviewStep4SolidWasteData, 'ordinaryGroups'>) {
   return (
-    <SectionCard title="2. Bảng kê lượng CTR thông thường điển hình phát sinh">
+    <Section title="II. Bảng kê lượng CTR thông thường điển hình phát sinh">
       <TableFrame>
         <thead>
           <tr>
@@ -188,15 +181,17 @@ function OrdinaryWasteTable({
           })}
         </tbody>
       </TableFrame>
-    </SectionCard>
+    </Section>
   );
 }
 
 function HazardousWasteTable({ rows }: { rows: ReviewSolidWasteRow[] }) {
   return (
-    <SectionCard title="3. Bảng CTR nguy hại có tiềm năng tái chế / xử lý">
+    <Section title="III. Bảng CTR nguy hại có tiềm năng tái chế / xử lý">
       {rows.length === 0 ? (
-        <MutedText>Chưa khai báo CTR nguy hại</MutedText>
+        <p className="rounded-[4px] border border-slate-200 px-4 py-3">
+          <MutedText>Chưa khai báo CTR nguy hại</MutedText>
+        </p>
       ) : (
         <TableFrame>
           <thead>
@@ -227,7 +222,7 @@ function HazardousWasteTable({ rows }: { rows: ReviewSolidWasteRow[] }) {
           </tbody>
         </TableFrame>
       )}
-    </SectionCard>
+    </Section>
   );
 }
 
@@ -262,7 +257,7 @@ function Storage({ storage }: Pick<ReviewStep4SolidWasteData, 'storage'>) {
   const { equipment } = storage;
 
   return (
-    <SectionCard title="4. Hiện trạng lưu giữ CTR & Thiết bị">
+    <Section title="IV. Hiện trạng lưu giữ CTR & Thiết bị">
       <RuledGrid className="sm:grid-cols-[minmax(0,200px)_1fr] lg:grid-cols-[minmax(0,200px)_1fr_minmax(0,200px)_1fr]">
         <dt className={LABEL_CELL}>Diện tích khu vực lưu giữ</dt>
         <dd className={cn(VALUE_CELL, 'font-semibold lg:col-span-3')}>
@@ -287,7 +282,7 @@ function Storage({ storage }: Pick<ReviewStep4SolidWasteData, 'storage'>) {
           ))
         )}
       </RuledGrid>
-    </SectionCard>
+    </Section>
   );
 }
 
@@ -321,7 +316,7 @@ function Collection({
   collection,
 }: Pick<ReviewStep4SolidWasteData, 'collection'>) {
   return (
-    <SectionCard title="5. Hiện trạng hợp đồng thu gom & vận chuyển">
+    <Section title="V. Hiện trạng hợp đồng thu gom & vận chuyển">
       <RuledGrid className="sm:grid-cols-[minmax(0,200px)_1fr]">
         <CollectionItem
           collection={collection.ordinary}
@@ -332,7 +327,7 @@ function Collection({
           label="CTR nguy hại"
         />
       </RuledGrid>
-    </SectionCard>
+    </Section>
   );
 }
 
@@ -342,7 +337,7 @@ export function ReviewStep4SolidWaste({
   data: ReviewStep4SolidWasteData;
 }) {
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-7">
       <Totals totals={data.totals} />
       <OrdinaryWasteTable ordinaryGroups={data.ordinaryGroups} />
       <HazardousWasteTable rows={data.hazardousRecyclables} />

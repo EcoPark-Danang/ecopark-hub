@@ -146,37 +146,37 @@ export function ReviewStep6EmissionsPreview({
         </div>
         <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
           <OptionGroup
-            label="1. Phát sinh khí thải"
+            label="I. Phát sinh khí thải"
             onChange={(value) => update('hasEmission', value)}
             options={ANSWER_OPTIONS}
             value={state.hasEmission}
           />
           <OptionGroup
-            label="1. Nguồn phát sinh"
+            label="I. Nguồn phát sinh"
             onChange={(value) => update('sources', value)}
             options={LIST_OPTIONS}
             value={state.sources}
           />
           <OptionGroup
-            label="2. Bảng chỉ tiêu ô nhiễm"
+            label="II. Bảng chỉ tiêu ô nhiễm"
             onChange={(value) => update('pollutants', value)}
             options={LIST_OPTIONS}
             value={state.pollutants}
           />
           <OptionGroup
-            label="2. Hệ thống xử lý"
+            label="II. Hệ thống xử lý"
             onChange={(value) => update('hasSystem', value)}
             options={ANSWER_OPTIONS}
             value={state.hasSystem}
           />
           <OptionGroup
-            label="3. Tính toán phát thải KNK"
+            label="III. Tính toán phát thải KNK"
             onChange={(value) => update('hasCalculation', value)}
             options={ANSWER_OPTIONS}
             value={state.hasCalculation}
           />
           <OptionGroup
-            label="3. Giải pháp giảm phát thải"
+            label="III. Giải pháp giảm phát thải"
             onChange={(value) => update('measures', value)}
             options={MEASURE_OPTIONS}
             value={state.measures}

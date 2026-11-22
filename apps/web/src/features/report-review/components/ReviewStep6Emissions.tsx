@@ -11,6 +11,7 @@ import type {
   ReviewStep6EmissionsData,
 } from '../types';
 import { EMPTY_VALUE, formatReviewNumber } from '../utils/format';
+import { ReviewSectionHeading } from './ReviewPrimitives';
 
 const UNANSWERED = 'Chưa trả lời';
 
@@ -31,11 +32,10 @@ const MEASURE_LABELS: Record<
   gas_recovery: 'Thu hồi khí',
 };
 
-type TagTone = 'success' | 'danger' | 'neutral';
+type TagTone = 'success' | 'neutral';
 
 const TAG_TONES: Record<TagTone, string> = {
   success: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-  danger: 'border-red-200 bg-red-50 text-red-700',
   neutral: 'border-slate-300 bg-slate-100 text-slate-700',
 };
 
@@ -56,36 +56,23 @@ function MutedText({ children }: { children: ReactNode }) {
   return <p className="text-xs italic leading-4 text-slate-500">{children}</p>;
 }
 
-function SectionCard({
+function Section({
   title,
-  description,
+  hint,
   titleAside,
-  aside,
   children,
 }: {
-  title: string;
-  description?: string;
+  title: ReactNode;
+  hint?: string;
   titleAside?: ReactNode;
-  aside?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-[4px] border border-slate-200 bg-white">
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 border-b border-slate-200 bg-slate-50/60 px-5 py-3.5">
-        <div className="flex min-w-0 flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <h3 className="text-sm font-semibold leading-5 text-slate-900">
-              {title}
-            </h3>
-            {titleAside}
-          </div>
-          {description ? (
-            <p className="text-xs leading-4 text-slate-500">{description}</p>
-          ) : null}
-        </div>
-        {aside}
-      </header>
-      {children}
+    <section className="flex flex-col gap-3">
+      <ReviewSectionHeading hint={hint} title={title} titleAside={titleAside} />
+      <div className="overflow-hidden rounded-[4px] border border-slate-200 bg-white">
+        {children}
+      </div>
     </section>
   );
 }
@@ -175,8 +162,8 @@ function EmissionSources({
   const { hasEmission, sources, sourceOther, flowRateNm3PerHour } = emission;
 
   return (
-    <SectionCard
-      title="1. Nguồn phát sinh & Quy mô khí thải công nghiệp"
+    <Section
+      title="I. Nguồn phát sinh & Quy mô khí thải công nghiệp"
       titleAside={
         hasEmission === null ? null : hasEmission ? (
           <Tag tone="success">Có phát sinh khí thải</Tag>
@@ -220,18 +207,8 @@ function EmissionSources({
           </>
         )}
       </SectionBody>
-    </SectionCard>
+    </Section>
   );
-}
-
-function isExceeded({ concentration, standard }: ReviewPollutant) {
-  return (
-    concentration !== null && standard !== null && concentration > standard
-  );
-}
-
-function isAssessable({ concentration, standard }: ReviewPollutant) {
-  return concentration !== null && standard !== null;
 }
 
 const TH =
@@ -256,32 +233,24 @@ function PollutantTable({ pollutants }: { pollutants: ReviewPollutant[] }) {
           </tr>
         </thead>
         <tbody>
-          {pollutants.map((pollutant, index) => {
-            const exceeded = isExceeded(pollutant);
-
-            return (
-              <tr
-                className="last:[&>td]:border-b-0"
-                key={`${pollutant.parameter}-${index}`}
+          {pollutants.map((pollutant, index) => (
+            <tr
+              className="last:[&>td]:border-b-0"
+              key={`${pollutant.parameter}-${index}`}
+            >
+              <td className={cn(TD, 'text-center text-slate-500')}>
+                {index + 1}
+              </td>
+              <td className={cn(TD, 'text-slate-800')}>
+                {pollutant.parameter}
+              </td>
+              <td
+                className={cn(TD, 'font-semibold tabular-nums text-slate-900')}
               >
-                <td className={cn(TD, 'text-center text-slate-500')}>
-                  {index + 1}
-                </td>
-                <td className={cn(TD, 'text-slate-800')}>
-                  {pollutant.parameter}
-                </td>
-                <td
-                  className={cn(
-                    TD,
-                    'font-semibold tabular-nums',
-                    exceeded ? 'text-red-600' : 'text-slate-900',
-                  )}
-                >
-                  {formatReviewNumber(pollutant.concentration)}
-                </td>
-              </tr>
-            );
-          })}
+                {formatReviewNumber(pollutant.concentration)}
+              </td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>
@@ -350,25 +319,10 @@ function PollutantsAndTreatment({
   pollutants,
   treatment,
 }: Pick<ReviewStep6EmissionsData, 'pollutants' | 'treatment'>) {
-  const assessable = pollutants.filter(isAssessable);
-  const passed = assessable.filter((pollutant) => !isExceeded(pollutant));
-
   return (
-    <SectionCard
-      aside={
-        <p className="text-xs leading-4 text-slate-400">Đơn vị đo: mg/Nm³</p>
-      }
-      description="Quy chuẩn đối chiếu: QCVN 19:2009/BTNMT (Cột B)"
-      title="2. Thông số ô nhiễm & Hệ thống xử lý khí thải"
-      titleAside={
-        assessable.length > 0 ? (
-          <Tag
-            tone={passed.length === assessable.length ? 'success' : 'danger'}
-          >
-            {passed.length}/{assessable.length} chỉ tiêu đạt chuẩn
-          </Tag>
-        ) : null
-      }
+    <Section
+      hint="Đơn vị đo: mg/Nm³"
+      title="II. Thông số ô nhiễm & Hệ thống xử lý khí thải"
     >
       {pollutants.length > 0 ? (
         <PollutantTable pollutants={pollutants} />
@@ -380,7 +334,7 @@ function PollutantsAndTreatment({
       <SectionBody className="border-t border-slate-200">
         <TreatmentSystem treatment={treatment} />
       </SectionBody>
-    </SectionCard>
+    </Section>
   );
 }
 
@@ -392,8 +346,13 @@ function GhgAndReduction({
   const measures = reduction.measures.filter((measure) => measure !== 'none');
 
   return (
-    <SectionCard
-      title="3. Kiểm kê khí nhà kính (GHG / CO₂e) & Tiềm năng giảm phát thải"
+    <Section
+      title={
+        <>
+          III. Kiểm kê khí nhà kính (GHG /{' '}
+          <span className="normal-case">CO₂e</span>) & Tiềm năng giảm phát thải
+        </>
+      }
       titleAside={
         ghg.hasCalculation === null ? null : ghg.hasCalculation ? (
           <Tag tone="success">Đã tính toán phát thải KNK</Tag>
@@ -409,7 +368,7 @@ function GhgAndReduction({
           <div className="md:w-1/3">
             <MetricCard
               label="Tổng phát thải KNK ước tính"
-              unit="tCO₂e"
+              unit="tCO₂e/năm"
               value={formatReviewNumber(ghg.totalTco2e)}
             />
           </div>
@@ -449,7 +408,7 @@ function GhgAndReduction({
           </div>
         )}
       </SectionBody>
-    </SectionCard>
+    </Section>
   );
 }
 
@@ -470,7 +429,7 @@ export function ReviewStep6Emissions({
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-7">
       <EmissionSources emission={data.emission} />
       <PollutantsAndTreatment
         pollutants={data.pollutants}
