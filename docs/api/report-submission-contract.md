@@ -793,7 +793,7 @@ type ExchangePartner = {
   industry: string; // ≤ 300 → partner_production_type
   volume: number | null; // ≥ 0, tấn → quantity
   frequency: (typeof EXCHANGE_FREQUENCY_CODES)[number]; // → frequency
-  exchangeType: (typeof EXCHANGE_TYPE_CODES)[number]; // → exchange_type_id (see 11.4)
+  exchangeType: (typeof EXCHANGE_TYPE_CODES)[number]; // → exchange_type_id
 };
 type DemandRow = {
   material: string; // 1–255 → byproduct_type
@@ -968,7 +968,6 @@ outside the transaction and are not part of this MVP contract.
 These do not change the endpoints, but each needs an answer before the related
 field is implemented. Until then the server uses the stated default.
 
-| #    | Question                                                                                                                                                                           | Default until decided                                                                              |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| 11.4 | `exchangeType` codes (`commercial`, `free`, `freight_support`, `offset`) do not match the `exchange_type` seed (Mua bán / Miễn phí / Khác), and `option_lists` has no code column. | Update the seed to the four UI labels and map code ↔ label in the API.                             |
-| 11.6 | Whether an admin reject should reopen individual steps for draft saving (a future `needs_revision` step status).                                                                   | Out of scope: a rejected report keeps its steps `completed`, which are edited through `/complete`. |
+| #    | Question                                                                                                         | Default until decided                                                                              |
+| ---- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 11.6 | Whether an admin reject should reopen individual steps for draft saving (a future `needs_revision` step status). | Out of scope: a rejected report keeps its steps `completed`, which are edited through `/complete`. |

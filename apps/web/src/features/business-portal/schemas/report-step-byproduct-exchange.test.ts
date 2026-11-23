@@ -44,6 +44,30 @@ describe('exchange partner options', () => {
     ).toBe(true);
   });
 
+  it.each(['commercial', 'free', 'other'])(
+    'accepts the %s exchange type',
+    (exchangeType) => {
+      expect(
+        byproductExchangeReportSchema.safeParse({
+          ...baseValues,
+          exchangePartners: [{ ...partner, exchangeType }],
+        }).success,
+      ).toBe(true);
+    },
+  );
+
+  it.each(['freight_support', 'offset'])(
+    'rejects the removed %s exchange type',
+    (exchangeType) => {
+      expect(
+        byproductExchangeReportSchema.safeParse({
+          ...baseValues,
+          exchangePartners: [{ ...partner, exchangeType }],
+        }).success,
+      ).toBe(false);
+    },
+  );
+
   it('rejects Vietnamese labels instead of codes', () => {
     expect(
       byproductExchangeReportSchema.safeParse({

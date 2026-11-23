@@ -45,10 +45,9 @@ const EXCHANGE_TYPES: Record<
   ReviewExchangeType,
   { label: string; tone: TagTone }
 > = {
-  commercial: { label: 'Mua bán thương mại', tone: 'info' },
-  free: { label: 'Miễn phí (cho tặng)', tone: 'success' },
-  freight_support: { label: 'Hỗ trợ cước', tone: 'warning' },
-  offset: { label: 'Trao đổi bù trừ', tone: 'neutral' },
+  commercial: { label: 'Mua bán', tone: 'info' },
+  free: { label: 'Miễn phí', tone: 'success' },
+  other: { label: 'Khác', tone: 'neutral' },
 };
 
 const BARRIERS: Record<
