@@ -140,6 +140,45 @@ const reportDetailSelect = {
       barrierCodes: true,
     },
   },
+  // Step 4 (contract 6.4): only the step 4 columns of solid_waste.
+  solidWaste: {
+    select: {
+      ordinaryWasteTons: true,
+      hazardousWasteTons: true,
+      otherWasteTons: true,
+      storageArea: true,
+    },
+  },
+  solidWasteDetails: {
+    select: {
+      wasteGroup: true,
+      wasteType: true,
+      quantityKgPerMonth: true,
+      treatmentMethod: true,
+    },
+    orderBy: { id: 'asc' },
+  },
+  hazardousWasteRecyclables: {
+    select: { wasteType: true, quantity: true, treatmentMethod: true },
+    orderBy: { id: 'asc' },
+  },
+  wasteStorageEquipment: {
+    select: {
+      binType: true,
+      ordinaryBinCount: true,
+      hazardousBinCount: true,
+      note: true,
+    },
+    orderBy: { id: 'asc' },
+  },
+  wasteCollections: {
+    select: {
+      wasteCategory: true,
+      isCollected: true,
+      collectorName: true,
+      frequencyPeriod: true,
+    },
+  },
   stepProgress: {
     select: {
       ...reportSummarySelect.stepProgress.select,

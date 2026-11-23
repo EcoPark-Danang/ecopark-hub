@@ -107,6 +107,18 @@ const report = {
   wastewaterTreatmentSystems: [],
   wastewaterParameters: [],
   wastewaterReuse: null,
+  solidWaste: null,
+  solidWasteDetails: [
+    {
+      wasteGroup: 'organic',
+      wasteType: 'Thức ăn thừa',
+      quantityKgPerMonth: new Prisma.Decimal('120'),
+      treatmentMethod: null,
+    },
+  ],
+  hazardousWasteRecyclables: [],
+  wasteStorageEquipment: [],
+  wasteCollections: [],
   fuelUsage: [
     { fuelName: 'lpg', quantity: new Prisma.Decimal('450'), unit: 'kg/tháng' },
   ],
@@ -461,6 +473,26 @@ describe('GET /api/reports/:reportId', () => {
       expect(body.data.sections['solid-waste']).toBeNull();
     });
 
+    it('builds the completed step 4 section from the stored tables', async () => {
+      givenReport({
+        stepProgress: untouchedSteps.map((step, index) =>
+          index <= 3 ? completedSteps[index] : step,
+        ),
+      });
+      const { body } = await read('officer').expect(200);
+      expect(body.data.sections['solid-waste']).toMatchObject({
+        ordinaryWaste: null,
+        ordinaryGroups: {
+          organic: {
+            rows: [{ category: 'Thức ăn thừa', amount: 120, handling: '' }],
+          },
+          recyclable: { rows: [] },
+        },
+        ordinaryContract: null,
+      });
+      expect(body.data.sections['byproduct-exchange']).toBeNull();
+    });
+
     it('keeps returning the saved draft of step 1 instead of the tables', async () => {
       const draft = { contactName: 'Bản nháp' };
       givenReport({
@@ -500,6 +532,17 @@ describe('GET /api/reports/:reportId', () => {
               orderBy: { id: 'asc' },
             }),
             wastewaterParameters: expect.objectContaining({
+              orderBy: { id: 'asc' },
+            }),
+            solidWaste: expect.any(Object),
+            wasteCollections: expect.any(Object),
+            solidWasteDetails: expect.objectContaining({
+              orderBy: { id: 'asc' },
+            }),
+            hazardousWasteRecyclables: expect.objectContaining({
+              orderBy: { id: 'asc' },
+            }),
+            wasteStorageEquipment: expect.objectContaining({
               orderBy: { id: 'asc' },
             }),
           }),

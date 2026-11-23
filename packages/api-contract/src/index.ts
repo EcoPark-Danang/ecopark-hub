@@ -42,6 +42,8 @@ export {
 export type {
   EnvironmentEcoIndustrialSection,
   GeneralProductionSection,
+  SolidWasteRow,
+  SolidWasteSection,
   WastewaterReuseSection,
 } from './report-sections.js';
 export {

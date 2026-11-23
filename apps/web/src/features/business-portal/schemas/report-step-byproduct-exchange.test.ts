@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { byproductExchangeReportSchema } from './report-step-byproduct-exchange';
 
 describe('byproductExchangeReportSchema', () => {
-  it('requires at least one secondary-material demand row', () => {
-    expect(() =>
-      byproductExchangeReportSchema.parse({
+  it('accepts a business without secondary-material needs', () => {
+    expect(
+      byproductExchangeReportSchema.safeParse({
         hasExchanged: 'no',
         exchangePartners: [],
         demandRows: [],
@@ -13,8 +13,8 @@ describe('byproductExchangeReportSchema', () => {
         barrierNotes: '',
         sharePublic: false,
         platformFeatures: [],
-      }),
-    ).toThrow();
+      }).success,
+    ).toBe(true);
   });
 });
 

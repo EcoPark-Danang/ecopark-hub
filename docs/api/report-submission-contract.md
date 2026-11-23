@@ -277,7 +277,7 @@ Current implementation limits:
 
 - `businessSnapshot` and `periodSnapshot` are `null` until snapshot storage
   exists (section 8).
-- Steps 1–3 build a `completed` section from the normalized tables; the
+- Steps 1–4 build a `completed` section from the normalized tables; the
   other steps return `null` until their mapping is implemented.
 - A stored draft is only checked to be a JSON object until the step draft
   schemas exist.
@@ -730,9 +730,9 @@ Tables: `solid_waste` (step 4 columns only), `solid_waste_details`,
 | `hazardousWaste`     | number                     | required, ≥ 0 (tấn/tháng)        | `solid_waste.hazardous_waste_tons`                |
 | `byproductWaste`     | number                     | required, ≥ 0 (tấn/tháng)        | `solid_waste.other_waste_tons`                    |
 | `ordinaryGroups`     | `OrdinaryGroups`           | all four keys; rows may be empty | `solid_waste_details` (`waste_group` = group key) |
-| `hazardousRows[]`    | `WasteRow[]`               | ≥ 1 row (see 11.3)               | `hazardous_waste_recyclables`                     |
+| `hazardousRows[]`    | `WasteRow[]`               | may be empty                     | `hazardous_waste_recyclables`                     |
 | `storageArea`        | number                     | required, ≥ 0 (m²)               | `solid_waste.storage_area`                        |
-| `equipment[]`        | `EquipmentRow[]`           | ≥ 1 row (see 11.3)               | `waste_storage_equipment`                         |
+| `equipment[]`        | `EquipmentRow[]`           | may be empty                     | `waste_storage_equipment`                         |
 | `ordinaryContract`   | `'signed' \| 'not_signed'` | required                         | `waste_collection.is_collected` (`ordinary`)      |
 | `ordinaryCollector`  | string                     | optional, ≤ 300                  | `waste_collection.collector_name`                 |
 | `ordinaryFrequency`  | string                     | optional, ≤ 255                  | `waste_collection.frequency_period`               |
@@ -765,6 +765,10 @@ type EquipmentRow = {
 - Normalization: `<category>Contract = not_signed` → collector and frequency
   are `NULL`.
 - Completing step 4 must not change the step 5 columns of `solid_waste`.
+- `solid_waste_details.waste_group` stores the group key. On read, the older
+  labels `Hữu cơ`, `Tái chế`, `Phế phẩm`, and `CTR khác` return `organic`,
+  `recyclable`, `productionScrap`, and `other`; rows of any other group are
+  dropped.
 
 ### 6.5 Step 5: `byproduct-exchange`
 
@@ -775,7 +779,7 @@ Tables: `solid_waste` (step 5 columns only), `byproduct_exchanges`,
 | ---------------------- | -------------------------- | ------------------------ | ----------------------------------------------- |
 | `hasExchanged`         | `'yes' \| 'no'`            | required                 | `solid_waste.has_exchanged_byproducts`          |
 | `exchangePartners[]`   | `ExchangePartner[]`        | when `yes`: may be empty | `byproduct_exchanges`                           |
-| `demandRows[]`         | `{ material, purpose }[]`  | ≥ 1 row (see 11.3)       | `secondary_material_needs`                      |
+| `demandRows[]`         | `{ material, purpose }[]`  | may be empty             | `secondary_material_needs`                      |
 | `barriers[]`           | `EXCHANGE_BARRIER_CODES[]` | may be empty             | `solid_waste.exchange_barrier_codes` (`TEXT[]`) |
 | `barrierOther`         | string                     | when `other` is selected | same column, `other:<text>`                     |
 | `barrierNotes`         | string                     | optional                 | `solid_waste.barrier_proposal`                  |
@@ -964,8 +968,7 @@ outside the transaction and are not part of this MVP contract.
 These do not change the endpoints, but each needs an answer before the related
 field is implemented. Until then the server uses the stated default.
 
-| #    | Question                                                                                                                                                                                | Default until decided                                                                              |
-| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| 11.3 | `hazardousRows[]`, `equipment[]` (step 4) and `demandRows[]` (step 5) require at least one row, so a business without hazardous recyclables or material needs cannot complete the step. | Keep ≥ 1 as the FE does today; changing it only relaxes validation.                                |
-| 11.4 | `exchangeType` codes (`commercial`, `free`, `freight_support`, `offset`) do not match the `exchange_type` seed (Mua bán / Miễn phí / Khác), and `option_lists` has no code column.      | Update the seed to the four UI labels and map code ↔ label in the API.                             |
-| 11.6 | Whether an admin reject should reopen individual steps for draft saving (a future `needs_revision` step status).                                                                        | Out of scope: a rejected report keeps its steps `completed`, which are edited through `/complete`. |
+| #    | Question                                                                                                                                                                           | Default until decided                                                                              |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 11.4 | `exchangeType` codes (`commercial`, `free`, `freight_support`, `offset`) do not match the `exchange_type` seed (Mua bán / Miễn phí / Khác), and `option_lists` has no code column. | Update the seed to the four UI labels and map code ↔ label in the API.                             |
+| 11.6 | Whether an admin reject should reopen individual steps for draft saving (a future `needs_revision` step status).                                                                   | Out of scope: a rejected report keeps its steps `completed`, which are edited through `/complete`. |

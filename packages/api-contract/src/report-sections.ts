@@ -2,6 +2,7 @@ import type {
   DISCHARGE_MODE_CODES,
   LEADERSHIP_INTEREST_CODES,
   MONITORING_FREQUENCY_CODES,
+  ORDINARY_WASTE_GROUP_KEYS,
   PILOT_READINESS_CODES,
   REUSE_PURPOSE_CODES,
   REUSE_QUALITY_STANDARD_CODES,
@@ -103,4 +104,39 @@ export type WastewaterReuseSection = {
   pilotReadiness: (typeof PILOT_READINESS_CODES)[number] | null;
   obstacles: (typeof WASTEWATER_REUSE_BARRIER_CODES)[number][];
   obstaclesOther: string;
+};
+
+/** A waste row of step 4; an amount that was not stored is `null`. */
+export type SolidWasteRow = {
+  category: string;
+  amount: number | null;
+  handling: string;
+};
+
+/**
+ * Step 4: `solid-waste` (contract 6.4). `ordinaryGroups` always has the four
+ * group keys; a collection that was not stored reads as a `null` contract.
+ */
+export type SolidWasteSection = {
+  ordinaryWaste: number | null;
+  hazardousWaste: number | null;
+  byproductWaste: number | null;
+  ordinaryGroups: Record<
+    (typeof ORDINARY_WASTE_GROUP_KEYS)[number],
+    { rows: SolidWasteRow[] }
+  >;
+  hazardousRows: SolidWasteRow[];
+  storageArea: number | null;
+  equipment: {
+    name: string;
+    ordinaryCount: number;
+    hazardousCount: number;
+    note: string;
+  }[];
+  ordinaryContract: 'signed' | 'not_signed' | null;
+  ordinaryCollector: string;
+  ordinaryFrequency: string;
+  hazardousContract: 'signed' | 'not_signed' | null;
+  hazardousCollector: string;
+  hazardousFrequency: string;
 };

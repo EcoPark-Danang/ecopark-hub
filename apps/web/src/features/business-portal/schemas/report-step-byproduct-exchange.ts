@@ -30,7 +30,7 @@ const demand = z.object({
 export const byproductExchangeReportSchema = z.object({
   hasExchanged: z.enum(['yes', 'no']),
   exchangePartners: z.array(partner),
-  demandRows: z.array(demand).min(1),
+  demandRows: z.array(demand),
   barriers: z.array(z.enum(['legal', 'quality', 'logistics', 'data', 'other'])),
   barrierOther: z.string().trim().optional(),
   barrierNotes: z.string(),
