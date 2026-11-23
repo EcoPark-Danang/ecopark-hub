@@ -200,7 +200,7 @@ const wastewater = z
     treatmentCapacity: measurement,
     treatmentSystems: z.array(treatmentSystem).min(1),
     pollutants: z.array(wastewaterPollutant).min(1),
-    operatingCost: decimal2.nullish(),
+    operatingCost: z.string().max(255).optional(),
     dischargeMode: z.enum(DISCHARGE_MODE_CODES),
     reuseDemand: yesNo,
     reuseVolume: measurement.nullish(),
@@ -273,9 +273,9 @@ const solidWaste = z.strictObject({
     productionScrap: ordinaryGroup,
     other: ordinaryGroup,
   }),
-  hazardousRows: z.array(wasteRow).min(1),
+  hazardousRows: z.array(wasteRow),
   storageArea: decimal2,
-  equipment: z.array(equipment).min(1),
+  equipment: z.array(equipment),
   ordinaryContract: collectionContract,
   ordinaryCollector: z.string().max(300).optional(),
   ordinaryFrequency: z.string().max(255).optional(),
@@ -296,11 +296,9 @@ const byproductExchange = z
   .strictObject({
     hasExchanged: yesNo,
     exchangePartners: z.array(exchangePartner).optional(),
-    demandRows: z
-      .array(
-        z.strictObject({ material: requiredText(255), purpose: z.string() }),
-      )
-      .min(1),
+    demandRows: z.array(
+      z.strictObject({ material: requiredText(255), purpose: z.string() }),
+    ),
     barriers: z.array(exchangeBarrierSchema),
     barrierOther: otherText,
     barrierNotes: z.string().optional(),

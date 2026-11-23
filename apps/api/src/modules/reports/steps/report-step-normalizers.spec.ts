@@ -191,7 +191,7 @@ describe('report step normalizers', () => {
             industry: 'Plastic',
             volume: 5,
             frequency: 'monthly',
-            exchangeType: 'free',
+            exchangeType: 'other',
           },
         ],
         demandRows: [{ material: 'Scrap', purpose: 'Production' }],
@@ -220,7 +220,7 @@ describe('report step normalizers', () => {
       where: {
         optionGroup_value: {
           optionGroup: 'exchange_type',
-          value: 'Miễn phí',
+          value: 'Khác',
         },
       },
       select: { id: true },

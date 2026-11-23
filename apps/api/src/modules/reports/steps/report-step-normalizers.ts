@@ -37,8 +37,7 @@ function withOther(codes: readonly string[], other: string | undefined) {
 const exchangeTypeOptionValueByCode = {
   commercial: 'Mua bán',
   free: 'Miễn phí',
-  freight_support: 'Hỗ trợ vận chuyển',
-  offset: 'Bù trừ',
+  other: 'Khác',
 } as const;
 
 async function resolveExchangeTypeId(
@@ -218,14 +217,14 @@ const step3: StepNormalizer<'wastewater-reuse'> = async (
       reportId,
       flowRate: data.wastewaterFlow,
       wwtpCapacity: data.treatmentCapacity,
-      operatingCost: maybeNumber(data.operatingCost),
+      operatingCost: optionalText(data.operatingCost),
       connectionStatus: data.dischargeMode,
       hasReuseDemand: data.reuseDemand === 'yes',
     },
     update: {
       flowRate: data.wastewaterFlow,
       wwtpCapacity: data.treatmentCapacity,
-      operatingCost: maybeNumber(data.operatingCost),
+      operatingCost: optionalText(data.operatingCost),
       connectionStatus: data.dischargeMode,
       hasReuseDemand: data.reuseDemand === 'yes',
     },

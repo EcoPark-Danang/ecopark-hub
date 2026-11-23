@@ -57,7 +57,7 @@ const optionGroups: ReadonlyArray<{
   },
   {
     group: 'exchange_type',
-    values: ['Mua bán', 'Miễn phí', 'Hỗ trợ vận chuyển', 'Bù trừ'],
+    values: ['Mua bán', 'Miễn phí', 'Khác'],
   },
   {
     group: 'document_type',

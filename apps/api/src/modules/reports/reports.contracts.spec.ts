@@ -484,9 +484,6 @@ describe('report step payload contract', () => {
       'processRows',
     ],
     ['wastewater-reuse', { ...wastewater, reuseDemand: 'yes' }, 'reuseVolume'],
-    ['solid-waste', { ...solidWaste, hazardousRows: [] }, 'hazardousRows'],
-    ['solid-waste', { ...solidWaste, equipment: [] }, 'equipment'],
-    ['byproduct-exchange', { ...byproduct, demandRows: [] }, 'demandRows'],
     [
       'byproduct-exchange',
       { ...byproduct, barriers: ['other'] },
