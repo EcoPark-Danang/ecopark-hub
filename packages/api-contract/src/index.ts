@@ -39,7 +39,6 @@ export {
   reusePurposeSchema,
   wastewaterReuseBarrierSchema,
 } from './report-options.js';
-export type { GeneralProductionSection } from './report-sections.js';
 export {
   REPORT_ERROR_CODES,
   REPORT_STATUS_VALUES,
@@ -60,3 +59,4 @@ export {
   type ReportStepStatus,
   type ReportSummary,
 } from './reports.js';
+export type { GeneralProductionSection } from './report-sections.js';

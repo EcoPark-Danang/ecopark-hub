@@ -4,6 +4,7 @@ import { Prisma } from '@generated/prisma/client.js';
 import { AuditLogService } from '@infrastructure/audit/audit-log.service.js';
 import type { PrismaService } from '@infrastructure/prisma/prisma.service.js';
 
+import type { ReportStepCommand } from './dto/report-step-command.dto.js';
 import { ReportsRepository } from './reports.repository.js';
 
 describe('ReportsRepository draft identity collision', () => {
@@ -36,6 +37,218 @@ describe('ReportsRepository draft identity collision', () => {
     expect(prisma.report.findUnique).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         where: { businessId_periodId: { businessId: 101, periodId: 202 } },
+      }),
+    );
+  });
+});
+
+describe('ReportsRepository report step mutations', () => {
+  const business = { id: 42, role: 'business' };
+  const command = {
+    reportId: 303,
+    stepKey: 'general-production',
+    expectedVersion: 1,
+    data: {},
+  } satisfies ReportStepCommand;
+  const input = { actor: business, command, operation: 'saveDraft' } as const;
+  const now = new Date('2026-11-22T18:00:00.000Z');
+  const businessScope = {
+    is: {
+      deletedAt: null,
+      operatingStatus: 'active',
+      user: {
+        is: { id: 42, role: 'business', status: 'active', deletedAt: null },
+      },
+    },
+  };
+
+  function setup() {
+    const transaction = {
+      report: {
+        findUnique: vi.fn(),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      reportStepProgress: { update: vi.fn().mockResolvedValue({}) },
+      auditLog: { create: vi.fn().mockResolvedValue({}) },
+    };
+    const prisma = {
+      report: { findUnique: vi.fn() },
+      $transaction: vi.fn(
+        async (run: (client: typeof transaction) => Promise<unknown>) =>
+          run(transaction),
+      ),
+    };
+    const client = prisma as unknown as PrismaService;
+    return {
+      prisma,
+      transaction,
+      repository: new ReportsRepository(client, new AuditLogService(client)),
+    };
+  }
+
+  it('loads only the scoped precondition fields for the linked business', async () => {
+    const { transaction, repository } = setup();
+    const state = {
+      id: 303,
+      status: 'draft',
+      version: 1,
+      period: {},
+      stepProgress: [],
+    };
+    transaction.report.findUnique.mockResolvedValue(state);
+
+    await expect(repository.findStepMutationState(303, business)).resolves.toBe(
+      state,
+    );
+    expect(transaction.report.findUnique).toHaveBeenCalledExactlyOnceWith({
+      where: { id: 303, business: businessScope },
+      select: {
+        id: true,
+        status: true,
+        version: true,
+        period: {
+          select: {
+            startDate: true,
+            submissionDeadline: true,
+            archivedAt: true,
+          },
+        },
+        stepProgress: { select: { stepKey: true, status: true } },
+      },
+    });
+  });
+
+  it.each(['data_entry', 'officer'])(
+    'scopes %s to a nondeleted report business without requiring a link',
+    async (role) => {
+      const { transaction, repository } = setup();
+      transaction.report.findUnique.mockResolvedValue({ id: 303 });
+
+      await repository.findStepMutationState(303, { id: 7, role });
+
+      expect(transaction.report.findUnique).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          where: { id: 303, business: { is: { deletedAt: null } } },
+        }),
+      );
+    },
+  );
+
+  it.each([
+    { existing: { id: 303 }, outcome: 'forbidden' },
+    { existing: null, outcome: null },
+  ])(
+    'distinguishes a scoped miss using report identity alone ($outcome)',
+    async ({ existing, outcome }) => {
+      const { prisma, transaction, repository } = setup();
+      transaction.report.findUnique.mockResolvedValue(null);
+      prisma.report.findUnique.mockResolvedValue(existing);
+
+      await expect(
+        repository.findStepMutationState(303, business),
+      ).resolves.toBe(outcome);
+      expect(prisma.report.findUnique).toHaveBeenCalledTimes(1);
+      expect(prisma.report.findUnique).toHaveBeenLastCalledWith({
+        where: { id: 303 },
+        select: { id: true },
+      });
+    },
+  );
+
+  it('claims only the editable, scoped report at the expected version before writing in the same transaction', async () => {
+    const { prisma, transaction, repository } = setup();
+    await expect(repository.applyStepMutation(input, now)).resolves.toEqual({
+      status: 'applied',
+    });
+    expect(prisma.$transaction).toHaveBeenCalledOnce();
+    expect(transaction.report.updateMany).toHaveBeenCalledExactlyOnceWith({
+      where: {
+        id: 303,
+        status: { in: ['draft', 'rejected'] },
+        version: 1,
+        business: businessScope,
+        period: {
+          is: {
+            archivedAt: null,
+            startDate: { lte: new Date('2026-11-23T00:00:00.000Z') },
+            submissionDeadline: { gte: now },
+          },
+        },
+      },
+      data: { version: { increment: 1 } },
+    });
+    expect(
+      transaction.reportStepProgress.update,
+    ).toHaveBeenCalledExactlyOnceWith({
+      where: {
+        reportId_stepKey: {
+          reportId: 303,
+          stepKey: 'general_production',
+        },
+      },
+      data: {
+        status: 'draft',
+        draftData: {},
+        completedAt: null,
+        completedById: null,
+      },
+    });
+    expect(transaction.auditLog.create).toHaveBeenCalledOnce();
+  });
+
+  it('does not run step or audit writes when the version claim misses', async () => {
+    const { transaction, repository } = setup();
+    transaction.report.updateMany.mockResolvedValue({ count: 0 });
+    await expect(repository.applyStepMutation(input, now)).resolves.toEqual({
+      status: 'predicate_miss',
+    });
+  });
+
+  it('gives a draft save and a completion with the same expected version only one writer', async () => {
+    const { transaction, repository } = setup();
+    let version = 1;
+    transaction.report.updateMany.mockImplementation(
+      ({ where }: { where: { version?: number } }) => {
+        if (where.version !== undefined && where.version !== version) {
+          return Promise.resolve({ count: 0 });
+        }
+        version++;
+        return Promise.resolve({ count: 1 });
+      },
+    );
+
+    const outcomes = await Promise.all([
+      repository.applyStepMutation(input, now),
+      repository.applyStepMutation({ ...input, operation: 'complete' }, now),
+    ]);
+
+    expect(outcomes).toEqual([
+      { status: 'applied' },
+      { status: 'predicate_miss' },
+    ]);
+    expect(version).toBe(2);
+  });
+
+  it('keeps closed periods writable for staff while rechecking period scope in the claim', async () => {
+    const { transaction, repository } = setup();
+
+    await repository.applyStepMutation(
+      { ...input, actor: { id: 7, role: 'data_entry' } },
+      now,
+    );
+
+    expect(transaction.report.updateMany).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          business: { is: { deletedAt: null } },
+          period: {
+            is: {
+              archivedAt: null,
+              startDate: { lte: new Date('2026-11-23T00:00:00.000Z') },
+              submissionDeadline: { not: null },
+            },
+          },
+        }),
       }),
     );
   });

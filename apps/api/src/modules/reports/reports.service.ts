@@ -1,21 +1,27 @@
 import { Inject, Injectable } from '@nestjs/common';
 
-import { ERROR_CATALOG } from '@ecopark-hub/api-contract';
+import { ERROR_CATALOG, type ReportDetail } from '@ecopark-hub/api-contract';
 
 import { AppError } from '@shared/errors/app-error.js';
 import { ErrorCode } from '@shared/errors/error-code.js';
 
 import type { CreateReportDraftDto } from './dto/create-report-draft.dto.js';
+import type { ReportStepCommand } from './dto/report-step-command.dto.js';
+import type { ReportDetailResult } from './dto/reports-response.dto.js';
 import type { ReportsSetupQueryDto } from './dto/reports-setup-query.dto.js';
+import type {
+  ReportActor,
+  ReportDetailReader,
+} from './reports-detail.contract.js';
 import {
+  EDITABLE_REPORT_STATUSES,
   REPORT_AUDIT_ACTIONS,
   REPORT_READER_ROLES,
+  REPORT_STEPS,
 } from './reports.constants.js';
 import { ReportsMapper } from './reports.mapper.js';
 import { REPORT_MESSAGES } from './reports.messages.js';
 import { ReportsRepository, reportCalendarDate } from './reports.repository.js';
-
-type ReportActor = { id: number; role: string };
 
 function isBusinessActor({ role }: ReportActor): boolean {
   if (role === 'business') return true;
@@ -163,5 +169,145 @@ export class ReportsService {
     }
 
     return { created, summary: this.mapper.toSummary(report) };
+  }
+}
+
+type ReportStepMutationInput = {
+  command: ReportStepCommand;
+  actor: ReportActor;
+  operation: 'saveDraft' | 'complete';
+};
+
+function reportEditConflict(currentVersion: number): AppError {
+  const code = ErrorCode.REPORT_EDIT_CONFLICT;
+  return new AppError({
+    code,
+    ...ERROR_CATALOG[code],
+    details: { currentVersion },
+  });
+}
+
+function detailOnly(result: ReportDetailResult | ReportDetail): ReportDetail {
+  return 'detail' in result ? result.detail : result;
+}
+
+export class ReportsStepsService {
+  constructor(
+    private readonly repository: Pick<
+      ReportsRepository,
+      'findStepMutationState' | 'applyStepMutation'
+    >,
+    private readonly handoff: ReportDetailReader,
+  ) {}
+
+  saveStepDraft(
+    command: ReportStepCommand,
+    actor: ReportActor,
+  ): Promise<ReportDetail> {
+    return this.mutate({ command, actor, operation: 'saveDraft' });
+  }
+
+  completeStep(
+    command: ReportStepCommand,
+    actor: ReportActor,
+  ): Promise<ReportDetail> {
+    return this.mutate({ command, actor, operation: 'complete' });
+  }
+
+  private async mutate(input: ReportStepMutationInput): Promise<ReportDetail> {
+    const { actor, command } = input;
+    const ownBusinessOnly = isBusinessActor(actor);
+    const now = new Date();
+    await this.checkPreconditions(input, ownBusinessOnly, now);
+
+    const applied = await this.repository.applyStepMutation(input, now);
+    if (applied.status !== 'applied') {
+      const currentVersion = await this.checkPreconditions(
+        input,
+        ownBusinessOnly,
+        now,
+      );
+      if (currentVersion === command.expectedVersion) {
+        const code = ErrorCode.CONFLICT;
+        throw new AppError({ code, ...ERROR_CATALOG[code] });
+      }
+      throw reportEditConflict(currentVersion);
+    }
+
+    return detailOnly(await this.handoff.getDetail(command.reportId, actor));
+  }
+
+  private async checkPreconditions(
+    { command, actor, operation }: ReportStepMutationInput,
+    ownBusinessOnly: boolean,
+    now: Date,
+  ): Promise<number> {
+    const report = await this.repository.findStepMutationState(
+      command.reportId,
+      actor,
+    );
+    if (report === null) throw reportNotFound();
+    if (report === 'forbidden') {
+      throw new AppError({
+        code: ErrorCode.FORBIDDEN,
+        ...ERROR_CATALOG[ErrorCode.FORBIDDEN],
+      });
+    }
+    if (
+      !EDITABLE_REPORT_STATUSES.includes(
+        report.status as (typeof EDITABLE_REPORT_STATUSES)[number],
+      )
+    ) {
+      throw new AppError({
+        code: ErrorCode.REPORT_IMMUTABLE,
+        ...ERROR_CATALOG[ErrorCode.REPORT_IMMUTABLE],
+      });
+    }
+
+    const { period } = report;
+    if (
+      period.archivedAt ||
+      !period.submissionDeadline ||
+      period.startDate > reportCalendarDate(now) ||
+      (ownBusinessOnly && period.submissionDeadline < now)
+    ) {
+      throw new AppError({
+        code: ErrorCode.PERIOD_NOT_ELIGIBLE,
+        ...ERROR_CATALOG[ErrorCode.PERIOD_NOT_ELIGIBLE],
+      });
+    }
+    if (report.version !== command.expectedVersion) {
+      throw reportEditConflict(report.version);
+    }
+
+    const statusByKey = new Map(
+      report.stepProgress.map(({ stepKey, status }) => [stepKey, status]),
+    );
+    const currentIndex = REPORT_STEPS.findIndex(
+      ({ internalKey }) => statusByKey.get(internalKey) === 'draft',
+    );
+    const requestedIndex = REPORT_STEPS.findIndex(
+      ({ publicKey }) => publicKey === command.stepKey,
+    );
+    const requestedStep = REPORT_STEPS[requestedIndex];
+    if (!requestedStep)
+      throw new Error(`Missing report step ${command.stepKey}.`);
+    if (currentIndex !== -1 && requestedIndex > currentIndex) {
+      throw new AppError({
+        code: ErrorCode.STEP_ORDER_CONFLICT,
+        ...ERROR_CATALOG[ErrorCode.STEP_ORDER_CONFLICT],
+      });
+    }
+    if (
+      operation === 'saveDraft' &&
+      statusByKey.get(requestedStep.internalKey) === 'completed'
+    ) {
+      throw new AppError({
+        code: ErrorCode.STEP_ALREADY_COMPLETED,
+        ...ERROR_CATALOG[ErrorCode.STEP_ALREADY_COMPLETED],
+      });
+    }
+
+    return report.version;
   }
 }

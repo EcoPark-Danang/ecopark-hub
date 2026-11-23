@@ -2,9 +2,11 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpStatus,
   Inject,
   Param,
+  Patch,
   Post,
   Query,
   Req,
@@ -17,6 +19,7 @@ import {
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiExtraModels,
+  ApiHeader,
   ApiOkResponse,
   ApiParam,
   ApiQuery,
@@ -25,7 +28,7 @@ import {
 
 import type { Request, Response } from 'express';
 
-import { ERROR_CATALOG } from '@ecopark-hub/api-contract';
+import { ERROR_CATALOG, REPORT_STEP_KEYS } from '@ecopark-hub/api-contract';
 
 import { JwtAuthGuard } from '@shared/auth/jwt-auth.guard.js';
 import { Roles } from '@shared/auth/roles.decorator.js';
@@ -47,17 +50,30 @@ import {
   reportDetailParamsSchema,
 } from './dto/report-detail-params.dto.js';
 import {
+  type ReportStepCommand,
+  parseReportStepBody,
+} from './dto/report-step-command.dto.js';
+import {
+  type ReportStepRouteDto,
+  parseReportStepIfMatch,
+  reportStepRouteSchema,
+} from './dto/report-step-route.dto.js';
+import {
   type ReportsSetupQueryDto,
   reportsSetupQuerySchema,
 } from './dto/reports-setup-query.dto.js';
 import { REPORT_READER_ROLES } from './reports.constants.js';
 import { REPORT_MESSAGES } from './reports.messages.js';
-import { ReportsService } from './reports.service.js';
+import { ReportsService, ReportsStepsService } from './reports.service.js';
 import {
   CreateReportDraftRequestDto,
   ReportDetailResponseDto,
   ReportDraftResponseDto,
 } from './reports.swagger.js';
+import {
+  validateCompletePayload,
+  validateDraftPayload,
+} from './steps/report-step-registry.js';
 
 type AuthenticatedRequest = Request & {
   user?: { sub?: number; role?: string };
@@ -79,6 +95,8 @@ type Actor = { id: number; role: string };
 export class ReportsController {
   constructor(
     @Inject(ReportsService) private readonly reports: ReportsService,
+    @Inject(ReportsStepsService)
+    private readonly reportSteps?: ReportsStepsService,
   ) {}
 
   @Get('setup')
@@ -173,6 +191,110 @@ export class ReportsController {
     );
     response.status(created ? HttpStatus.CREATED : HttpStatus.OK);
     return envelope(summary);
+  }
+
+  @Patch(':reportId/steps/:stepKey')
+  @Roles('business', 'data_entry', 'officer')
+  @ApiParam({
+    name: 'reportId',
+    schema: { type: 'integer', minimum: 1, maximum: 2_147_483_647 },
+  })
+  @ApiParam({
+    name: 'stepKey',
+    enum: [...REPORT_STEP_KEYS],
+    example: 'general-production',
+  })
+  @ApiHeader({
+    name: 'If-Match',
+    required: true,
+    example: '"1"',
+    description: 'Current report version used for optimistic concurrency.',
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['data'],
+      additionalProperties: false,
+      properties: { data: { type: 'object', additionalProperties: true } },
+    },
+  })
+  @ApiOkResponse({
+    description: 'Draft saved and full report detail returned.',
+    schema: { type: 'object', properties: { data: { type: 'object' } } },
+  })
+  async saveStepDraft(
+    @Param() rawParams: ReportStepRouteDto,
+    @Body() rawBody: unknown,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    const params = reportStepRouteSchema.parse(rawParams);
+    const body = parseReportStepBody(
+      rawBody,
+      Buffer.byteLength(JSON.stringify(rawBody) ?? '', 'utf8'),
+    );
+    const command: ReportStepCommand = {
+      ...params,
+      ...body,
+      data: validateDraftPayload(params.stepKey, body.data),
+      expectedVersion: parseReportStepIfMatch(ifMatch),
+    };
+    const actor = this.requireActor(request);
+    const service =
+      this.reportSteps ?? (this.reports as unknown as ReportsStepsService);
+    return envelope(await service.saveStepDraft(command, actor));
+  }
+
+  @Post(':reportId/steps/:stepKey/complete')
+  @Roles('business', 'data_entry', 'officer')
+  @ApiParam({
+    name: 'reportId',
+    schema: { type: 'integer', minimum: 1, maximum: 2_147_483_647 },
+  })
+  @ApiParam({
+    name: 'stepKey',
+    enum: [...REPORT_STEP_KEYS],
+    example: 'general-production',
+  })
+  @ApiHeader({
+    name: 'If-Match',
+    required: true,
+    example: '"1"',
+    description: 'Current report version used for optimistic concurrency.',
+  })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['data'],
+      additionalProperties: false,
+      properties: { data: { type: 'object', additionalProperties: true } },
+    },
+  })
+  @ApiOkResponse({
+    description: 'Step completed and full report detail returned.',
+    schema: { type: 'object', properties: { data: { type: 'object' } } },
+  })
+  async completeStep(
+    @Param() rawParams: ReportStepRouteDto,
+    @Body() rawBody: unknown,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    const params = reportStepRouteSchema.parse(rawParams);
+    const body = parseReportStepBody(
+      rawBody,
+      Buffer.byteLength(JSON.stringify(rawBody) ?? '', 'utf8'),
+    );
+    const command: ReportStepCommand = {
+      ...params,
+      ...body,
+      data: validateCompletePayload(params.stepKey, body.data),
+      expectedVersion: parseReportStepIfMatch(ifMatch),
+    };
+    const actor = this.requireActor(request);
+    const service =
+      this.reportSteps ?? (this.reports as unknown as ReportsStepsService);
+    return envelope(await service.completeStep(command, actor));
   }
 
   private requireActor(request: AuthenticatedRequest): Actor {
