@@ -75,14 +75,10 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
           seasonalWorkers: 45,
           otherWorkers: 15,
           materials: [
-            { name: 'Phôi thép SP20', quantity: 28500, unit: 'tấn/tháng' },
-            {
-              name: 'Hợp kim Silico Mangan',
-              quantity: 210,
-              unit: 'tấn/tháng',
-            },
-            { name: 'Oxy hóa lỏng', quantity: 12000, unit: 'm³' },
-          ],
+            'Phôi thép SP20 (28.500 tấn/tháng)',
+            'Hợp kim Silico Mangan (210 tấn/tháng)',
+            'Oxy hóa lỏng (12.000 m³/tháng)',
+          ].join('\n'),
           plantCapacity: { quantity: 350000, unit: 'tấn/năm' },
           operatingRatePercent: 88.5,
         },

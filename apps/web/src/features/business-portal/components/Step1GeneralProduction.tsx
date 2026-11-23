@@ -244,6 +244,8 @@ export function Step1GeneralProduction() {
                   id="report-capacityQuantity"
                   min={0}
                   placeholder="Ví dụ: 25000"
+                  // Matches DECIMAL(18, 4) of production_info.plant_capacity.
+                  step="0.0001"
                   type="number"
                   {...form.register('capacityQuantity', {
                     setValueAs: (value: string) =>

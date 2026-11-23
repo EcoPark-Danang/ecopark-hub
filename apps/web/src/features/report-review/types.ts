@@ -15,12 +15,6 @@ export type ReviewStepNote = {
   createdAt: string;
 };
 
-export type ReviewMaterial = {
-  name: string;
-  quantity: number | null;
-  unit: string;
-};
-
 export type ReviewStep1GeneralProductionData = {
   business: {
     name: string;
@@ -40,7 +34,8 @@ export type ReviewStep1GeneralProductionData = {
     fullTimeWorkers: number | null;
     seasonalWorkers: number | null;
     otherWorkers: number | null;
-    materials: ReviewMaterial[];
+    /** Free text as entered, e.g. "Thép cán nóng (350 tấn/tháng)". */
+    materials: string;
     plantCapacity: { quantity: number | null; unit: string };
     operatingRatePercent: number | null;
   };
