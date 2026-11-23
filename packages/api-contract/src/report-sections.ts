@@ -1,7 +1,12 @@
 import type {
+  DISCHARGE_MODE_CODES,
   LEADERSHIP_INTEREST_CODES,
   MONITORING_FREQUENCY_CODES,
+  PILOT_READINESS_CODES,
+  REUSE_PURPOSE_CODES,
+  REUSE_QUALITY_STANDARD_CODES,
   SUPPORT_NEED_CODES,
+  WASTEWATER_REUSE_BARRIER_CODES,
 } from './report-options.js';
 
 /**
@@ -65,4 +70,37 @@ export type EnvironmentEcoIndustrialSection = {
   readinessJoin: 'yes' | 'no' | null;
   readinessReason: string;
   supportNeeds: (typeof SUPPORT_NEED_CODES)[number][];
+};
+
+/**
+ * Step 3: `wastewater-reuse` (contract 6.3). Without reuse demand every reuse
+ * field is empty. A stored code outside the shared codes reads as `null`.
+ */
+export type WastewaterReuseSection = {
+  wastewaterFlow: number | null;
+  processRows: { stage: string; percentage: number }[];
+  treatmentCapacity: number | null;
+  treatmentSystems: { name: string; capacity: number | null }[];
+  pollutants: {
+    parameter: string;
+    unit: string;
+    influent: number | null;
+    effluent: number | null;
+    standard: string;
+  }[];
+  /** Free text with its units, for example "2.000.000 VND/tháng". */
+  operatingCost: string;
+  dischargeMode: (typeof DISCHARGE_MODE_CODES)[number] | null;
+  reuseDemand: 'yes' | 'no' | null;
+  reuseVolume: number | null;
+  reusePurposes: (typeof REUSE_PURPOSE_CODES)[number][];
+  reusePurposeOther: string;
+  qualityStandard: (typeof REUSE_QUALITY_STANDARD_CODES)[number] | null;
+  pollutantQuality: string;
+  industryQuality: string;
+  specialQuality: string;
+  maxReuseCost: number | null;
+  pilotReadiness: (typeof PILOT_READINESS_CODES)[number] | null;
+  obstacles: (typeof WASTEWATER_REUSE_BARRIER_CODES)[number][];
+  obstaclesOther: string;
 };

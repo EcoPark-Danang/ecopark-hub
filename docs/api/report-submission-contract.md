@@ -277,9 +277,8 @@ Current implementation limits:
 
 - `businessSnapshot` and `periodSnapshot` are `null` until snapshot storage
   exists (section 8).
-- Only `general-production` and `environment-eco-industrial` build a
-  `completed` section from the normalized tables; the other steps return
-  `null` until their mapping is implemented.
+- Steps 1–3 build a `completed` section from the normalized tables; the
+  other steps return `null` until their mapping is implemented.
 - A stored draft is only checked to be a JSON object until the step draft
   schemas exist.
 
@@ -716,6 +715,8 @@ type WastewaterPollutant = {
 - Normalization: `reuseDemand = no` → the `wastewater_reuse` row is deleted
   and every reuse field reads back as empty. `pilotReadiness ≠ not_ready` →
   `obstacles = []`.
+- `connection_status`, `reuse_quality_type`, and `pilot_readiness_level` store
+  the codes. A stored value outside the codes reads back as `null`.
 - File upload (section 5 of the UI) is out of scope; see section 1.
 
 ### 6.4 Step 4: `solid-waste`

@@ -101,6 +101,45 @@ const reportDetailSelect = {
       needsPolicySupport: true,
     },
   },
+  // Step 3 (contract 6.3). Child rows keep their insertion order.
+  wastewater: {
+    select: {
+      flowRate: true,
+      wwtpCapacity: true,
+      operatingCost: true,
+      connectionStatus: true,
+      hasReuseDemand: true,
+    },
+  },
+  wastewaterStageAllocations: {
+    select: { stageName: true, percentage: true },
+    orderBy: { id: 'asc' },
+  },
+  wastewaterTreatmentSystems: {
+    select: { systemName: true, capacityM3PerDay: true },
+    orderBy: { id: 'asc' },
+  },
+  wastewaterParameters: {
+    select: {
+      parameterName: true,
+      unit: true,
+      inputValue: true,
+      outputValue: true,
+      note: true,
+    },
+    orderBy: { id: 'asc' },
+  },
+  wastewaterReuse: {
+    select: {
+      desiredReuseVolumeM3PerDay: true,
+      reusePurpose: true,
+      reuseQualityType: true,
+      reuseQualityOtherParams: true,
+      maxAcceptableCostVndPerM3: true,
+      pilotReadinessLevel: true,
+      barrierCodes: true,
+    },
+  },
   stepProgress: {
     select: {
       ...reportSummarySelect.stepProgress.select,

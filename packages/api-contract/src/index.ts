@@ -42,6 +42,7 @@ export {
 export type {
   EnvironmentEcoIndustrialSection,
   GeneralProductionSection,
+  WastewaterReuseSection,
 } from './report-sections.js';
 export {
   REPORT_ERROR_CODES,

@@ -5,6 +5,7 @@ import {
 } from '@ecopark-hub/api-contract';
 
 import type { ReportDetailRecord } from '../reports.repository.js';
+import { findCode, toRadio } from './values.js';
 
 export type EnvironmentEcoIndustrialRecord = Pick<
   ReportDetailRecord,
@@ -18,16 +19,6 @@ const LEADERSHIP_INTEREST_BY_LABEL: Record<
   string,
   NonNullable<LeadershipInterest>
 > = { Cao: 'high', 'Trung bình': 'medium', Thấp: 'low' };
-
-/** The first value of each two-value radio means `true` (contract 6.2). */
-function toRadio<Yes extends string, No extends string>(
-  value: boolean | null | undefined,
-  yes: Yes,
-  no: No,
-): Yes | No | null {
-  if (value === null || value === undefined) return null;
-  return value ? yes : no;
-}
 
 // 3, 4, 6, or 12 months read back as the preset; other values as `other`.
 function toMonitoring(months: number | null | undefined) {
@@ -50,8 +41,11 @@ function toLeadershipInterest(
   value: string | null | undefined,
 ): LeadershipInterest {
   if (!value) return null;
-  const code = LEADERSHIP_INTEREST_CODES.find((item) => item === value);
-  return code ?? LEADERSHIP_INTEREST_BY_LABEL[value] ?? null;
+  return (
+    findCode(value, LEADERSHIP_INTEREST_CODES) ??
+    LEADERSHIP_INTEREST_BY_LABEL[value] ??
+    null
+  );
 }
 
 /** Builds the completed step 2 section from the normalized tables (6.2). */
