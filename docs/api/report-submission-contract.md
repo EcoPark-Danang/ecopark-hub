@@ -280,8 +280,7 @@ Current implementation limits:
   exists (section 8).
 - Only `general-production` builds a `completed` section from the normalized
   tables; the other steps return `null` until their mapping is implemented.
-  `materials` and `capacity` read back as `""` until the columns from 11.1
-  exist.
+  `capacity` reads back as `""` until 11.1 is decided.
 - A stored draft is only checked to be a JSON object until the step draft
   schemas exist.
 
@@ -587,7 +586,7 @@ Tables: `reports` (reporter), `production_info`, `resource_cost`, `fuel_usage`.
 | `officialEmployees`           | integer         | required, ≥ 0                | `production_info.full_time_workers`          |
 | `seasonalEmployees`           | integer \| null | optional, ≥ 0                | `production_info.seasonal_workers`           |
 | `otherEmployees`              | integer \| null | optional, ≥ 0                | `production_info.other_workers`              |
-| `materials`                   | string          | required, 1–255              | see 11.1                                     |
+| `materials`                   | string          | required, 1–255              | `production_info.materials_description`      |
 | `capacity`                    | string          | required, 1–255              | see 11.1                                     |
 | `cleanWaterSource`            | string          | required, 1–255              | `resource_cost.water_source`                 |
 | `cleanWaterMonthly`           | number          | required, ≥ 0 (m³/tháng)     | `resource_cost.clean_water_m3`               |
@@ -960,10 +959,10 @@ outside the transaction and are not part of this MVP contract.
 These do not change the endpoints, but each needs an answer before the related
 field is implemented. Until then the server uses the stated default.
 
-| #    | Question                                                                                                                                                                                | Default until decided                                                                                          |
-| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| 11.1 | Step 1 `materials` and `capacity` stay free text (for example "Thép cán nóng (350 tấn/tháng)"), but `production_info` only has number + unit columns.                                   | Add `production_info.materials_description` and `capacity_description` (`VARCHAR(255)`) in the next migration. |
-| 11.2 | Unit of step 3 `operatingCost` (VND/m³ or VND/tháng).                                                                                                                                   | Number in VND/tháng; FE shows the unit next to the input.                                                      |
-| 11.3 | `hazardousRows[]`, `equipment[]` (step 4) and `demandRows[]` (step 5) require at least one row, so a business without hazardous recyclables or material needs cannot complete the step. | Keep ≥ 1 as the FE does today; changing it only relaxes validation.                                            |
-| 11.4 | `exchangeType` codes (`commercial`, `free`, `freight_support`, `offset`) do not match the `exchange_type` seed (Mua bán / Miễn phí / Khác), and `option_lists` has no code column.      | Update the seed to the four UI labels and map code ↔ label in the API.                                         |
-| 11.6 | Whether an admin reject should reopen individual steps for draft saving (a future `needs_revision` step status).                                                                        | Out of scope: a rejected report keeps its steps `completed`, which are edited through `/complete`.             |
+| #    | Question                                                                                                                                                                                | Default until decided                                                                                       |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| 11.1 | Step 1 `capacity` is free text, but `production_info` stores `plant_capacity` + `plant_capacity_unit`. `materials` is decided: free text in `production_info.materials_description`.    | The UI will split `capacity` into a value and a unit that match the existing columns; the contract follows. |
+| 11.2 | Unit of step 3 `operatingCost` (VND/m³ or VND/tháng).                                                                                                                                   | Number in VND/tháng; FE shows the unit next to the input.                                                   |
+| 11.3 | `hazardousRows[]`, `equipment[]` (step 4) and `demandRows[]` (step 5) require at least one row, so a business without hazardous recyclables or material needs cannot complete the step. | Keep ≥ 1 as the FE does today; changing it only relaxes validation.                                         |
+| 11.4 | `exchangeType` codes (`commercial`, `free`, `freight_support`, `offset`) do not match the `exchange_type` seed (Mua bán / Miễn phí / Khác), and `option_lists` has no code column.      | Update the seed to the four UI labels and map code ↔ label in the API.                                      |
+| 11.6 | Whether an admin reject should reopen individual steps for draft saving (a future `needs_revision` step status).                                                                        | Out of scope: a rejected report keeps its steps `completed`, which are edited through `/complete`.          |

@@ -277,8 +277,7 @@ failed failed
     Int seasonal_workers "❓"
     Int other_workers "❓"
     String business_sector "❓"
-    Decimal total_materials_per_month "❓"
-    String materials_unit "❓"
+    String materials_description "❓"
     Decimal plant_capacity "❓"
     String plant_capacity_unit "❓"
     DateTime created_at 

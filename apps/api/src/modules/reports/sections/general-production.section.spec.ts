@@ -52,6 +52,7 @@ describe('toGeneralProductionSection', () => {
         fullTimeWorkers: 100,
         seasonalWorkers: 15,
         otherWorkers: 5,
+        materialsDescription: 'Thép cán nóng (350 tấn/tháng)',
       },
       resourceCost: {
         waterSource: 'Nước máy KCN',
@@ -86,7 +87,7 @@ describe('toGeneralProductionSection', () => {
       officialEmployees: 100,
       seasonalEmployees: 15,
       otherEmployees: 5,
-      materials: '',
+      materials: 'Thép cán nóng (350 tấn/tháng)',
       capacity: '',
       cleanWaterSource: 'Nước máy KCN',
       cleanWaterMonthly: 1250.5,

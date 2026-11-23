@@ -65,8 +65,8 @@ export function toGeneralProductionSection(
     officialEmployees: production?.fullTimeWorkers ?? null,
     seasonalEmployees: production?.seasonalWorkers ?? null,
     otherEmployees: production?.otherWorkers ?? null,
-    // TODO: read the text columns added for open decision 11.1.
-    materials: '',
+    materials: production?.materialsDescription ?? '',
+    // TODO: read `plant_capacity` and its unit once the UI splits them.
     capacity: '',
     cleanWaterSource: cost?.waterSource ?? '',
     cleanWaterMonthly: toNumber(cost?.cleanWaterM3),

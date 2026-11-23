@@ -18,9 +18,9 @@ export type GeneralProductionSection = {
   officialEmployees: number | null;
   seasonalEmployees: number | null;
   otherEmployees: number | null;
-  /** Always `""` until the column from open decision 11.1 exists. */
+  /** Free text, for example "Thép cán nóng (350 tấn/tháng)". */
   materials: string;
-  /** Always `""` until the column from open decision 11.1 exists. */
+  /** Always `""` until the value/unit split of open decision 11.1 lands. */
   capacity: string;
   cleanWaterSource: string;
   cleanWaterMonthly: number | null;

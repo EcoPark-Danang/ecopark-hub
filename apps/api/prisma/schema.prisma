@@ -414,18 +414,18 @@ model ReportStepProgress {
 }
 
 model ProductionInfo {
-  reportId               Int      @id @map("report_id")
-  totalEmployees         Int?     @map("total_employees")
-  fullTimeWorkers        Int?     @map("full_time_workers")
-  seasonalWorkers        Int?     @map("seasonal_workers")
-  otherWorkers           Int?     @map("other_workers")
-  businessSector         String?  @map("business_sector") @db.VarChar(500)
-  totalMaterialsPerMonth Decimal? @map("total_materials_per_month") @db.Decimal(18, 4)
-  materialsUnit          String?  @map("materials_unit") @db.VarChar(100)
-  plantCapacity          Decimal? @map("plant_capacity") @db.Decimal(18, 4)
-  plantCapacityUnit      String?  @map("plant_capacity_unit") @db.VarChar(100)
-  createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  reportId             Int      @id @map("report_id")
+  totalEmployees       Int?     @map("total_employees")
+  fullTimeWorkers      Int?     @map("full_time_workers")
+  seasonalWorkers      Int?     @map("seasonal_workers")
+  otherWorkers         Int?     @map("other_workers")
+  businessSector       String?  @map("business_sector") @db.VarChar(500)
+  /// Vật liệu chính đúng như DN nhập, ví dụ "Thép cán nóng (350 tấn/tháng)".
+  materialsDescription String?  @map("materials_description") @db.VarChar(255)
+  plantCapacity        Decimal? @map("plant_capacity") @db.Decimal(18, 4)
+  plantCapacityUnit    String?  @map("plant_capacity_unit") @db.VarChar(100)
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   report Report @relation(fields: [reportId], references: [id], onDelete: Cascade)
 

@@ -230,18 +230,17 @@ Bảng trung tâm — đại diện cho 1 lần doanh nghiệp nộp báo cáo t
 
 Thông tin lao động, lĩnh vực sản xuất, nguyên vật liệu chính và công suất nhà máy.
 
-| Tên cột (EN)                | Kiểu dữ liệu    | Ràng buộc                   | Mô tả (VN)                            |
-| :-------------------------- | :-------------- | :-------------------------- | :------------------------------------ |
-| `report_id`                 | `int`           | PK, FK → `reports.id` (1-1) | Khóa chính đồng thời là khóa ngoại    |
-| `total_employees`           | `int`           | NULL                        | Tổng số nhân viên / người lao động    |
-| `full_time_workers`         | `int`           | NULL                        | Số công nhân chính thức               |
-| `seasonal_workers`          | `int`           | NULL                        | Số công nhân thời vụ                  |
-| `other_workers`             | `int`           | NULL                        | Lao động khác                         |
-| `business_sector`           | `varchar(500)`  | NULL                        | Lĩnh vực sản xuất chính               |
-| `total_materials_per_month` | `numeric(18,4)` | NULL                        | Tổng vật liệu chính đầu vào/tháng     |
-| `materials_unit`            | `varchar(100)`  | NULL                        | Đơn vị tính (VD: 'tấn gỗ', 'kg/ngày') |
-| `plant_capacity`            | `numeric(18,4)` | NULL                        | Công suất nhà máy                     |
-| `plant_capacity_unit`       | `varchar(100)`  | NULL                        | Đơn vị công suất                      |
+| Tên cột (EN)            | Kiểu dữ liệu    | Ràng buộc                   | Mô tả (VN)                         |
+| :---------------------- | :-------------- | :-------------------------- | :--------------------------------- |
+| `report_id`             | `int`           | PK, FK → `reports.id` (1-1) | Khóa chính đồng thời là khóa ngoại |
+| `total_employees`       | `int`           | NULL                        | Tổng số nhân viên / người lao động |
+| `full_time_workers`     | `int`           | NULL                        | Số công nhân chính thức            |
+| `seasonal_workers`      | `int`           | NULL                        | Số công nhân thời vụ               |
+| `other_workers`         | `int`           | NULL                        | Lao động khác                      |
+| `business_sector`       | `varchar(500)`  | NULL                        | Lĩnh vực sản xuất chính            |
+| `materials_description` | `varchar(255)`  | NULL                        | Vật liệu chính, nguyên văn DN nhập |
+| `plant_capacity`        | `numeric(18,4)` | NULL                        | Công suất nhà máy                  |
+| `plant_capacity_unit`   | `varchar(100)`  | NULL                        | Đơn vị công suất                   |
 
 ### 3.3. `resource_cost` (1–1 với `reports`)
 

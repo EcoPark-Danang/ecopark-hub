@@ -55,6 +55,7 @@ const reportDetailSelect = {
       fullTimeWorkers: true,
       seasonalWorkers: true,
       otherWorkers: true,
+      materialsDescription: true,
     },
   },
   resourceCost: {
