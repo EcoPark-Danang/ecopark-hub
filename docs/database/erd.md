@@ -373,7 +373,7 @@ failed failed
     Int report_id "🗝️"
     Decimal flow_rate "❓"
     Decimal wwtp_capacity "❓"
-    Decimal operating_cost "❓"
+    String operating_cost "❓"
     String connection_status "❓"
     Boolean has_reuse_demand "❓"
     DateTime created_at 

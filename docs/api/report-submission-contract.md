@@ -676,7 +676,7 @@ Tables: `wastewater`, `wastewater_stage_allocation`,
 | `treatmentCapacity`  | number                                 | required, ≥ 0 (m³/ngày đêm)                       | `wastewater.wwtp_capacity`                         |
 | `treatmentSystems[]` | `{ name, capacity }[]`                 | ≥ 1 row                                           | `wastewater_treatment_systems`                     |
 | `pollutants[]`       | `WastewaterPollutant[]`                | ≥ 1 row                                           | `wastewater_parameters`                            |
-| `operatingCost`      | number \| null                         | optional, ≥ 0 (unit: see 11.2)                    | `wastewater.operating_cost`                        |
+| `operatingCost`      | string                                 | optional, ≤ 255, free text with units             | `wastewater.operating_cost`                        |
 | `dischargeMode`      | `DISCHARGE_MODE_CODES`                 | required                                          | `wastewater.connection_status`                     |
 | `reuseDemand`        | `'yes' \| 'no'`                        | required                                          | `wastewater.has_reuse_demand`                      |
 | `reuseVolume`        | number \| null                         | when `reuseDemand = yes`: required, > 0 (m³/ngày) | `wastewater_reuse.desired_reuse_volume_m3_per_day` |
@@ -707,7 +707,8 @@ type WastewaterPollutant = {
 ```
 
 - `pollutants[].influent` and `effluent` change from string to
-  `number | null`. A new report starts with seven rows (pH, TSS, BOD, COD,
+  `number | null`. `operatingCost` stays free text because it carries both the
+  money and the time unit, for example `2.000.000 VND/tháng`. A new report starts with seven rows (pH, TSS, BOD, COD,
   N-NH4, T-N, T-P).
 - Only the text of the selected `qualityStandard` is stored, in
   `reuse_quality_other_params`; the columns `reuse_quality_tss_max`,
@@ -964,7 +965,6 @@ field is implemented. Until then the server uses the stated default.
 
 | #    | Question                                                                                                                                                                                | Default until decided                                                                              |
 | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| 11.2 | Unit of step 3 `operatingCost` (VND/m³ or VND/tháng).                                                                                                                                   | Number in VND/tháng; FE shows the unit next to the input.                                          |
 | 11.3 | `hazardousRows[]`, `equipment[]` (step 4) and `demandRows[]` (step 5) require at least one row, so a business without hazardous recyclables or material needs cannot complete the step. | Keep ≥ 1 as the FE does today; changing it only relaxes validation.                                |
 | 11.4 | `exchangeType` codes (`commercial`, `free`, `freight_support`, `offset`) do not match the `exchange_type` seed (Mua bán / Miễn phí / Khác), and `option_lists` has no code column.      | Update the seed to the four UI labels and map code ↔ label in the API.                             |
 | 11.6 | Whether an admin reject should reopen individual steps for draft saving (a future `needs_revision` step status).                                                                        | Out of scope: a rejected report keeps its steps `completed`, which are edited through `/complete`. |

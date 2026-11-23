@@ -546,7 +546,7 @@ model Wastewater {
   reportId         Int      @id @map("report_id")
   flowRate         Decimal? @map("flow_rate") @db.Decimal(18, 4)
   wwtpCapacity     Decimal? @map("wwtp_capacity") @db.Decimal(18, 4)
-  operatingCost    Decimal? @map("operating_cost") @db.Decimal(18, 2)
+  operatingCost    String?  @map("operating_cost") @db.VarChar(255)
   connectionStatus String?  @map("connection_status") @db.VarChar(100)
   /// false: DN không có nhu cầu tái sử dụng, không có dòng wastewater_reuse.
   hasReuseDemand   Boolean? @map("has_reuse_demand")
