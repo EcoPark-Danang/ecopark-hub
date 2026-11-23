@@ -17,12 +17,12 @@ const validValues = {
     {
       parameter: 'TSS',
       unit: 'mg/L',
-      influent: '285',
-      effluent: '32.5',
+      influent: 285,
+      effluent: 32.5,
       standard: 'Cột B',
     },
   ],
-  operatingCost: '12,800',
+  operatingCost: '12.800 VND/m³',
   dischargeMode: 'direct_treatment_plant',
   reuseDemand: 'yes',
   reuseVolume: 150,
@@ -39,6 +39,39 @@ const validValues = {
 };
 
 describe('step3WastewaterReuseSchema', () => {
+  it('accepts pollutant values as numbers or empty', () => {
+    const pollutant = validValues.pollutants[0];
+    expect(
+      step3WastewaterReuseSchema.safeParse({
+        ...validValues,
+        pollutants: [{ ...pollutant, influent: 0, effluent: null }],
+      }).success,
+    ).toBe(true);
+  });
+
+  it.each([
+    ['a text value', '285'],
+    ['a negative value', -1],
+  ])('rejects %s as a pollutant value', (_label, influent) => {
+    const pollutant = validValues.pollutants[0];
+    expect(
+      step3WastewaterReuseSchema.safeParse({
+        ...validValues,
+        pollutants: [{ ...pollutant, influent }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('keeps the operating cost as text with its units', () => {
+    const result = step3WastewaterReuseSchema.safeParse({
+      ...validValues,
+      operatingCost: '2.000.000 VND/tháng',
+    });
+    expect(result.success && result.data.operatingCost).toBe(
+      '2.000.000 VND/tháng',
+    );
+  });
+
   it('accepts wastewater treatment and water reuse data', () => {
     expect(step3WastewaterReuseSchema.safeParse(validValues).success).toBe(
       true,

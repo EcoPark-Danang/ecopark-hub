@@ -7,6 +7,12 @@ import type {
 
 import type { Step3WastewaterReuseValues } from '../schemas/step3-wastewater-reuse';
 
+// An empty cell is a missing value, stored as NULL (contract 6.3).
+function toPollutantValue(value: unknown): number | null {
+  if (value === '' || value === null || value === undefined) return null;
+  return Number(value);
+}
+
 type PollutantField = FieldArrayWithId<
   Step3WastewaterReuseValues,
   'pollutants',
@@ -55,14 +61,26 @@ export function ReportWastewaterPollutantTable({
                 </td>
                 <td className="px-3 py-2">
                   <input
+                    aria-label={`Đầu vào của ${field.parameter || 'chỉ tiêu mới'}`}
                     className="w-20 rounded border px-1.5 py-1 text-xs"
-                    {...register(`pollutants.${index}.influent` as const)}
+                    min={0}
+                    step="0.0001"
+                    type="number"
+                    {...register(`pollutants.${index}.influent` as const, {
+                      setValueAs: toPollutantValue,
+                    })}
                   />
                 </td>
                 <td className="px-3 py-2">
                   <input
+                    aria-label={`Sau xử lý của ${field.parameter || 'chỉ tiêu mới'}`}
                     className="w-20 rounded border px-1.5 py-1 text-xs"
-                    {...register(`pollutants.${index}.effluent` as const)}
+                    min={0}
+                    step="0.0001"
+                    type="number"
+                    {...register(`pollutants.${index}.effluent` as const, {
+                      setValueAs: toPollutantValue,
+                    })}
                   />
                 </td>
                 <td className="px-3 py-2">
@@ -92,8 +110,8 @@ export function ReportWastewaterPollutantTable({
           append({
             parameter: '',
             unit: 'mg/L',
-            influent: '',
-            effluent: '',
+            influent: null,
+            effluent: null,
             standard: '',
           })
         }

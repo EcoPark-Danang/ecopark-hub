@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { byproductExchangeReportSchema } from './report-step-byproduct-exchange';
 
 describe('byproductExchangeReportSchema', () => {
-  it('requires at least one secondary-material demand row', () => {
-    expect(() =>
-      byproductExchangeReportSchema.parse({
+  it('accepts a business without secondary-material needs', () => {
+    expect(
+      byproductExchangeReportSchema.safeParse({
         hasExchanged: 'no',
         exchangePartners: [],
         demandRows: [],
@@ -13,8 +13,8 @@ describe('byproductExchangeReportSchema', () => {
         barrierNotes: '',
         sharePublic: false,
         platformFeatures: [],
-      }),
-    ).toThrow();
+      }).success,
+    ).toBe(true);
   });
 });
 
@@ -43,6 +43,30 @@ describe('exchange partner options', () => {
       }).success,
     ).toBe(true);
   });
+
+  it.each(['commercial', 'free', 'other'])(
+    'accepts the %s exchange type',
+    (exchangeType) => {
+      expect(
+        byproductExchangeReportSchema.safeParse({
+          ...baseValues,
+          exchangePartners: [{ ...partner, exchangeType }],
+        }).success,
+      ).toBe(true);
+    },
+  );
+
+  it.each(['freight_support', 'offset'])(
+    'rejects the removed %s exchange type',
+    (exchangeType) => {
+      expect(
+        byproductExchangeReportSchema.safeParse({
+          ...baseValues,
+          exchangePartners: [{ ...partner, exchangeType }],
+        }).success,
+      ).toBe(false);
+    },
+  );
 
   it('rejects Vietnamese labels instead of codes', () => {
     expect(

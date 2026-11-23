@@ -8,10 +8,9 @@ export const EXCHANGE_FREQUENCY_OPTIONS = [
 ] as const;
 
 export const EXCHANGE_TYPE_OPTIONS = [
-  { label: 'Mua bán thương mại', value: 'commercial' },
-  { label: 'Miễn phí (cho tặng)', value: 'free' },
-  { label: 'Hỗ trợ cước', value: 'freight_support' },
-  { label: 'Trao đổi bù trừ', value: 'offset' },
+  { label: 'Mua bán', value: 'commercial' },
+  { label: 'Miễn phí', value: 'free' },
+  { label: 'Khác', value: 'other' },
 ] as const;
 
 const partner = z.object({
@@ -19,7 +18,7 @@ const partner = z.object({
   industry: z.string(),
   volume: z.string(),
   frequency: z.enum(['weekly', 'monthly', 'per_batch', 'irregular']),
-  exchangeType: z.enum(['commercial', 'free', 'freight_support', 'offset']),
+  exchangeType: z.enum(['commercial', 'free', 'other']),
 });
 
 const demand = z.object({
@@ -30,7 +29,7 @@ const demand = z.object({
 export const byproductExchangeReportSchema = z.object({
   hasExchanged: z.enum(['yes', 'no']),
   exchangePartners: z.array(partner),
-  demandRows: z.array(demand).min(1),
+  demandRows: z.array(demand),
   barriers: z.array(z.enum(['legal', 'quality', 'logistics', 'data', 'other'])),
   barrierOther: z.string().trim().optional(),
   barrierNotes: z.string(),

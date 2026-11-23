@@ -19,7 +19,7 @@ describe('ReviewStep5ByproductExchange', () => {
       screen.getByText('Công ty TNHH Cơ Khí Hoà Khánh'),
     ).toBeInTheDocument();
     expect(screen.getByText('Định kỳ hàng tuần')).toBeInTheDocument();
-    expect(screen.getByText('Miễn phí (cho tặng)')).toBeInTheDocument();
+    expect(screen.getByText('Miễn phí')).toBeInTheDocument();
     expect(screen.getByText('5 danh mục thu nhận')).toBeInTheDocument();
     expect(
       screen.queryByRole('columnheader', { name: 'Khối lượng & yêu cầu' }),
@@ -33,6 +33,24 @@ describe('ReviewStep5ByproductExchange', () => {
     expect(
       screen.getByText('Gợi ý đối tác kết nối tự động (Smart Matching AI)'),
     ).toBeInTheDocument();
+  });
+
+  it('labels the other exchange type', () => {
+    const [partner] = sample.exchange.partners;
+    render(
+      <ReviewStep5ByproductExchange
+        data={{
+          ...sample,
+          exchange: {
+            ...sample.exchange,
+            partners: [{ ...partner!, exchangeType: 'other' }],
+          },
+        }}
+      />,
+    );
+
+    const cell = screen.getByRole('cell', { name: 'Khác' });
+    expect(cell).toBeInTheDocument();
   });
 
   it('handles a business without exchanges and with "other" answers', () => {

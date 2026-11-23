@@ -76,12 +76,8 @@ export const EXCHANGE_FREQUENCY_CODES = [
   'per_batch',
   'irregular',
 ] as const;
-export const EXCHANGE_TYPE_CODES = [
-  'commercial',
-  'free',
-  'freight_support',
-  'offset',
-] as const;
+/** Matches the three `exchange_type` options: Mua bán, Miễn phí, Khác. */
+export const EXCHANGE_TYPE_CODES = ['commercial', 'free', 'other'] as const;
 export const EXCHANGE_BARRIER_CODES = [
   'legal',
   'quality',

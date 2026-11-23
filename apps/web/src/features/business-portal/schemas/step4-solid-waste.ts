@@ -30,18 +30,16 @@ export const step4SolidWasteSchema = z.object({
     productionScrap: ordinaryGroup,
     other: ordinaryGroup,
   }),
-  hazardousRows: z.array(wasteRow).min(1),
+  hazardousRows: z.array(wasteRow),
   storageArea: z.number().nonnegative(),
-  equipment: z
-    .array(
-      z.object({
-        name: z.string().min(1),
-        ordinaryCount: z.number().nonnegative(),
-        hazardousCount: z.number().nonnegative(),
-        note: z.string(),
-      }),
-    )
-    .min(1),
+  equipment: z.array(
+    z.object({
+      name: z.string().min(1),
+      ordinaryCount: z.number().nonnegative(),
+      hazardousCount: z.number().nonnegative(),
+      note: z.string(),
+    }),
+  ),
   ordinaryContract: z.enum(['signed', 'not_signed']),
   ordinaryCollector: z.string(),
   ordinaryFrequency: z.string(),
