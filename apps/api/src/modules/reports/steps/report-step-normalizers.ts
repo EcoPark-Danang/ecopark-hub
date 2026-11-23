@@ -282,7 +282,7 @@ const step3: StepNormalizer<'wastewater-reuse'> = async (
           data.pollutantQuality || data.industryQuality || data.specialQuality,
         ),
         maxAcceptableCostVndPerM3: data.maxReuseCost ?? null,
-        pilotReadiness: data.pilotReadiness ?? null,
+        pilotReadinessLevel: data.pilotReadiness ?? null,
         barrierCodes: data.pilotReadiness === 'not_ready' ? barriers : [],
       },
     });
