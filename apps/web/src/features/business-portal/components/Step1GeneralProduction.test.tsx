@@ -9,7 +9,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 describe('Step1GeneralProduction', () => {
-  it.each(['2.5', '25000.1234'])(
+  it.each(['2.5', '25000.12'])(
     'accepts a decimal plant capacity of %s',
     async (value) => {
       const user = userEvent.setup();
@@ -23,13 +23,13 @@ describe('Step1GeneralProduction', () => {
     },
   );
 
-  it('rejects more decimal places than the database stores', async () => {
+  it('rejects more than two decimal places', async () => {
     const user = userEvent.setup();
     render(<Step1GeneralProduction />);
     const input = screen.getByLabelText('Giá trị công suất nhà máy');
 
     await user.clear(input);
-    await user.type(input, '2.12345');
+    await user.type(input, '2.123');
 
     expect(input).toBeInvalid();
   });

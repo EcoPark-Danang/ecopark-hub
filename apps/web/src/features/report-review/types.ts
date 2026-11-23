@@ -34,7 +34,6 @@ export type ReviewStep1GeneralProductionData = {
     fullTimeWorkers: number | null;
     seasonalWorkers: number | null;
     otherWorkers: number | null;
-    /** Free text as entered, e.g. "Thép cán nóng (350 tấn/tháng)". */
     materials: string;
     plantCapacity: { quantity: number | null; unit: string };
     operatingRatePercent: number | null;
