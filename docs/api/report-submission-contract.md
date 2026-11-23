@@ -264,11 +264,10 @@ type; FE should hydrate the form from this response when resuming.
 Read access does not depend on the period (open, closed, or archived) or on
 the report status:
 
-| Role                             | Readable reports                                  |
-| -------------------------------- | ------------------------------------------------- |
-| `admin`, `data_entry`, `officer` | Reports of any non-deleted business               |
-| `business`                       | Reports of its own business, while that is active |
-| `viewer`                         | None (`403`)                                      |
+| Role                                       | Readable reports                                  |
+| ------------------------------------------ | ------------------------------------------------- |
+| `admin`, `data_entry`, `officer`, `viewer` | Reports of any non-deleted business               |
+| `business`                                 | Reports of its own business, while that is active |
 
 A missing report and a report outside the actor's scope both return
 `404 NOT_FOUND`, so report IDs of other businesses are not disclosed. An ID that
@@ -586,7 +585,7 @@ Tables: `reports` (reporter), `production_info`, `resource_cost`, `fuel_usage`.
 | `seasonalEmployees`           | integer \| null | optional, ≥ 0                | `production_info.seasonal_workers`           |
 | `otherEmployees`              | integer \| null | optional, ≥ 0                | `production_info.other_workers`              |
 | `materials`                   | string          | required, 1–255              | `production_info.materials_description`      |
-| `capacityQuantity`            | number          | required, ≥ 0, ≤ 4 decimals  | `production_info.plant_capacity`             |
+| `capacityQuantity`            | number          | required, ≥ 0, ≤ 2 decimals  | `production_info.plant_capacity`             |
 | `capacityUnit`                | string          | required, 1–100              | `production_info.plant_capacity_unit`        |
 | `cleanWaterSource`            | string          | required, 1–255              | `resource_cost.water_source`                 |
 | `cleanWaterMonthly`           | number          | required, ≥ 0 (m³/tháng)     | `resource_cost.clean_water_m3`               |

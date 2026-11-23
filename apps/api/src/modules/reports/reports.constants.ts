@@ -26,6 +26,7 @@ export const REPORT_READER_ROLES = [
   'admin',
   'data_entry',
   'officer',
+  'viewer',
   'business',
 ] as const;
 

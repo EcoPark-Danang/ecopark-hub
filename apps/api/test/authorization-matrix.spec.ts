@@ -34,7 +34,7 @@ describe('authorization matrix', () => {
       [
         ReportsController.prototype,
         'getDetail',
-        ['admin', 'data_entry', 'officer', 'business'],
+        ['admin', 'data_entry', 'officer', 'viewer', 'business'],
       ],
       [UsersController.prototype, 'findAll', ['admin']],
       [UsersController.prototype, 'create', ['admin']],

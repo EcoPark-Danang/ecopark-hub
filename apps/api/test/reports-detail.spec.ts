@@ -200,13 +200,13 @@ describe('GET /api/reports/:reportId', () => {
       expect(prisma.report.findFirst).not.toHaveBeenCalled();
     });
 
-    it.each(['viewer', 'unknown'])('forbids %s', async (role) => {
-      await read(role).expect(403);
+    it('forbids a role outside the report readers', async () => {
+      await read('unknown').expect(403);
       expect(prisma.report.findFirst).not.toHaveBeenCalled();
     });
 
     // Exact filters: no period, deadline, cycle or status restriction on reads.
-    it.each(['admin', 'data_entry', 'officer'])(
+    it.each(['admin', 'data_entry', 'officer', 'viewer'])(
       'lets %s read any non-deleted business in any period',
       async (role) => {
         await read(role).expect(200);

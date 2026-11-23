@@ -420,7 +420,6 @@ model ProductionInfo {
   seasonalWorkers      Int?     @map("seasonal_workers")
   otherWorkers         Int?     @map("other_workers")
   businessSector       String?  @map("business_sector") @db.VarChar(500)
-  /// Vật liệu chính đúng như DN nhập, ví dụ "Thép cán nóng (350 tấn/tháng)".
   materialsDescription String?  @map("materials_description") @db.VarChar(255)
   plantCapacity        Decimal? @map("plant_capacity") @db.Decimal(18, 4)
   plantCapacityUnit    String?  @map("plant_capacity_unit") @db.VarChar(100)

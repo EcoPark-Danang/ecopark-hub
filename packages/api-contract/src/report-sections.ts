@@ -18,7 +18,6 @@ export type GeneralProductionSection = {
   officialEmployees: number | null;
   seasonalEmployees: number | null;
   otherEmployees: number | null;
-  /** Free text, for example "Thép cán nóng (350 tấn/tháng)". */
   materials: string;
   capacityQuantity: number | null;
   capacityUnit: string;

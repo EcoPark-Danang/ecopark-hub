@@ -40,33 +40,33 @@ require `Authorization: Bearer <accessToken>`. The access token is valid only
 while its database session exists, is not revoked, is not expired, and the user
 is active and not deleted.
 
-| Area            | Endpoint                          | Auth | Allowed roles                                |
-| :-------------- | :-------------------------------- | :--: | :------------------------------------------- |
-| Auth            | `POST /auth/login`                |  No  | Public                                       |
-| Auth            | `POST /auth/refresh`              |  No  | Public                                       |
-| Auth            | `POST /auth/logout`               | Yes  | Any active session                           |
-| Auth            | `GET /auth/me`                    | Yes  | Any active session                           |
-| Businesses      | `GET /businesses`                 | Yes  | `admin`, `data_entry`, `officer`, `viewer`   |
-| Businesses      | `POST /businesses`                | Yes  | `admin`, `data_entry`                        |
-| Businesses      | `PATCH /businesses/:id`           | Yes  | `admin`, `data_entry`                        |
-| Businesses      | `DELETE /businesses/:id`          | Yes  | `admin`                                      |
-| Businesses      | `POST /businesses/:id/invitation` | Yes  | `admin`                                      |
-| Reports         | `GET /reports/setup`              | Yes  | `business`, `data_entry`, `officer`          |
-| Reports         | `POST /reports/drafts`            | Yes  | `business`, `data_entry`, `officer`          |
-| Reports         | `GET /reports/:reportId`          | Yes  | `admin`, `data_entry`, `officer`, `business` |
-| Users           | `GET /users`                      | Yes  | `admin`                                      |
-| Users           | `POST /users`                     | Yes  | `admin`                                      |
-| Users           | `PATCH /users/:id`                | Yes  | `admin`                                      |
-| Users           | `POST /users/:id/invitation`      | Yes  | `admin`                                      |
-| Users           | `PATCH /users/:id/enable`         | Yes  | `admin`                                      |
-| Users           | `PATCH /users/:id/disable`        | Yes  | `admin`                                      |
-| Profile         | `GET /profile`                    | Yes  | Any active session                           |
-| Profile         | `PATCH /profile`                  | Yes  | `admin`, `officer`, `data_entry`, `business` |
-| Profile         | `POST /profile/change-password`   | Yes  | `admin`, `officer`, `data_entry`, `business` |
-| Business portal | `GET /portal/business`            | Yes  | `business`                                   |
-| Business portal | `PUT /portal/business/onboarding` | Yes  | `business`                                   |
-| Health          | `GET /health`                     |  No  | Public liveness                              |
-| Health          | `GET /health/ready`               |  No  | Public readiness                             |
+| Area            | Endpoint                          | Auth | Allowed roles                                          |
+| :-------------- | :-------------------------------- | :--: | :----------------------------------------------------- |
+| Auth            | `POST /auth/login`                |  No  | Public                                                 |
+| Auth            | `POST /auth/refresh`              |  No  | Public                                                 |
+| Auth            | `POST /auth/logout`               | Yes  | Any active session                                     |
+| Auth            | `GET /auth/me`                    | Yes  | Any active session                                     |
+| Businesses      | `GET /businesses`                 | Yes  | `admin`, `data_entry`, `officer`, `viewer`             |
+| Businesses      | `POST /businesses`                | Yes  | `admin`, `data_entry`                                  |
+| Businesses      | `PATCH /businesses/:id`           | Yes  | `admin`, `data_entry`                                  |
+| Businesses      | `DELETE /businesses/:id`          | Yes  | `admin`                                                |
+| Businesses      | `POST /businesses/:id/invitation` | Yes  | `admin`                                                |
+| Reports         | `GET /reports/setup`              | Yes  | `business`, `data_entry`, `officer`                    |
+| Reports         | `POST /reports/drafts`            | Yes  | `business`, `data_entry`, `officer`                    |
+| Reports         | `GET /reports/:reportId`          | Yes  | `admin`, `data_entry`, `officer`, `viewer`, `business` |
+| Users           | `GET /users`                      | Yes  | `admin`                                                |
+| Users           | `POST /users`                     | Yes  | `admin`                                                |
+| Users           | `PATCH /users/:id`                | Yes  | `admin`                                                |
+| Users           | `POST /users/:id/invitation`      | Yes  | `admin`                                                |
+| Users           | `PATCH /users/:id/enable`         | Yes  | `admin`                                                |
+| Users           | `PATCH /users/:id/disable`        | Yes  | `admin`                                                |
+| Profile         | `GET /profile`                    | Yes  | Any active session                                     |
+| Profile         | `PATCH /profile`                  | Yes  | `admin`, `officer`, `data_entry`, `business`           |
+| Profile         | `POST /profile/change-password`   | Yes  | `admin`, `officer`, `data_entry`, `business`           |
+| Business portal | `GET /portal/business`            | Yes  | `business`                                             |
+| Business portal | `PUT /portal/business/onboarding` | Yes  | `business`                                             |
+| Health          | `GET /health`                     |  No  | Public liveness                                        |
+| Health          | `GET /health/ready`               |  No  | Public readiness                                       |
 
 Officer zone scoping is intentionally not applied yet. Officers can read all
 zones until Product defines and approves the scoped policy.
