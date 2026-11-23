@@ -132,6 +132,10 @@
     color: var(--report-text) !important;
   }
 
+  .report-review-shell {
+    --report-page: #f5f7fa;
+  }
+
   .dark .report-form-shell {
     --report-page: #080d1d;
     --report-card: #111a2e;

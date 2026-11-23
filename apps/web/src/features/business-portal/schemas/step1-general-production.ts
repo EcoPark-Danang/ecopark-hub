@@ -25,7 +25,12 @@ export const step1GeneralProductionSchema = z.object({
   seasonalEmployees: nonNegativeNumber.optional(),
   otherEmployees: nonNegativeNumber.optional(),
   materials: z.string().trim().min(1, 'Vui lòng nhập vật liệu chính'),
-  capacity: z.string().trim().min(1, 'Vui lòng nhập công suất nhà máy'),
+  capacityQuantity: nonNegativeNumber,
+  capacityUnit: z
+    .string()
+    .trim()
+    .min(1, 'Vui lòng nhập đơn vị công suất')
+    .max(100, 'Đơn vị tối đa 100 ký tự'),
   cleanWaterSource: z.string().trim().min(1, 'Vui lòng nhập nguồn nước'),
   cleanWaterMonthly: nonNegativeNumber,
   gridElectricityMonthly: nonNegativeNumber,

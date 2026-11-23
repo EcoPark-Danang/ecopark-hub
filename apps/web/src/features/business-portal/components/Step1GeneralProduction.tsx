@@ -47,7 +47,8 @@ const DEFAULT_VALUES: Step1GeneralProductionValues = {
   seasonalEmployees: undefined,
   otherEmployees: undefined,
   materials: '',
-  capacity: '',
+  capacityQuantity: 0,
+  capacityUnit: '',
   cleanWaterSource: '',
   cleanWaterMonthly: 0,
   gridElectricityMonthly: 0,
@@ -232,12 +233,38 @@ export function Step1GeneralProduction() {
               placeholder="Ví dụ: Thép cán nóng (350 tấn/tháng)"
               required
             />
-            <ReportTextField<Step1GeneralProductionValues>
-              label="Công suất nhà máy"
-              name="capacity"
-              placeholder="Ví dụ: 25.000 sản phẩm/ngày"
-              required
-            />
+            <ReportFieldStack>
+              <ReportFieldLabel htmlFor="report-capacityQuantity" required>
+                Công suất nhà máy
+              </ReportFieldLabel>
+              <div className="grid grid-cols-[3fr_2fr] gap-2">
+                <Input
+                  aria-invalid={Boolean(form.formState.errors.capacityQuantity)}
+                  aria-label="Giá trị công suất nhà máy"
+                  id="report-capacityQuantity"
+                  min={0}
+                  placeholder="Ví dụ: 25000"
+                  type="number"
+                  {...form.register('capacityQuantity', {
+                    setValueAs: (value: string) =>
+                      value === '' ? undefined : Number(value),
+                  })}
+                />
+                <Input
+                  aria-invalid={Boolean(form.formState.errors.capacityUnit)}
+                  aria-label="Đơn vị công suất nhà máy"
+                  id="report-capacityUnit"
+                  placeholder="Ví dụ: sản phẩm/tháng"
+                  {...form.register('capacityUnit')}
+                />
+              </div>
+              <ReportFieldError
+                message={
+                  form.formState.errors.capacityQuantity?.message ??
+                  form.formState.errors.capacityUnit?.message
+                }
+              />
+            </ReportFieldStack>
           </ReportSection>
 
           <ReportSection title="4. Nước & Điện năng sử dụng (TB/tháng)">
