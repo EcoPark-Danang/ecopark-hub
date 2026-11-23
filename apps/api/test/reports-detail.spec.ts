@@ -83,6 +83,17 @@ const report = {
     recyclingRevenueVnd: null,
     environmentalDamageCost: null,
   },
+  environmentalCompliance: {
+    hasEia: true,
+    hasEnvPermit: false,
+    hasIso14001: false,
+    hasCpRecp: true,
+    hasPeriodicMonitoring: true,
+    monitoringIntervalMonths: 5,
+    monitoringParameters: 'pH, COD',
+    monitoringConnectedToZone: false,
+  },
+  ecoReadiness: null,
   fuelUsage: [
     { fuelName: 'lpg', quantity: new Prisma.Decimal('450'), unit: 'kg/tháng' },
   ],
@@ -401,6 +412,25 @@ describe('GET /api/reports/:reportId', () => {
       expect(body.data.sections['environment-eco-industrial']).toBeNull();
     });
 
+    it('builds the completed step 2 section from the stored tables', async () => {
+      givenReport({
+        stepProgress: untouchedSteps.map((step, index) =>
+          index <= 1 ? completedSteps[index] : step,
+        ),
+      });
+      const { body } = await read('viewer').expect(200);
+      expect(body.data.sections['environment-eco-industrial']).toMatchObject({
+        environmentalDocument: 'da_co',
+        environmentalPermit: 'chua_co',
+        monitoringFrequency: 'other',
+        monitoringCustomMonths: 5,
+        automaticConnection: 'chua',
+        eipKnowledge: null,
+        supportNeeds: [],
+      });
+      expect(body.data.sections['wastewater-reuse']).toBeNull();
+    });
+
     it('keeps returning the saved draft of step 1 instead of the tables', async () => {
       const draft = { contactName: 'Bản nháp' };
       givenReport({
@@ -429,6 +459,8 @@ describe('GET /api/reports/:reportId', () => {
             productionInfo: expect.any(Object),
             resourceCost: expect.any(Object),
             fuelUsage: expect.objectContaining({ orderBy: { id: 'asc' } }),
+            environmentalCompliance: expect.any(Object),
+            ecoReadiness: expect.any(Object),
           }),
         }),
       );

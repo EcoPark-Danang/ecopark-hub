@@ -77,6 +77,30 @@ const reportDetailSelect = {
     select: { fuelName: true, quantity: true, unit: true },
     orderBy: { id: 'asc' },
   },
+  // Step 2 (contract 6.2).
+  environmentalCompliance: {
+    select: {
+      hasEia: true,
+      hasEnvPermit: true,
+      hasIso14001: true,
+      hasCpRecp: true,
+      hasPeriodicMonitoring: true,
+      monitoringIntervalMonths: true,
+      monitoringParameters: true,
+      monitoringConnectedToZone: true,
+    },
+  },
+  ecoReadiness: {
+    select: {
+      hasEcoZoneAwareness: true,
+      interestLevel: true,
+      willingToJoin: true,
+      reasonNotWilling: true,
+      needsFinancialSupport: true,
+      needsTechSupport: true,
+      needsPolicySupport: true,
+    },
+  },
   stepProgress: {
     select: {
       ...reportSummarySelect.stepProgress.select,

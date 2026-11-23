@@ -1,6 +1,7 @@
 import type { ReportStepKey } from '@ecopark-hub/api-contract';
 
 import type { ReportDetailRecord } from '../reports.repository.js';
+import { toEnvironmentEcoIndustrialSection } from './environment-eco-industrial.section.js';
 import { toGeneralProductionSection } from './general-production.section.js';
 
 type CompletedSectionReader = (
@@ -12,4 +13,5 @@ export const COMPLETED_SECTION_READERS: Partial<
   Record<ReportStepKey, CompletedSectionReader>
 > = {
   'general-production': toGeneralProductionSection,
+  'environment-eco-industrial': toEnvironmentEcoIndustrialSection,
 };

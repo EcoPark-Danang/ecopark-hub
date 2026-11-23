@@ -277,8 +277,9 @@ Current implementation limits:
 
 - `businessSnapshot` and `periodSnapshot` are `null` until snapshot storage
   exists (section 8).
-- Only `general-production` builds a `completed` section from the normalized
-  tables; the other steps return `null` until their mapping is implemented.
+- Only `general-production` and `environment-eco-industrial` build a
+  `completed` section from the normalized tables; the other steps return
+  `null` until their mapping is implemented.
 - A stored draft is only checked to be a JSON object until the step draft
   schemas exist.
 
@@ -659,6 +660,9 @@ Tables: `environmental_compliance`, `eco_readiness`.
 - Normalization: `regularMonitoring = chua` → the interval and
   `monitoringParameters` are `NULL`. `readinessJoin = yes` →
   `readinessReason` is `NULL`.
+- `leadershipInterest` is stored as its code. On read, the older labels
+  `Cao`, `Trung bình`, and `Thấp` return `high`, `medium`, and `low`; any
+  other value returns `null`.
 
 ### 6.3 Step 3: `wastewater-reuse`
 
