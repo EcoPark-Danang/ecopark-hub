@@ -48,7 +48,7 @@ POST   /api/reports/:reportId/reopen
 | ------- | ------------------------------------------------ | ------------------------------------------------------ | ----------------------------------- |
 | `GET`   | `/api/reports/setup`                             | Load business and eligible period options for Step 0.  | `business`, `data_entry`, `officer` |
 | `POST`  | `/api/reports/drafts`                            | Create the unique draft or resume the existing report. | `business`, `data_entry`, `officer` |
-| `GET`   | `/api/reports/:reportId`                         | Read report values and server progress.                | Authorized report actors            |
+| `GET`   | `/api/reports/:reportId`                         | Read report values and server progress.                | See 4.3                             |
 | `PATCH` | `/api/reports/:reportId/steps/:stepKey`          | Partially save one editable step.                      | Authorized report actors            |
 | `POST`  | `/api/reports/:reportId/steps/:stepKey/complete` | Validate and complete one step.                        | Authorized report actors            |
 | `POST`  | `/api/reports/:reportId/submit`                  | Aggregate-validate and submit the report.              | Authorized report actors            |
@@ -72,6 +72,9 @@ permissions are only presentation behavior.
 | `data_entry` | Any business in MVP; current or earlier non-archived period |
 | `officer`    | Any business in MVP; current or earlier non-archived period |
 | `admin`      | Administrative operations, including reopen                 |
+
+The period limits above apply to setup and mutations. Reading a report is not
+limited by period (see 4.3).
 
 ### Response envelope
 
@@ -257,6 +260,30 @@ Returns the report, selected business/period snapshots, all persisted section
 values, progress for all six steps, current step, status, and version. Missing
 step values are returned as `null` or empty arrays according to the field
 type; FE should hydrate the form from this response when resuming.
+
+Read access does not depend on the period (open, closed, or archived) or on
+the report status:
+
+| Role                             | Readable reports                                  |
+| -------------------------------- | ------------------------------------------------- |
+| `admin`, `data_entry`, `officer` | Reports of any non-deleted business               |
+| `business`                       | Reports of its own business, while that is active |
+| `viewer`                         | None (`403`)                                      |
+
+A missing report and a report outside the actor's scope both return
+`404 NOT_FOUND`, so report IDs of other businesses are not disclosed. An ID that
+is not a positive 32-bit integer returns `400 VALIDATION_ERROR`.
+
+Current implementation limits:
+
+- `businessSnapshot` and `periodSnapshot` are `null` until snapshot storage
+  exists (section 8).
+- Only `general-production` builds a `completed` section from the normalized
+  tables; the other steps return `null` until their mapping is implemented.
+  `materials` and `capacity` read back as `""` until the columns from 11.1
+  exist.
+- A stored draft is only checked to be a JSON object until the step draft
+  schemas exist.
 
 `sections[stepKey]` is read from a different source depending on the step
 status:

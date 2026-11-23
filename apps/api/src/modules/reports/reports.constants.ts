@@ -22,6 +22,13 @@ export const REPORT_STEPS: readonly {
   internalKey: internalStepKeyByPublicKey[publicKey],
 }));
 
+export const REPORT_READER_ROLES = [
+  'admin',
+  'data_entry',
+  'officer',
+  'business',
+] as const;
+
 export const REPORT_AUDIT_ACTIONS = {
   created: 'report.created',
 } as const;

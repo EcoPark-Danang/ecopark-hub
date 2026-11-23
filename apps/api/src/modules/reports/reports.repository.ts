@@ -28,6 +28,62 @@ const reportSummarySelect = {
   stepProgress: { select: { stepKey: true, status: true } },
 } satisfies Prisma.ReportSelect;
 
+const reportDetailSelect = {
+  ...reportSummarySelect,
+  businessId: true,
+  periodId: true,
+  createdAt: true,
+  updatedAt: true,
+  submittedAt: true,
+  reviewedAt: true,
+  // Step 1 (contract 6.1).
+  reporterName: true,
+  reporterTitle: true,
+  reporterPhone: true,
+  business: {
+    select: {
+      name: true,
+      taxCode: true,
+      address: true,
+      zone: { select: { name: true } },
+    },
+  },
+  productionInfo: {
+    select: {
+      businessSector: true,
+      totalEmployees: true,
+      fullTimeWorkers: true,
+      seasonalWorkers: true,
+      otherWorkers: true,
+    },
+  },
+  resourceCost: {
+    select: {
+      waterSource: true,
+      cleanWaterM3: true,
+      electricityKwh: true,
+      renewableEnergyKw: true,
+      boilerCapacityTonPerHour: true,
+      energyCostElectricityVnd: true,
+      energyCostFuelVnd: true,
+      recyclingRevenueVnd: true,
+      environmentalDamageCost: true,
+    },
+  },
+  fuelUsage: {
+    select: { fuelName: true, quantity: true, unit: true },
+    orderBy: { id: 'asc' },
+  },
+  stepProgress: {
+    select: {
+      ...reportSummarySelect.stepProgress.select,
+      draftData: true,
+      completedAt: true,
+      completedById: true,
+    },
+  },
+} satisfies Prisma.ReportSelect;
+
 const periodSelect = {
   id: true,
   name: true,
@@ -45,6 +101,10 @@ export type ReportSetupBusinessRecord = Prisma.BusinessGetPayload<{
 
 export type ReportSummaryRecord = Prisma.ReportGetPayload<{
   select: typeof reportSummarySelect;
+}>;
+
+export type ReportDetailRecord = Prisma.ReportGetPayload<{
+  select: typeof reportDetailSelect;
 }>;
 
 export type ReportSetupPeriodRecord = Prisma.ReportPeriodGetPayload<{
@@ -172,6 +232,18 @@ export class ReportsRepository {
     return this.prisma.reportPeriod.findFirst({
       where: { id: periodId, ...eligiblePeriodWhere(input) },
       select: { id: true },
+    });
+  }
+
+  // Reads are not restricted by period: closed and archived ones stay readable.
+  findReportDetail(reportId: number, businessId?: number) {
+    return this.prisma.report.findFirst({
+      where: {
+        id: reportId,
+        ...(businessId !== undefined && { businessId }),
+        business: { is: { deletedAt: null } },
+      },
+      select: reportDetailSelect,
     });
   }
 

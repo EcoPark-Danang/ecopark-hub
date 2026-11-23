@@ -3,6 +3,8 @@ import { ApiProperty } from '@nestjs/swagger';
 import {
   REPORT_STATUS_VALUES,
   REPORT_STEP_KEYS,
+  REPORT_STEP_STATUS_VALUES,
+  type ReportDetail,
   type ReportStatus,
   type ReportStepKey,
 } from '@ecopark-hub/api-contract';
@@ -51,4 +53,97 @@ export class ReportSummaryDataDto {
 export class ReportDraftResponseDto {
   @ApiProperty({ type: ReportSummaryDataDto })
   data!: ReportSummaryDataDto;
+}
+
+export class ReportDetailDataDto extends ReportSummaryDataDto {
+  @ApiProperty({ example: 101 })
+  businessId!: number;
+
+  @ApiProperty({ example: 202 })
+  periodId!: number;
+
+  @ApiProperty({
+    type: 'object',
+    required: [...REPORT_STEP_KEYS],
+    properties: Object.fromEntries(
+      REPORT_STEP_KEYS.map((key) => [
+        key,
+        {
+          type: 'object',
+          required: ['status', 'completedAt', 'completedById'],
+          properties: {
+            status: { type: 'string', enum: [...REPORT_STEP_STATUS_VALUES] },
+            completedAt: {
+              type: 'string',
+              format: 'date-time',
+              nullable: true,
+            },
+            completedById: { type: 'integer', nullable: true },
+          },
+        },
+      ]),
+    ),
+  })
+  progress!: ReportDetail['progress'];
+
+  @ApiProperty({
+    type: 'object',
+    nullable: true,
+    required: ['name', 'taxCode', 'address'],
+    properties: {
+      name: { type: 'string' },
+      taxCode: { type: 'string' },
+      address: { type: 'string', nullable: true },
+    },
+  })
+  businessSnapshot!: ReportDetail['businessSnapshot'];
+
+  @ApiProperty({
+    type: 'object',
+    nullable: true,
+    required: ['name', 'startDate', 'endDate'],
+    properties: {
+      name: { type: 'string' },
+      startDate: { type: 'string', format: 'date' },
+      endDate: { type: 'string', format: 'date' },
+    },
+  })
+  periodSnapshot!: ReportDetail['periodSnapshot'];
+
+  @ApiProperty({
+    type: 'object',
+    required: [...REPORT_STEP_KEYS],
+    properties: Object.fromEntries(
+      REPORT_STEP_KEYS.map((key) => [
+        key,
+        { type: 'object', nullable: true, additionalProperties: true },
+      ]),
+    ),
+  })
+  sections!: ReportDetail['sections'];
+
+  @ApiProperty({ format: 'date-time' })
+  createdAt!: string;
+
+  @ApiProperty({ format: 'date-time' })
+  updatedAt!: string;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  submittedAt!: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  reviewedAt!: string | null;
+}
+
+export class ReportDetailMetaDto {
+  @ApiProperty({ isArray: true, enum: [...REPORT_STEP_KEYS] })
+  discardedDrafts!: ReportStepKey[];
+}
+
+export class ReportDetailResponseDto {
+  @ApiProperty({ type: ReportDetailDataDto })
+  data!: ReportDetailDataDto;
+
+  @ApiProperty({ type: ReportDetailMetaDto, required: false })
+  meta?: ReportDetailMetaDto;
 }

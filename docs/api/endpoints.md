@@ -53,6 +53,7 @@ is active and not deleted.
 | Businesses      | `POST /businesses/:id/invitation` | Yes  | `admin`                                      |
 | Reports         | `GET /reports/setup`              | Yes  | `business`, `data_entry`, `officer`          |
 | Reports         | `POST /reports/drafts`            | Yes  | `business`, `data_entry`, `officer`          |
+| Reports         | `GET /reports/:reportId`          | Yes  | `admin`, `data_entry`, `officer`, `business` |
 | Users           | `GET /users`                      | Yes  | `admin`                                      |
 | Users           | `POST /users`                     | Yes  | `admin`                                      |
 | Users           | `PATCH /users/:id`                | Yes  | `admin`                                      |
@@ -69,6 +70,10 @@ is active and not deleted.
 
 Officer zone scoping is intentionally not applied yet. Officers can read all
 zones until Product defines and approves the scoped policy.
+
+`GET /reports/:reportId` has no period restriction, so closed and archived
+periods stay readable. A `business` reads only reports of its own active
+business; any other report returns `NOT_FOUND`/404.
 
 `PATCH /users/:id` edits `fullName`, nullable `phone`, and the non-admin roles
 `officer`, `viewer`, or `data_entry`. Email is the login identifier and is
