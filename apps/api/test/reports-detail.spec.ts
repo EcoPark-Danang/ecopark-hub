@@ -129,6 +129,10 @@ const report = {
     },
   ],
   secondaryMaterialNeeds: [],
+  airEmissions: null,
+  airEmissionParameters: [
+    { parameterName: 'Bụi tổng', value: new Prisma.Decimal('85.2') },
+  ],
   fuelUsage: [
     { fuelName: 'lpg', quantity: new Prisma.Decimal('450'), unit: 'kg/tháng' },
   ],
@@ -524,6 +528,18 @@ describe('GET /api/reports/:reportId', () => {
       expect(body.data.sections.emissions).toBeNull();
     });
 
+    it('builds every section when all six steps are completed', async () => {
+      givenReport({ stepProgress: completedSteps });
+      const { body } = await read('officer').expect(200);
+      expect(body.data.sections.emissions).toMatchObject({
+        hasEmission: null,
+        pollutants: [{ parameter: 'Bụi tổng', concentration: 85.2 }],
+      });
+      for (const section of Object.values(body.data.sections)) {
+        expect(section).not.toBeNull();
+      }
+    });
+
     it('keeps returning the saved draft of step 1 instead of the tables', async () => {
       const draft = { contactName: 'Bản nháp' };
       givenReport({
@@ -580,6 +596,10 @@ describe('GET /api/reports/:reportId', () => {
               orderBy: { id: 'asc' },
             }),
             secondaryMaterialNeeds: expect.objectContaining({
+              orderBy: { id: 'asc' },
+            }),
+            airEmissions: expect.any(Object),
+            airEmissionParameters: expect.objectContaining({
               orderBy: { id: 'asc' },
             }),
           }),

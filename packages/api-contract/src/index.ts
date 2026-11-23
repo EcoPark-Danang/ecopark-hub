@@ -41,6 +41,7 @@ export {
 } from './report-options.js';
 export type {
   ByproductExchangeSection,
+  EmissionsSection,
   EnvironmentEcoIndustrialSection,
   GeneralProductionSection,
   SolidWasteRow,

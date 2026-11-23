@@ -1,5 +1,7 @@
 import type {
+  AIR_EMISSION_SOURCE_CODES,
   DISCHARGE_MODE_CODES,
+  EMISSION_REDUCTION_MEASURE_CODES,
   EXCHANGE_BARRIER_CODES,
   EXCHANGE_FREQUENCY_CODES,
   EXCHANGE_TYPE_CODES,
@@ -165,4 +167,25 @@ export type ByproductExchangeSection = {
   sharePublic: boolean | null;
   platformFeatures: (typeof NETWORK_FEATURE_CODES)[number][];
   platformFeatureOther: string;
+};
+
+/**
+ * Step 6: `emissions` (contract 6.6). Without emissions every detail is empty;
+ * `solutions` is `['none']` when no reduction measure is planned.
+ */
+export type EmissionsSection = {
+  hasEmission: 'yes' | 'no' | null;
+  emissionSources: (typeof AIR_EMISSION_SOURCE_CODES)[number][];
+  otherSource: string;
+  totalFlow: number | null;
+  pollutants: { parameter: string; concentration: number | null }[];
+  treatmentStatus: 'has_system' | 'direct' | null;
+  treatmentTechnology: string;
+  treatmentEfficiency: number | null;
+  treatmentCost: number | null;
+  ghgStatus: 'done' | 'no' | null;
+  ghgTotal: number | null;
+  solutions: (typeof EMISSION_REDUCTION_MEASURE_CODES)[number][];
+  otherSolution: string;
+  reductionPotential: number | null;
 };

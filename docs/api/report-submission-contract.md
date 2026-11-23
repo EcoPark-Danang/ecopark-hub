@@ -277,8 +277,6 @@ Current implementation limits:
 
 - `businessSnapshot` and `periodSnapshot` are `null` until snapshot storage
   exists (section 8).
-- Steps 1–5 build a `completed` section from the normalized tables; the
-  other steps return `null` until their mapping is implemented.
 - A stored draft is only checked to be a JSON object until the step draft
   schemas exist.
 

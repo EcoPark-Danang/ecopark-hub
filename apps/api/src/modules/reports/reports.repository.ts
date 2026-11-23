@@ -199,6 +199,26 @@ const reportDetailSelect = {
     select: { byproductType: true, purpose: true },
     orderBy: { id: 'asc' },
   },
+  // Step 6 (contract 6.6).
+  airEmissions: {
+    select: {
+      hasEmission: true,
+      sourceCodes: true,
+      flowRate: true,
+      hasTreatmentSystem: true,
+      treatmentTechnology: true,
+      treatmentEfficiencyPercent: true,
+      operatingCostMillionVndPerMonth: true,
+      hasGhgCalculation: true,
+      co2Emission: true,
+      measureCodes: true,
+      reductionPotentialPercent: true,
+    },
+  },
+  airEmissionParameters: {
+    select: { parameterName: true, value: true },
+    orderBy: { id: 'asc' },
+  },
   stepProgress: {
     select: {
       ...reportSummarySelect.stepProgress.select,
