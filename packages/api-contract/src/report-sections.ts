@@ -20,8 +20,8 @@ export type GeneralProductionSection = {
   otherEmployees: number | null;
   /** Free text, for example "Thép cán nóng (350 tấn/tháng)". */
   materials: string;
-  /** Always `""` until the value/unit split of open decision 11.1 lands. */
-  capacity: string;
+  capacityQuantity: number | null;
+  capacityUnit: string;
   cleanWaterSource: string;
   cleanWaterMonthly: number | null;
   gridElectricityMonthly: number | null;

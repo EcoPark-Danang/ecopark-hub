@@ -56,6 +56,8 @@ const reportDetailSelect = {
       seasonalWorkers: true,
       otherWorkers: true,
       materialsDescription: true,
+      plantCapacity: true,
+      plantCapacityUnit: true,
     },
   },
   resourceCost: {

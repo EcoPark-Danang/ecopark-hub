@@ -53,6 +53,8 @@ describe('toGeneralProductionSection', () => {
         seasonalWorkers: 15,
         otherWorkers: 5,
         materialsDescription: 'Thép cán nóng (350 tấn/tháng)',
+        plantCapacity: decimal('25000.5'),
+        plantCapacityUnit: 'sản phẩm/tháng',
       },
       resourceCost: {
         waterSource: 'Nước máy KCN',
@@ -88,7 +90,8 @@ describe('toGeneralProductionSection', () => {
       seasonalEmployees: 15,
       otherEmployees: 5,
       materials: 'Thép cán nóng (350 tấn/tháng)',
-      capacity: '',
+      capacityQuantity: 25000.5,
+      capacityUnit: 'sản phẩm/tháng',
       cleanWaterSource: 'Nước máy KCN',
       cleanWaterMonthly: 1250.5,
       gridElectricityMonthly: 32500,
@@ -124,7 +127,8 @@ describe('toGeneralProductionSection', () => {
       seasonalEmployees: null,
       otherEmployees: null,
       materials: '',
-      capacity: '',
+      capacityQuantity: null,
+      capacityUnit: '',
       cleanWaterSource: '',
       cleanWaterMonthly: null,
       gridElectricityMonthly: null,
@@ -160,6 +164,23 @@ describe('toGeneralProductionSection', () => {
       otherFuelMonthly: 2,
       otherFuelUnit: '',
     });
+  });
+
+  it('keeps a zero plant capacity instead of treating it as missing', () => {
+    const section = toGeneralProductionSection({
+      ...empty,
+      productionInfo: {
+        businessSector: null,
+        totalEmployees: null,
+        fullTimeWorkers: null,
+        seasonalWorkers: null,
+        otherWorkers: null,
+        materialsDescription: null,
+        plantCapacity: decimal('0'),
+        plantCapacityUnit: null,
+      },
+    });
+    expect(section).toMatchObject({ capacityQuantity: 0, capacityUnit: '' });
   });
 
   it('keeps the first row of a slot and ignores unknown slots', () => {

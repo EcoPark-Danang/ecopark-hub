@@ -66,8 +66,8 @@ export function toGeneralProductionSection(
     seasonalEmployees: production?.seasonalWorkers ?? null,
     otherEmployees: production?.otherWorkers ?? null,
     materials: production?.materialsDescription ?? '',
-    // TODO: read `plant_capacity` and its unit once the UI splits them.
-    capacity: '',
+    capacityQuantity: toNumber(production?.plantCapacity),
+    capacityUnit: production?.plantCapacityUnit ?? '',
     cleanWaterSource: cost?.waterSource ?? '',
     cleanWaterMonthly: toNumber(cost?.cleanWaterM3),
     gridElectricityMonthly: toNumber(cost?.electricityKwh),
