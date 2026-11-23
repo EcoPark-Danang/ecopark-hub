@@ -7,7 +7,10 @@ import { ErrorCode } from '@shared/errors/error-code.js';
 
 import type { CreateReportDraftDto } from './dto/create-report-draft.dto.js';
 import type { ReportsSetupQueryDto } from './dto/reports-setup-query.dto.js';
-import { REPORT_AUDIT_ACTIONS } from './reports.constants.js';
+import {
+  REPORT_AUDIT_ACTIONS,
+  REPORT_READER_ROLES,
+} from './reports.constants.js';
 import { ReportsMapper } from './reports.mapper.js';
 import { REPORT_MESSAGES } from './reports.messages.js';
 import { ReportsRepository, reportCalendarDate } from './reports.repository.js';
@@ -21,6 +24,24 @@ function isBusinessActor({ role }: ReportActor): boolean {
     code: ErrorCode.FORBIDDEN,
     message: ERROR_CATALOG.FORBIDDEN.message,
     status: ERROR_CATALOG.FORBIDDEN.status,
+  });
+}
+
+// Reading is wider than isBusinessActor, which guards setup and draft creation.
+function assertCanRead({ role }: ReportActor): void {
+  if (REPORT_READER_ROLES.some((reader) => reader === role)) return;
+  throw new AppError({
+    code: ErrorCode.FORBIDDEN,
+    message: ERROR_CATALOG.FORBIDDEN.message,
+    status: ERROR_CATALOG.FORBIDDEN.status,
+  });
+}
+
+function reportNotFound(): AppError {
+  return new AppError({
+    code: ErrorCode.NOT_FOUND,
+    message: REPORT_MESSAGES.notFound,
+    status: 404,
   });
 }
 
@@ -74,6 +95,23 @@ export class ReportsService {
         this.mapper.toSetupPeriod(period, now, calendarDate),
       ),
     };
+  }
+
+  async getDetail(reportId: number, actor: ReportActor) {
+    assertCanRead(actor);
+
+    let businessId: number | undefined;
+    if (actor.role === 'business') {
+      const business = await this.repository.findOwnSetupBusiness(actor.id);
+      if (!business) throw reportNotFound();
+      businessId = business.id;
+    }
+
+    // Foreign reports get the same 404 as missing ones to avoid disclosing IDs.
+    const report = await this.repository.findReportDetail(reportId, businessId);
+    if (!report) throw reportNotFound();
+
+    return this.mapper.toDetail(report);
   }
 
   async createOrResumeDraft(input: CreateReportDraftDto, actor: ReportActor) {

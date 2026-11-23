@@ -150,22 +150,10 @@ function MaterialsAndCapacity({
           <span className="text-xs leading-4 text-slate-500">
             Nguyên vật liệu chính
           </span>
-          {production.materials.length > 0 ? (
-            <ul className="flex flex-col gap-1">
-              {production.materials.map((material) => (
-                <li
-                  className="flex justify-between gap-4 border-b border-slate-100 pb-1 text-xs leading-4 last:border-b-0 last:pb-0"
-                  key={material.name}
-                >
-                  <span className="text-slate-700">• {material.name}:</span>
-                  <span className="shrink-0 font-medium text-slate-900">
-                    {material.quantity === null
-                      ? EMPTY_VALUE
-                      : `~${formatReviewNumber(material.quantity)} ${material.unit}`}
-                  </span>
-                </li>
-              ))}
-            </ul>
+          {production.materials.trim() ? (
+            <p className="whitespace-pre-line text-xs leading-5 font-medium text-slate-900">
+              {production.materials}
+            </p>
           ) : (
             <span className="text-xs leading-4 text-slate-400">
               Chưa khai báo

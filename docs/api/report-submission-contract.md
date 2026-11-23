@@ -48,7 +48,7 @@ POST   /api/reports/:reportId/reopen
 | ------- | ------------------------------------------------ | ------------------------------------------------------ | ----------------------------------- |
 | `GET`   | `/api/reports/setup`                             | Load business and eligible period options for Step 0.  | `business`, `data_entry`, `officer` |
 | `POST`  | `/api/reports/drafts`                            | Create the unique draft or resume the existing report. | `business`, `data_entry`, `officer` |
-| `GET`   | `/api/reports/:reportId`                         | Read report values and server progress.                | Authorized report actors            |
+| `GET`   | `/api/reports/:reportId`                         | Read report values and server progress.                | See 4.3                             |
 | `PATCH` | `/api/reports/:reportId/steps/:stepKey`          | Partially save one editable step.                      | Authorized report actors            |
 | `POST`  | `/api/reports/:reportId/steps/:stepKey/complete` | Validate and complete one step.                        | Authorized report actors            |
 | `POST`  | `/api/reports/:reportId/submit`                  | Aggregate-validate and submit the report.              | Authorized report actors            |
@@ -72,6 +72,9 @@ permissions are only presentation behavior.
 | `data_entry` | Any business in MVP; current or earlier non-archived period |
 | `officer`    | Any business in MVP; current or earlier non-archived period |
 | `admin`      | Administrative operations, including reopen                 |
+
+The period limits above apply to setup and mutations. Reading a report is not
+limited by period (see 4.3).
 
 ### Response envelope
 
@@ -257,6 +260,27 @@ Returns the report, selected business/period snapshots, all persisted section
 values, progress for all six steps, current step, status, and version. Missing
 step values are returned as `null` or empty arrays according to the field
 type; FE should hydrate the form from this response when resuming.
+
+Read access does not depend on the period (open, closed, or archived) or on
+the report status:
+
+| Role                                       | Readable reports                                  |
+| ------------------------------------------ | ------------------------------------------------- |
+| `admin`, `data_entry`, `officer`, `viewer` | Reports of any non-deleted business               |
+| `business`                                 | Reports of its own business, while that is active |
+
+A missing report and a report outside the actor's scope both return
+`404 NOT_FOUND`, so report IDs of other businesses are not disclosed. An ID that
+is not a positive 32-bit integer returns `400 VALIDATION_ERROR`.
+
+Current implementation limits:
+
+- `businessSnapshot` and `periodSnapshot` are `null` until snapshot storage
+  exists (section 8).
+- Only `general-production` builds a `completed` section from the normalized
+  tables; the other steps return `null` until their mapping is implemented.
+- A stored draft is only checked to be a JSON object until the step draft
+  schemas exist.
 
 `sections[stepKey]` is read from a different source depending on the step
 status:
@@ -560,8 +584,9 @@ Tables: `reports` (reporter), `production_info`, `resource_cost`, `fuel_usage`.
 | `officialEmployees`           | integer         | required, ≥ 0                | `production_info.full_time_workers`          |
 | `seasonalEmployees`           | integer \| null | optional, ≥ 0                | `production_info.seasonal_workers`           |
 | `otherEmployees`              | integer \| null | optional, ≥ 0                | `production_info.other_workers`              |
-| `materials`                   | string          | required, 1–255              | see 11.1                                     |
-| `capacity`                    | string          | required, 1–255              | see 11.1                                     |
+| `materials`                   | string          | required, 1–255              | `production_info.materials_description`      |
+| `capacityQuantity`            | number          | required, ≥ 0, ≤ 2 decimals  | `production_info.plant_capacity`             |
+| `capacityUnit`                | string          | required, 1–100              | `production_info.plant_capacity_unit`        |
 | `cleanWaterSource`            | string          | required, 1–255              | `resource_cost.water_source`                 |
 | `cleanWaterMonthly`           | number          | required, ≥ 0 (m³/tháng)     | `resource_cost.clean_water_m3`               |
 | `gridElectricityMonthly`      | number          | required, ≥ 0 (kWh/tháng)    | `resource_cost.electricity_kwh`              |
@@ -933,10 +958,9 @@ outside the transaction and are not part of this MVP contract.
 These do not change the endpoints, but each needs an answer before the related
 field is implemented. Until then the server uses the stated default.
 
-| #    | Question                                                                                                                                                                                | Default until decided                                                                                          |
-| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| 11.1 | Step 1 `materials` and `capacity` stay free text (for example "Thép cán nóng (350 tấn/tháng)"), but `production_info` only has number + unit columns.                                   | Add `production_info.materials_description` and `capacity_description` (`VARCHAR(255)`) in the next migration. |
-| 11.2 | Unit of step 3 `operatingCost` (VND/m³ or VND/tháng).                                                                                                                                   | Number in VND/tháng; FE shows the unit next to the input.                                                      |
-| 11.3 | `hazardousRows[]`, `equipment[]` (step 4) and `demandRows[]` (step 5) require at least one row, so a business without hazardous recyclables or material needs cannot complete the step. | Keep ≥ 1 as the FE does today; changing it only relaxes validation.                                            |
-| 11.4 | `exchangeType` codes (`commercial`, `free`, `freight_support`, `offset`) do not match the `exchange_type` seed (Mua bán / Miễn phí / Khác), and `option_lists` has no code column.      | Update the seed to the four UI labels and map code ↔ label in the API.                                         |
-| 11.6 | Whether an admin reject should reopen individual steps for draft saving (a future `needs_revision` step status).                                                                        | Out of scope: a rejected report keeps its steps `completed`, which are edited through `/complete`.             |
+| #    | Question                                                                                                                                                                                | Default until decided                                                                              |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 11.2 | Unit of step 3 `operatingCost` (VND/m³ or VND/tháng).                                                                                                                                   | Number in VND/tháng; FE shows the unit next to the input.                                          |
+| 11.3 | `hazardousRows[]`, `equipment[]` (step 4) and `demandRows[]` (step 5) require at least one row, so a business without hazardous recyclables or material needs cannot complete the step. | Keep ≥ 1 as the FE does today; changing it only relaxes validation.                                |
+| 11.4 | `exchangeType` codes (`commercial`, `free`, `freight_support`, `offset`) do not match the `exchange_type` seed (Mua bán / Miễn phí / Khác), and `option_lists` has no code column.      | Update the seed to the four UI labels and map code ↔ label in the API.                             |
+| 11.6 | Whether an admin reject should reopen individual steps for draft saving (a future `needs_revision` step status).                                                                        | Out of scope: a rejected report keeps its steps `completed`, which are edited through `/complete`. |

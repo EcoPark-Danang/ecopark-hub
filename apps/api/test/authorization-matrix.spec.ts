@@ -5,6 +5,7 @@ import { AuthController } from '../src/modules/auth/auth.controller.js';
 import { BusinessesController } from '../src/modules/businesses/businesses.controller.js';
 import { PortalController } from '../src/modules/portal/portal.controller.js';
 import { ProfileController } from '../src/modules/profile/profile.controller.js';
+import { ReportsController } from '../src/modules/reports/reports.controller.js';
 import { UsersController } from '../src/modules/users/users.controller.js';
 import { ROLES_KEY } from '../src/shared/auth/roles.decorator.js';
 import { RolesGuard } from '../src/shared/auth/roles.guard.js';
@@ -30,6 +31,11 @@ describe('authorization matrix', () => {
       [BusinessesController.prototype, 'update', ['admin', 'data_entry']],
       [BusinessesController.prototype, 'remove', ['admin']],
       [BusinessesController.prototype, 'invite', ['admin']],
+      [
+        ReportsController.prototype,
+        'getDetail',
+        ['admin', 'data_entry', 'officer', 'viewer', 'business'],
+      ],
       [UsersController.prototype, 'findAll', ['admin']],
       [UsersController.prototype, 'create', ['admin']],
       [UsersController.prototype, 'resendInvitation', ['admin']],

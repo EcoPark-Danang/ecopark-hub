@@ -1,4 +1,5 @@
 import type {
+  ReportDetail,
   ReportStatus,
   ReportStepKey,
   ReportSummary,
@@ -33,6 +34,12 @@ export type ReportSetupResult = {
 export type ReportDraftResumeResult = {
   created: boolean;
   summary: ReportSummary;
+};
+
+export type ReportDetailResult = {
+  detail: ReportDetail;
+  /** Steps whose stored draft could not be read. */
+  discardedDrafts: ReportStepKey[];
 };
 
 export type { ReportStatus, ReportStepKey, ReportSummary };

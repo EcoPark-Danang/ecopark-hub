@@ -1,13 +1,20 @@
 import { Injectable } from '@nestjs/common';
 
-import type { ReportSummary } from '@ecopark-hub/api-contract';
+import type {
+  ReportDetail,
+  ReportStepKey,
+  ReportSummary,
+} from '@ecopark-hub/api-contract';
 
+import type { ReportDetailResult } from './dto/reports-response.dto.js';
 import { REPORT_STEPS } from './reports.constants.js';
 import type {
+  ReportDetailRecord,
   ReportSetupBusinessRecord,
   ReportSetupPeriodRecord,
   ReportSummaryRecord,
 } from './reports.repository.js';
+import { COMPLETED_SECTION_READERS } from './sections/index.js';
 
 function getPeriodStatus(
   period: ReportSetupPeriodRecord,
@@ -18,6 +25,10 @@ function getPeriodStatus(
   if (!period.submissionDeadline) return 'configuration_required';
   if (period.startDate > calendarDate) return 'upcoming';
   return now > period.submissionDeadline ? 'closed' : 'open';
+}
+
+function isJsonObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 @Injectable()
@@ -44,6 +55,58 @@ export class ReportsMapper {
       status: getPeriodStatus(period, now, calendarDate),
       archivedAt: period.archivedAt?.toISOString() ?? null,
       report: period.reports[0] ? this.toSummary(period.reports[0]) : null,
+    };
+  }
+
+  toDetail(report: ReportDetailRecord): ReportDetailResult {
+    const summary = this.toSummary(report);
+    const rowByStep = new Map(
+      report.stepProgress.map((row) => [row.stepKey, row]),
+    );
+    const progress = {} as ReportDetail['progress'];
+    const sections = {} as ReportDetail['sections'];
+    const discardedDrafts: ReportStepKey[] = [];
+
+    for (const { publicKey, internalKey } of REPORT_STEPS) {
+      const row = rowByStep.get(internalKey);
+      if (!row) continue; // Unreachable: toSummary rejects incomplete progress.
+
+      progress[publicKey] = {
+        status: row.status,
+        completedAt: row.completedAt?.toISOString() ?? null,
+        completedById: row.completedById,
+      };
+      if (row.status === 'completed') {
+        // TODO: add readers for steps 2-6 (contract 6.2-6.6).
+        sections[publicKey] =
+          COMPLETED_SECTION_READERS[publicKey]?.(report) ?? null;
+        continue;
+      }
+
+      sections[publicKey] = null;
+      // A null draft is an untouched step, not an unreadable one.
+      if (row.draftData === null) continue;
+      // TODO: parse with the step draft schema once it exists (contract 6).
+      if (isJsonObject(row.draftData)) sections[publicKey] = row.draftData;
+      else discardedDrafts.push(publicKey);
+    }
+
+    return {
+      detail: {
+        ...summary,
+        businessId: report.businessId,
+        periodId: report.periodId,
+        progress,
+        // TODO: read snapshots once their storage exists (contract 8).
+        businessSnapshot: null,
+        periodSnapshot: null,
+        sections,
+        createdAt: report.createdAt.toISOString(),
+        updatedAt: report.updatedAt.toISOString(),
+        submittedAt: report.submittedAt?.toISOString() ?? null,
+        reviewedAt: report.reviewedAt?.toISOString() ?? null,
+      },
+      discardedDrafts,
     };
   }
 

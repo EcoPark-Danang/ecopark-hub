@@ -244,6 +244,7 @@ export function Step1GeneralProduction() {
                   id="report-capacityQuantity"
                   min={0}
                   placeholder="Ví dụ: 25000"
+                  step="0.01"
                   type="number"
                   {...form.register('capacityQuantity', {
                     setValueAs: (value: string) =>

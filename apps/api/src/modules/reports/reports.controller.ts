@@ -4,6 +4,7 @@ import {
   Get,
   HttpStatus,
   Inject,
+  Param,
   Post,
   Query,
   Req,
@@ -17,6 +18,7 @@ import {
   ApiCreatedResponse,
   ApiExtraModels,
   ApiOkResponse,
+  ApiParam,
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
@@ -41,12 +43,19 @@ import {
   createReportDraftSchema,
 } from './dto/create-report-draft.dto.js';
 import {
+  type ReportDetailParamsDto,
+  reportDetailParamsSchema,
+} from './dto/report-detail-params.dto.js';
+import {
   type ReportsSetupQueryDto,
   reportsSetupQuerySchema,
 } from './dto/reports-setup-query.dto.js';
+import { REPORT_READER_ROLES } from './reports.constants.js';
+import { REPORT_MESSAGES } from './reports.messages.js';
 import { ReportsService } from './reports.service.js';
 import {
   CreateReportDraftRequestDto,
+  ReportDetailResponseDto,
   ReportDraftResponseDto,
 } from './reports.swagger.js';
 
@@ -81,6 +90,38 @@ export class ReportsController {
   ) {
     const actor = this.requireActor(request);
     return envelope(await this.reports.getSetup(query, actor));
+  }
+
+  // Keep below the static GET routes, otherwise it captures `/reports/setup`.
+  @Get(':reportId')
+  @Roles(...REPORT_READER_ROLES)
+  @ApiParam({
+    name: 'reportId',
+    schema: { type: 'integer', minimum: 1, maximum: 2_147_483_647 },
+  })
+  @ApiOkResponse({
+    description: 'Report values and progress.',
+    type: ReportDetailResponseDto,
+  })
+  @ApiErrorResponse({
+    status: 404,
+    code: ErrorCode.NOT_FOUND,
+    description: REPORT_MESSAGES.notFound,
+  })
+  async getDetail(
+    @Req() request: AuthenticatedRequest,
+    @Param({ schema: reportDetailParamsSchema })
+    { reportId }: ReportDetailParamsDto,
+  ) {
+    const actor = this.requireActor(request);
+    const { detail, discardedDrafts } = await this.reports.getDetail(
+      reportId,
+      actor,
+    );
+    return envelope(
+      detail,
+      discardedDrafts.length > 0 ? { discardedDrafts } : undefined,
+    );
   }
 
   @Post('drafts')
