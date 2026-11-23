@@ -91,6 +91,148 @@ const reportDetailSelect = {
     select: { fuelName: true, quantity: true, unit: true },
     orderBy: { id: 'asc' },
   },
+  // Step 2 (contract 6.2).
+  environmentalCompliance: {
+    select: {
+      hasEia: true,
+      hasEnvPermit: true,
+      hasIso14001: true,
+      hasCpRecp: true,
+      hasPeriodicMonitoring: true,
+      monitoringIntervalMonths: true,
+      monitoringParameters: true,
+      monitoringConnectedToZone: true,
+    },
+  },
+  ecoReadiness: {
+    select: {
+      hasEcoZoneAwareness: true,
+      interestLevel: true,
+      willingToJoin: true,
+      reasonNotWilling: true,
+      needsFinancialSupport: true,
+      needsTechSupport: true,
+      needsPolicySupport: true,
+    },
+  },
+  // Step 3 (contract 6.3). Child rows keep their insertion order.
+  wastewater: {
+    select: {
+      flowRate: true,
+      wwtpCapacity: true,
+      operatingCost: true,
+      connectionStatus: true,
+      hasReuseDemand: true,
+    },
+  },
+  wastewaterStageAllocations: {
+    select: { stageName: true, percentage: true },
+    orderBy: { id: 'asc' },
+  },
+  wastewaterTreatmentSystems: {
+    select: { systemName: true, capacityM3PerDay: true },
+    orderBy: { id: 'asc' },
+  },
+  wastewaterParameters: {
+    select: {
+      parameterName: true,
+      unit: true,
+      inputValue: true,
+      outputValue: true,
+      note: true,
+    },
+    orderBy: { id: 'asc' },
+  },
+  wastewaterReuse: {
+    select: {
+      desiredReuseVolumeM3PerDay: true,
+      reusePurpose: true,
+      reuseQualityType: true,
+      reuseQualityOtherParams: true,
+      maxAcceptableCostVndPerM3: true,
+      pilotReadinessLevel: true,
+      barrierCodes: true,
+    },
+  },
+  // Steps 4 and 5 share solid_waste; each step reads only its own columns.
+  solidWaste: {
+    select: {
+      ordinaryWasteTons: true,
+      hazardousWasteTons: true,
+      otherWasteTons: true,
+      storageArea: true,
+      hasExchangedByproducts: true,
+      exchangeBarrierCodes: true,
+      barrierProposal: true,
+      sharePublicData: true,
+      networkFeatureCodes: true,
+    },
+  },
+  solidWasteDetails: {
+    select: {
+      wasteGroup: true,
+      wasteType: true,
+      quantityKgPerMonth: true,
+      treatmentMethod: true,
+    },
+    orderBy: { id: 'asc' },
+  },
+  hazardousWasteRecyclables: {
+    select: { wasteType: true, quantity: true, treatmentMethod: true },
+    orderBy: { id: 'asc' },
+  },
+  wasteStorageEquipment: {
+    select: {
+      binType: true,
+      ordinaryBinCount: true,
+      hazardousBinCount: true,
+      note: true,
+    },
+    orderBy: { id: 'asc' },
+  },
+  wasteCollections: {
+    select: {
+      wasteCategory: true,
+      isCollected: true,
+      collectorName: true,
+      frequencyPeriod: true,
+    },
+  },
+  // Step 5 (contract 6.5).
+  byproductExchanges: {
+    select: {
+      partnerBusinessName: true,
+      partnerProductionType: true,
+      quantity: true,
+      frequency: true,
+      exchangeType: { select: { value: true } },
+    },
+    orderBy: { id: 'asc' },
+  },
+  secondaryMaterialNeeds: {
+    select: { byproductType: true, purpose: true },
+    orderBy: { id: 'asc' },
+  },
+  // Step 6 (contract 6.6).
+  airEmissions: {
+    select: {
+      hasEmission: true,
+      sourceCodes: true,
+      flowRate: true,
+      hasTreatmentSystem: true,
+      treatmentTechnology: true,
+      treatmentEfficiencyPercent: true,
+      operatingCostMillionVndPerMonth: true,
+      hasGhgCalculation: true,
+      co2Emission: true,
+      measureCodes: true,
+      reductionPotentialPercent: true,
+    },
+  },
+  airEmissionParameters: {
+    select: { parameterName: true, value: true },
+    orderBy: { id: 'asc' },
+  },
   stepProgress: {
     select: {
       ...reportSummarySelect.stepProgress.select,

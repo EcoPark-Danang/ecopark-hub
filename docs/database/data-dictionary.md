@@ -391,14 +391,14 @@ Mỗi ô nhiên liệu của UI bước 1 có khối lượng thì tạo một d
 
 Tổng quan phát sinh và xử lý nước thải.
 
-| Tên cột (EN)        | Kiểu dữ liệu    | Ràng buộc                   | Mô tả (VN)                              |
-| :------------------ | :-------------- | :-------------------------- | :-------------------------------------- |
-| `report_id`         | `int`           | PK, FK → `reports.id` (1-1) | Khóa chính đồng thời là khóa ngoại      |
-| `flow_rate`         | `numeric(18,4)` | NULL                        | Lưu lượng nước thải phát sinh (m³/ngày) |
-| `wwtp_capacity`     | `numeric(18,4)` | NULL                        | Tổng công suất HTXL nước thải nội bộ    |
-| `operating_cost`    | `numeric(18,2)` | NULL                        | Chi phí vận hành HTXL                   |
-| `connection_status` | `varchar(100)`  | NULL                        | Hiện trạng đấu nối thu gom tập trung    |
-| `has_reuse_demand`  | `boolean`       | NULL                        | Có nhu cầu dùng nước thải đã xử lý      |
+| Tên cột (EN)        | Kiểu dữ liệu    | Ràng buộc                   | Mô tả (VN)                                       |
+| :------------------ | :-------------- | :-------------------------- | :----------------------------------------------- |
+| `report_id`         | `int`           | PK, FK → `reports.id` (1-1) | Khóa chính đồng thời là khóa ngoại               |
+| `flow_rate`         | `numeric(18,4)` | NULL                        | Lưu lượng nước thải phát sinh (m³/ngày)          |
+| `wwtp_capacity`     | `numeric(18,4)` | NULL                        | Tổng công suất HTXL nước thải nội bộ             |
+| `operating_cost`    | `varchar(255)`  | NULL                        | Chi phí vận hành HTXL, kèm đơn vị tiền/thời gian |
+| `connection_status` | `varchar(100)`  | NULL                        | Hiện trạng đấu nối thu gom tập trung             |
+| `has_reuse_demand`  | `boolean`       | NULL                        | Có nhu cầu dùng nước thải đã xử lý               |
 
 - `has_reuse_demand = false` thì không có dòng `wastewater_reuse` của report.
 

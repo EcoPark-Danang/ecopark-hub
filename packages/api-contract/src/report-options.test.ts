@@ -40,6 +40,10 @@ const allOptionLists: ReadonlyArray<ReadonlyArray<string>> = [
 ];
 
 describe('report option codes', () => {
+  it('offers the three exchange types of the exchange_type option seed', () => {
+    expect(EXCHANGE_TYPE_CODES).toEqual(['commercial', 'free', 'other']);
+  });
+
   it('keeps every option list free of duplicates and of the "other:" prefix', () => {
     for (const codes of allOptionLists) {
       expect(new Set(codes).size).toBe(codes.length);

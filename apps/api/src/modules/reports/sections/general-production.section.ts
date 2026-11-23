@@ -1,8 +1,7 @@
 import type { GeneralProductionSection } from '@ecopark-hub/api-contract';
 
-import type { Prisma } from '@generated/prisma/client.js';
-
 import type { ReportDetailRecord } from '../reports.repository.js';
+import { toNumber } from './values.js';
 
 export type GeneralProductionRecord = Pick<
   ReportDetailRecord,
@@ -16,11 +15,6 @@ export type GeneralProductionRecord = Pick<
 >;
 
 type FuelRow = GeneralProductionRecord['fuelUsage'][number];
-
-// Values are DECIMAL(18, 4) at most, which a JS number holds exactly enough.
-function toNumber(value: Prisma.Decimal | null | undefined): number | null {
-  return value ? value.toNumber() : null;
-}
 
 // `fuel_name` is `<slot>` or `<slot>:<text>`; the text may contain colons.
 function splitFuelName(fuelName: string): { slot: string; text: string } {

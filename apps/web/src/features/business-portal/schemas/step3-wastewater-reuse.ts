@@ -16,8 +16,8 @@ const treatmentSystemSchema = z.object({
 const pollutantSchema = z.object({
   parameter: z.string().min(1),
   unit: z.string(),
-  influent: z.string(),
-  effluent: z.string(),
+  influent: z.number().nonnegative().nullable(),
+  effluent: z.number().nonnegative().nullable(),
   standard: z.string(),
 });
 
@@ -53,7 +53,7 @@ export const step3WastewaterReuseSchema = z
     treatmentCapacity: z.number().nonnegative(),
     treatmentSystems: z.array(treatmentSystemSchema).min(1),
     pollutants: z.array(pollutantSchema).min(1),
-    operatingCost: z.string().trim().optional(),
+    operatingCost: z.string().trim().max(255).optional(),
     dischargeMode: z.enum([
       'direct_treatment_plant',
       'no_connection',

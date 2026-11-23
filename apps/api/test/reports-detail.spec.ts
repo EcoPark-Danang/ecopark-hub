@@ -83,6 +83,56 @@ const report = {
     recyclingRevenueVnd: null,
     environmentalDamageCost: null,
   },
+  environmentalCompliance: {
+    hasEia: true,
+    hasEnvPermit: false,
+    hasIso14001: false,
+    hasCpRecp: true,
+    hasPeriodicMonitoring: true,
+    monitoringIntervalMonths: 5,
+    monitoringParameters: 'pH, COD',
+    monitoringConnectedToZone: false,
+  },
+  ecoReadiness: null,
+  wastewater: {
+    flowRate: new Prisma.Decimal('120'),
+    wwtpCapacity: null,
+    operatingCost: null,
+    connectionStatus: 'no_connection',
+    hasReuseDemand: false,
+  },
+  wastewaterStageAllocations: [
+    { stageName: 'Sản xuất', percentage: new Prisma.Decimal('100') },
+  ],
+  wastewaterTreatmentSystems: [],
+  wastewaterParameters: [],
+  wastewaterReuse: null,
+  solidWaste: null,
+  solidWasteDetails: [
+    {
+      wasteGroup: 'organic',
+      wasteType: 'Thức ăn thừa',
+      quantityKgPerMonth: new Prisma.Decimal('120'),
+      treatmentMethod: null,
+    },
+  ],
+  hazardousWasteRecyclables: [],
+  wasteStorageEquipment: [],
+  wasteCollections: [],
+  byproductExchanges: [
+    {
+      partnerBusinessName: 'Công ty Giấy Hòa Khánh',
+      partnerProductionType: null,
+      quantity: new Prisma.Decimal('12.5'),
+      frequency: 'monthly',
+      exchangeType: { value: 'Mua bán' },
+    },
+  ],
+  secondaryMaterialNeeds: [],
+  airEmissions: null,
+  airEmissionParameters: [
+    { parameterName: 'Bụi tổng', value: new Prisma.Decimal('85.2') },
+  ],
   fuelUsage: [
     { fuelName: 'lpg', quantity: new Prisma.Decimal('450'), unit: 'kg/tháng' },
   ],
@@ -401,6 +451,95 @@ describe('GET /api/reports/:reportId', () => {
       expect(body.data.sections['environment-eco-industrial']).toBeNull();
     });
 
+    it('builds the completed step 2 section from the stored tables', async () => {
+      givenReport({
+        stepProgress: untouchedSteps.map((step, index) =>
+          index <= 1 ? completedSteps[index] : step,
+        ),
+      });
+      const { body } = await read('viewer').expect(200);
+      expect(body.data.sections['environment-eco-industrial']).toMatchObject({
+        environmentalDocument: 'da_co',
+        environmentalPermit: 'chua_co',
+        monitoringFrequency: 'other',
+        monitoringCustomMonths: 5,
+        automaticConnection: 'chua',
+        eipKnowledge: null,
+        supportNeeds: [],
+      });
+      expect(body.data.sections['wastewater-reuse']).toBeNull();
+    });
+
+    it('builds the completed step 3 section from the stored tables', async () => {
+      givenReport({
+        stepProgress: untouchedSteps.map((step, index) =>
+          index <= 2 ? completedSteps[index] : step,
+        ),
+      });
+      const { body } = await read('officer').expect(200);
+      expect(body.data.sections['wastewater-reuse']).toMatchObject({
+        wastewaterFlow: 120,
+        processRows: [{ stage: 'Sản xuất', percentage: 100 }],
+        dischargeMode: 'no_connection',
+        reuseDemand: 'no',
+        reusePurposes: [],
+      });
+      expect(body.data.sections['solid-waste']).toBeNull();
+    });
+
+    it('builds the completed step 4 section from the stored tables', async () => {
+      givenReport({
+        stepProgress: untouchedSteps.map((step, index) =>
+          index <= 3 ? completedSteps[index] : step,
+        ),
+      });
+      const { body } = await read('officer').expect(200);
+      expect(body.data.sections['solid-waste']).toMatchObject({
+        ordinaryWaste: null,
+        ordinaryGroups: {
+          organic: {
+            rows: [{ category: 'Thức ăn thừa', amount: 120, handling: '' }],
+          },
+          recyclable: { rows: [] },
+        },
+        ordinaryContract: null,
+      });
+      expect(body.data.sections['byproduct-exchange']).toBeNull();
+    });
+
+    it('builds the completed step 5 section from the stored tables', async () => {
+      givenReport({
+        stepProgress: untouchedSteps.map((step, index) =>
+          index <= 4 ? completedSteps[index] : step,
+        ),
+      });
+      const { body } = await read('officer').expect(200);
+      expect(body.data.sections['byproduct-exchange']).toMatchObject({
+        hasExchanged: null,
+        exchangePartners: [
+          {
+            name: 'Công ty Giấy Hòa Khánh',
+            volume: 12.5,
+            exchangeType: 'commercial',
+          },
+        ],
+        barriers: [],
+      });
+      expect(body.data.sections.emissions).toBeNull();
+    });
+
+    it('builds every section when all six steps are completed', async () => {
+      givenReport({ stepProgress: completedSteps });
+      const { body } = await read('officer').expect(200);
+      expect(body.data.sections.emissions).toMatchObject({
+        hasEmission: null,
+        pollutants: [{ parameter: 'Bụi tổng', concentration: 85.2 }],
+      });
+      for (const section of Object.values(body.data.sections)) {
+        expect(section).not.toBeNull();
+      }
+    });
+
     it('keeps returning the saved draft of step 1 instead of the tables', async () => {
       const draft = { contactName: 'Bản nháp' };
       givenReport({
@@ -429,6 +568,40 @@ describe('GET /api/reports/:reportId', () => {
             productionInfo: expect.any(Object),
             resourceCost: expect.any(Object),
             fuelUsage: expect.objectContaining({ orderBy: { id: 'asc' } }),
+            environmentalCompliance: expect.any(Object),
+            ecoReadiness: expect.any(Object),
+            wastewater: expect.any(Object),
+            wastewaterReuse: expect.any(Object),
+            wastewaterStageAllocations: expect.objectContaining({
+              orderBy: { id: 'asc' },
+            }),
+            wastewaterTreatmentSystems: expect.objectContaining({
+              orderBy: { id: 'asc' },
+            }),
+            wastewaterParameters: expect.objectContaining({
+              orderBy: { id: 'asc' },
+            }),
+            solidWaste: expect.any(Object),
+            wasteCollections: expect.any(Object),
+            solidWasteDetails: expect.objectContaining({
+              orderBy: { id: 'asc' },
+            }),
+            hazardousWasteRecyclables: expect.objectContaining({
+              orderBy: { id: 'asc' },
+            }),
+            wasteStorageEquipment: expect.objectContaining({
+              orderBy: { id: 'asc' },
+            }),
+            byproductExchanges: expect.objectContaining({
+              orderBy: { id: 'asc' },
+            }),
+            secondaryMaterialNeeds: expect.objectContaining({
+              orderBy: { id: 'asc' },
+            }),
+            airEmissions: expect.any(Object),
+            airEmissionParameters: expect.objectContaining({
+              orderBy: { id: 'asc' },
+            }),
           }),
         }),
       );

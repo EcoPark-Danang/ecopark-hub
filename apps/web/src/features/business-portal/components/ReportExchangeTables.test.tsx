@@ -63,16 +63,17 @@ describe('ReportExchangePartnersTable', () => {
     await user.click(
       screen.getByRole('combobox', { name: 'Hình thức trao đổi đối tác 1' }),
     );
-    await user.click(
-      screen.getByRole('option', { name: 'Miễn phí (cho tặng)' }),
-    );
+    expect(
+      screen.getAllByRole('option').map((option) => option.textContent),
+    ).toEqual(['Mua bán', 'Miễn phí', 'Khác']);
+    await user.click(screen.getByRole('option', { name: 'Khác' }));
     await user.click(screen.getByRole('button', { name: 'Submit' }));
 
     expect(onSubmit).toHaveBeenCalledWith(
       expect.objectContaining({
         exchangePartners: [
           expect.objectContaining({
-            exchangeType: 'free',
+            exchangeType: 'other',
             frequency: 'monthly',
           }),
         ],

@@ -185,8 +185,7 @@ export type ReviewStep3WastewaterReuseData = {
 export type ReviewExchangeFrequency =
   'weekly' | 'monthly' | 'per_batch' | 'irregular';
 
-export type ReviewExchangeType =
-  'commercial' | 'free' | 'freight_support' | 'offset';
+export type ReviewExchangeType = 'commercial' | 'free' | 'other';
 
 export type ReviewExchangeBarrier =
   'legal' | 'quality' | 'logistics' | 'data' | 'other';
