@@ -1,6 +1,7 @@
 import type { ReportStepKey } from '@ecopark-hub/api-contract';
 
 import type { ReportDetailRecord } from '../reports.repository.js';
+import { toByproductExchangeSection } from './byproduct-exchange.section.js';
 import { toEnvironmentEcoIndustrialSection } from './environment-eco-industrial.section.js';
 import { toGeneralProductionSection } from './general-production.section.js';
 import { toSolidWasteSection } from './solid-waste.section.js';
@@ -18,4 +19,5 @@ export const COMPLETED_SECTION_READERS: Partial<
   'environment-eco-industrial': toEnvironmentEcoIndustrialSection,
   'wastewater-reuse': toWastewaterReuseSection,
   'solid-waste': toSolidWasteSection,
+  'byproduct-exchange': toByproductExchangeSection,
 };

@@ -1,7 +1,11 @@
 import type {
   DISCHARGE_MODE_CODES,
+  EXCHANGE_BARRIER_CODES,
+  EXCHANGE_FREQUENCY_CODES,
+  EXCHANGE_TYPE_CODES,
   LEADERSHIP_INTEREST_CODES,
   MONITORING_FREQUENCY_CODES,
+  NETWORK_FEATURE_CODES,
   ORDINARY_WASTE_GROUP_KEYS,
   PILOT_READINESS_CODES,
   REUSE_PURPOSE_CODES,
@@ -139,4 +143,26 @@ export type SolidWasteSection = {
   hazardousContract: 'signed' | 'not_signed' | null;
   hazardousCollector: string;
   hazardousFrequency: string;
+};
+
+/**
+ * Step 5: `byproduct-exchange` (contract 6.5). A partner frequency or exchange
+ * type that is not one of the shared codes reads as `null`.
+ */
+export type ByproductExchangeSection = {
+  hasExchanged: 'yes' | 'no' | null;
+  exchangePartners: {
+    name: string;
+    industry: string;
+    volume: number | null;
+    frequency: (typeof EXCHANGE_FREQUENCY_CODES)[number] | null;
+    exchangeType: (typeof EXCHANGE_TYPE_CODES)[number] | null;
+  }[];
+  demandRows: { material: string; purpose: string }[];
+  barriers: (typeof EXCHANGE_BARRIER_CODES)[number][];
+  barrierOther: string;
+  barrierNotes: string;
+  sharePublic: boolean | null;
+  platformFeatures: (typeof NETWORK_FEATURE_CODES)[number][];
+  platformFeatureOther: string;
 };

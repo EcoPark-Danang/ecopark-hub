@@ -277,7 +277,7 @@ Current implementation limits:
 
 - `businessSnapshot` and `periodSnapshot` are `null` until snapshot storage
   exists (section 8).
-- Steps 1–4 build a `completed` section from the normalized tables; the
+- Steps 1–5 build a `completed` section from the normalized tables; the
   other steps return `null` until their mapping is implemented.
 - A stored draft is only checked to be a JSON object until the step draft
   schemas exist.
@@ -805,6 +805,10 @@ type DemandRow = {
 - The "Khối lượng & yêu cầu" column of the demand table is removed; there is
   no `requirement` field.
 - Normalization: `hasExchanged = no` → `exchangePartners = []`.
+- `frequency` stores the code. `exchangeType` has three codes that match the
+  `exchange_type` options of `option_lists`: `commercial` (`Mua bán`), `free`
+  (`Miễn phí`), and `other` (`Khác`). The API maps code ↔ label because
+  `option_lists` has no code column; any other label reads back as `null`.
 - Completing step 5 writes only the step 5 columns of `solid_waste` (upsert;
   creates the row when step 4 has not created it).
 

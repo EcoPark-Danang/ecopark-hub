@@ -140,13 +140,18 @@ const reportDetailSelect = {
       barrierCodes: true,
     },
   },
-  // Step 4 (contract 6.4): only the step 4 columns of solid_waste.
+  // Steps 4 and 5 share solid_waste; each step reads only its own columns.
   solidWaste: {
     select: {
       ordinaryWasteTons: true,
       hazardousWasteTons: true,
       otherWasteTons: true,
       storageArea: true,
+      hasExchangedByproducts: true,
+      exchangeBarrierCodes: true,
+      barrierProposal: true,
+      sharePublicData: true,
+      networkFeatureCodes: true,
     },
   },
   solidWasteDetails: {
@@ -178,6 +183,21 @@ const reportDetailSelect = {
       collectorName: true,
       frequencyPeriod: true,
     },
+  },
+  // Step 5 (contract 6.5).
+  byproductExchanges: {
+    select: {
+      partnerBusinessName: true,
+      partnerProductionType: true,
+      quantity: true,
+      frequency: true,
+      exchangeType: { select: { value: true } },
+    },
+    orderBy: { id: 'asc' },
+  },
+  secondaryMaterialNeeds: {
+    select: { byproductType: true, purpose: true },
+    orderBy: { id: 'asc' },
   },
   stepProgress: {
     select: {

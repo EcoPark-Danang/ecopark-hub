@@ -40,6 +40,7 @@ export {
   wastewaterReuseBarrierSchema,
 } from './report-options.js';
 export type {
+  ByproductExchangeSection,
   EnvironmentEcoIndustrialSection,
   GeneralProductionSection,
   SolidWasteRow,

@@ -22,6 +22,12 @@ const record: SolidWasteRecord = {
     hazardousWasteTons: decimal('0.75'),
     otherWasteTons: decimal('0'),
     storageArea: decimal('45.5'),
+    // Step 5 columns of the shared row are not read by step 4.
+    hasExchangedByproducts: true,
+    exchangeBarrierCodes: ['legal'],
+    barrierProposal: null,
+    sharePublicData: false,
+    networkFeatureCodes: [],
   },
   solidWasteDetails: [
     detail('recyclable', 'Giấy carton', '800'),

@@ -77,7 +77,7 @@ export class ReportsMapper {
         completedById: row.completedById,
       };
       if (row.status === 'completed') {
-        // TODO: add readers for steps 5-6 (contract 6.5-6.6).
+        // TODO: add the reader for step 6 (contract 6.6).
         sections[publicKey] =
           COMPLETED_SECTION_READERS[publicKey]?.(report) ?? null;
         continue;

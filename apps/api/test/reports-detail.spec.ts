@@ -119,6 +119,16 @@ const report = {
   hazardousWasteRecyclables: [],
   wasteStorageEquipment: [],
   wasteCollections: [],
+  byproductExchanges: [
+    {
+      partnerBusinessName: 'Công ty Giấy Hòa Khánh',
+      partnerProductionType: null,
+      quantity: new Prisma.Decimal('12.5'),
+      frequency: 'monthly',
+      exchangeType: { value: 'Mua bán' },
+    },
+  ],
+  secondaryMaterialNeeds: [],
   fuelUsage: [
     { fuelName: 'lpg', quantity: new Prisma.Decimal('450'), unit: 'kg/tháng' },
   ],
@@ -493,6 +503,27 @@ describe('GET /api/reports/:reportId', () => {
       expect(body.data.sections['byproduct-exchange']).toBeNull();
     });
 
+    it('builds the completed step 5 section from the stored tables', async () => {
+      givenReport({
+        stepProgress: untouchedSteps.map((step, index) =>
+          index <= 4 ? completedSteps[index] : step,
+        ),
+      });
+      const { body } = await read('officer').expect(200);
+      expect(body.data.sections['byproduct-exchange']).toMatchObject({
+        hasExchanged: null,
+        exchangePartners: [
+          {
+            name: 'Công ty Giấy Hòa Khánh',
+            volume: 12.5,
+            exchangeType: 'commercial',
+          },
+        ],
+        barriers: [],
+      });
+      expect(body.data.sections.emissions).toBeNull();
+    });
+
     it('keeps returning the saved draft of step 1 instead of the tables', async () => {
       const draft = { contactName: 'Bản nháp' };
       givenReport({
@@ -543,6 +574,12 @@ describe('GET /api/reports/:reportId', () => {
               orderBy: { id: 'asc' },
             }),
             wasteStorageEquipment: expect.objectContaining({
+              orderBy: { id: 'asc' },
+            }),
+            byproductExchanges: expect.objectContaining({
+              orderBy: { id: 'asc' },
+            }),
+            secondaryMaterialNeeds: expect.objectContaining({
               orderBy: { id: 'asc' },
             }),
           }),
