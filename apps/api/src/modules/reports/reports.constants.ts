@@ -22,6 +22,8 @@ export const REPORT_STEPS: readonly {
   internalKey: internalStepKeyByPublicKey[publicKey],
 }));
 
+export const EDITABLE_REPORT_STATUSES = ['draft', 'rejected'] as const;
+
 export const REPORT_READER_ROLES = [
   'admin',
   'data_entry',
@@ -32,4 +34,6 @@ export const REPORT_READER_ROLES = [
 
 export const REPORT_AUDIT_ACTIONS = {
   created: 'report.created',
+  stepDraftSaved: 'report.step_draft_saved',
+  stepCompleted: 'report.step_completed',
 } as const;

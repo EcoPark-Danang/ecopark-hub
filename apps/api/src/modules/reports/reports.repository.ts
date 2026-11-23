@@ -8,7 +8,14 @@ import {
 import { PrismaService } from '@infrastructure/prisma/prisma.service.js';
 
 import type { CreateReportDraftDto } from './dto/create-report-draft.dto.js';
-import { REPORT_STEPS } from './reports.constants.js';
+import type { ReportStepCommand } from './dto/report-step-command.dto.js';
+import type { ReportActor } from './reports-detail.contract.js';
+import {
+  EDITABLE_REPORT_STATUSES,
+  REPORT_AUDIT_ACTIONS,
+  REPORT_STEPS,
+} from './reports.constants.js';
+import { normalizeReportStep } from './steps/report-step-normalizers.js';
 
 const businessOptionSelect = {
   id: true,
@@ -26,6 +33,13 @@ const reportSummarySelect = {
   status: true,
   version: true,
   stepProgress: { select: { stepKey: true, status: true } },
+} satisfies Prisma.ReportSelect;
+
+const stepMutationSelect = {
+  ...reportSummarySelect,
+  period: {
+    select: { startDate: true, submissionDeadline: true, archivedAt: true },
+  },
 } satisfies Prisma.ReportSelect;
 
 const reportDetailSelect = {
@@ -248,6 +262,19 @@ export type ReportSummaryRecord = Prisma.ReportGetPayload<{
   select: typeof reportSummarySelect;
 }>;
 
+export type ReportStepMutationRecord = Prisma.ReportGetPayload<{
+  select: typeof stepMutationSelect;
+}>;
+
+export type ReportStepMutation = {
+  command: ReportStepCommand;
+  actor: ReportActor;
+  operation: 'saveDraft' | 'complete';
+};
+
+export type ReportStepMutationApplyResult =
+  { status: 'applied' } | { status: 'predicate_miss' };
+
 export type ReportDetailRecord = Prisma.ReportGetPayload<{
   select: typeof reportDetailSelect;
 }>;
@@ -274,6 +301,27 @@ function eligiblePeriodWhere(
       ? { not: null }
       : { gte: input.now },
   };
+}
+
+function stepMutationBusinessScope(
+  actor: ReportActor,
+): Prisma.BusinessWhereInput {
+  if (actor.role === 'business') {
+    return {
+      deletedAt: null,
+      operatingStatus: 'active',
+      user: {
+        is: {
+          id: actor.id,
+          role: 'business',
+          status: 'active',
+          deletedAt: null,
+        },
+      },
+    };
+  }
+
+  return { deletedAt: null };
 }
 
 function isReportIdentityConflict(error: unknown): boolean {
@@ -389,6 +437,107 @@ export class ReportsRepository {
         business: { is: { deletedAt: null } },
       },
       select: reportDetailSelect,
+    });
+  }
+
+  async findStepMutationState(
+    reportId: number,
+    actor: ReportActor,
+  ): Promise<ReportStepMutationRecord | 'forbidden' | null> {
+    const report = await this.prisma.$transaction(
+      (transaction) =>
+        transaction.report.findUnique({
+          where: {
+            id: reportId,
+            business: { is: stepMutationBusinessScope(actor) },
+          },
+          select: stepMutationSelect,
+        }),
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+    if (report) return report;
+
+    const existing = await this.prisma.report.findUnique({
+      where: { id: reportId },
+      select: { id: true },
+    });
+    return existing ? 'forbidden' : null;
+  }
+
+  applyStepMutation(
+    input: ReportStepMutation,
+    now: Date,
+  ): Promise<ReportStepMutationApplyResult> {
+    const { command, actor } = input;
+    return this.prisma.$transaction(async (transaction) => {
+      const { count } = await transaction.report.updateMany({
+        where: {
+          id: command.reportId,
+          version: command.expectedVersion,
+          status: { in: [...EDITABLE_REPORT_STATUSES] },
+          business: { is: stepMutationBusinessScope(actor) },
+          period: {
+            is: {
+              archivedAt: null,
+              startDate: { lte: reportCalendarDate(now) },
+              submissionDeadline:
+                actor.role === 'business' ? { gte: now } : { not: null },
+            },
+          },
+        },
+        data: { version: { increment: 1 } },
+      });
+      if (count === 0) return { status: 'predicate_miss' };
+
+      await this.writeStepMutation(transaction, input, now);
+      return { status: 'applied' };
+    });
+  }
+
+  private async writeStepMutation(
+    transaction: Prisma.TransactionClient,
+    input: ReportStepMutation,
+    now: Date,
+  ): Promise<void> {
+    const step = REPORT_STEPS.find(
+      ({ publicKey }) => publicKey === input.command.stepKey,
+    );
+    if (!step) throw new Error(`Missing report step ${input.command.stepKey}.`);
+
+    if (input.operation === 'complete') {
+      await normalizeReportStep(
+        { transaction, reportId: input.command.reportId },
+        input.command.stepKey,
+        input.command.data,
+      );
+    }
+
+    await transaction.reportStepProgress.update({
+      where: {
+        reportId_stepKey: {
+          reportId: input.command.reportId,
+          stepKey: step.internalKey,
+        },
+      },
+      data: {
+        status: input.operation === 'complete' ? 'completed' : 'draft',
+        draftData:
+          input.operation === 'complete'
+            ? Prisma.DbNull
+            : (input.command.data as Prisma.InputJsonValue),
+        completedAt: input.operation === 'complete' ? now : null,
+        completedById: input.operation === 'complete' ? input.actor.id : null,
+      },
+    });
+    await this.audit.recordInTransaction(transaction, {
+      actorId: input.actor.id,
+      action:
+        input.operation === 'complete'
+          ? REPORT_AUDIT_ACTIONS.stepCompleted
+          : REPORT_AUDIT_ACTIONS.stepDraftSaved,
+      entityType: 'report',
+      entityId: input.command.reportId,
+      metadata: { stepKey: input.command.stepKey },
     });
   }
 

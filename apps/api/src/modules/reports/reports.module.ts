@@ -8,7 +8,7 @@ import { RolesGuard } from '@shared/auth/roles.guard.js';
 import { ReportsController } from './reports.controller.js';
 import { ReportsMapper } from './reports.mapper.js';
 import { ReportsRepository } from './reports.repository.js';
-import { ReportsService } from './reports.service.js';
+import { ReportsService, ReportsStepsService } from './reports.service.js';
 
 @Module({
   imports: [AuthModule, AuditLogModule],
@@ -19,6 +19,14 @@ import { ReportsService } from './reports.service.js';
     ReportsMapper,
     JwtAuthGuard,
     RolesGuard,
+    {
+      provide: ReportsStepsService,
+      inject: [ReportsRepository, ReportsService],
+      useFactory: (
+        repository: ReportsRepository,
+        detailReader: ReportsService,
+      ) => new ReportsStepsService(repository, detailReader),
+    },
   ],
   exports: [ReportsService],
 })

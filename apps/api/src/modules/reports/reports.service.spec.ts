@@ -1,11 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import type { ReportDetail } from '@ecopark-hub/api-contract';
+
 import { ErrorCode } from '@shared/errors/error-code.js';
 
+import type { ReportStepCommand } from './dto/report-step-command.dto.js';
 import { REPORT_AUDIT_ACTIONS } from './reports.constants.js';
 import { ReportsMapper } from './reports.mapper.js';
 import { REPORT_MESSAGES } from './reports.messages.js';
-import { ReportsService } from './reports.service.js';
+import type { ReportStepMutationRecord } from './reports.repository.js';
+import { ReportsService, ReportsStepsService } from './reports.service.js';
 
 describe('ReportsService', () => {
   const mapper = new ReportsMapper();
@@ -271,5 +275,388 @@ describe('ReportsService', () => {
       expect(result.created).toBe(false);
       expect(result.summary.status).toBe('rejected');
     });
+  });
+});
+
+describe('ReportsStepsService', () => {
+  const business = { id: 42, role: 'business' };
+  const command = {
+    reportId: 303,
+    stepKey: 'general-production',
+    expectedVersion: 1,
+    data: { contactName: 'Test' },
+  } satisfies ReportStepCommand;
+  const report = {
+    id: 303,
+    status: 'draft',
+    version: 1,
+    period: {
+      startDate: new Date('2020-01-01T00:00:00.000Z'),
+      submissionDeadline: new Date('2099-01-01T00:00:00.000Z'),
+      archivedAt: null,
+    },
+    // Deliberately unordered to exercise registry order instead of row order.
+    stepProgress: [
+      { stepKey: 'emissions', status: 'draft' },
+      { stepKey: 'general_production', status: 'draft' },
+      { stepKey: 'environment_eco_industrial', status: 'draft' },
+      { stepKey: 'wastewater_reuse', status: 'draft' },
+      { stepKey: 'solid_waste', status: 'draft' },
+      { stepKey: 'byproduct_exchange', status: 'draft' },
+    ],
+  } satisfies ReportStepMutationRecord;
+
+  const detail: ReportDetail = {
+    id: 303,
+    businessId: 101,
+    periodId: 202,
+    status: 'draft',
+    version: 2,
+    currentStep: 'general-production',
+    completedSteps: [],
+    progress: {
+      'general-production': {
+        status: 'draft',
+        completedAt: null,
+        completedById: null,
+      },
+      'environment-eco-industrial': {
+        status: 'draft',
+        completedAt: null,
+        completedById: null,
+      },
+      'wastewater-reuse': {
+        status: 'draft',
+        completedAt: null,
+        completedById: null,
+      },
+      'solid-waste': {
+        status: 'draft',
+        completedAt: null,
+        completedById: null,
+      },
+      'byproduct-exchange': {
+        status: 'draft',
+        completedAt: null,
+        completedById: null,
+      },
+      emissions: { status: 'draft', completedAt: null, completedById: null },
+    },
+    sections: {
+      'general-production': command.data,
+      'environment-eco-industrial': null,
+      'wastewater-reuse': null,
+      'solid-waste': null,
+      'byproduct-exchange': null,
+      emissions: null,
+    },
+    businessSnapshot: null,
+    periodSnapshot: null,
+    createdAt: '2026-11-01T00:00:00.000Z',
+    updatedAt: '2026-11-02T00:00:00.000Z',
+    submittedAt: null,
+    reviewedAt: null,
+  };
+
+  function setup(
+    state: ReportStepMutationRecord | 'forbidden' | null = report,
+  ) {
+    const repository = {
+      findStepMutationState: vi.fn().mockResolvedValue(state),
+      applyStepMutation: vi.fn().mockResolvedValue({ status: 'applied' }),
+    };
+    const handoff = {
+      getDetail: vi.fn().mockResolvedValue(detail),
+      writeStep: vi.fn(),
+    };
+    return {
+      ...repository,
+      ...handoff,
+      service: new ReportsStepsService(repository, handoff),
+    };
+  }
+
+  const completedFirst = {
+    ...report,
+    stepProgress: report.stepProgress.map((step) =>
+      step.stepKey === 'general_production'
+        ? { ...step, status: 'completed' as const }
+        : step,
+    ),
+  };
+
+  it('gates a linked business draft write before loading the shared detail', async () => {
+    const { service, findStepMutationState, applyStepMutation, getDetail } =
+      setup();
+    let finishWrite!: (value: { status: 'applied' }) => void;
+    const pendingWrite = new Promise<{ status: 'applied' }>((resolve) => {
+      finishWrite = resolve;
+    });
+    applyStepMutation.mockReturnValue(pendingWrite);
+
+    const result = service.saveStepDraft(command, business);
+
+    await vi.waitFor(() => expect(applyStepMutation).toHaveBeenCalledOnce());
+    expect(findStepMutationState).toHaveBeenCalledExactlyOnceWith(
+      303,
+      business,
+    );
+    expect(applyStepMutation).toHaveBeenCalledExactlyOnceWith(
+      { actor: business, command, operation: 'saveDraft' },
+      expect.any(Date),
+    );
+    expect(getDetail).not.toHaveBeenCalled();
+    finishWrite({ status: 'applied' });
+    await expect(result).resolves.toBe(detail);
+    expect(getDetail).toHaveBeenCalledExactlyOnceWith(303, business);
+  });
+
+  describe.each(['saveStepDraft', 'completeStep'] as const)(
+    '%s',
+    (operation) => {
+      it.each(['data_entry', 'officer'])(
+        'allows %s to edit a rejected report for a past period',
+        async (role) => {
+          const { service, applyStepMutation } = setup({
+            ...report,
+            status: 'rejected',
+            period: {
+              ...report.period,
+              submissionDeadline: new Date('2020-12-31T00:00:00.000Z'),
+            },
+          });
+
+          await expect(
+            service[operation](command, { id: 7, role }),
+          ).resolves.toBe(detail);
+          expect(applyStepMutation).toHaveBeenCalledOnce();
+        },
+      );
+
+      it('rejects roles outside step mutation scope before lookup', async () => {
+        const { service, findStepMutationState, applyStepMutation } = setup();
+
+        await expect(
+          service[operation](command, { id: 7, role: 'admin' }),
+        ).rejects.toMatchObject({
+          code: ErrorCode.FORBIDDEN,
+        });
+        expect(findStepMutationState).not.toHaveBeenCalled();
+        expect(applyStepMutation).not.toHaveBeenCalled();
+      });
+
+      it('returns FORBIDDEN for an unlinked business report', async () => {
+        const { service, applyStepMutation, getDetail } = setup('forbidden');
+
+        await expect(
+          service[operation](command, business),
+        ).rejects.toMatchObject({
+          code: ErrorCode.FORBIDDEN,
+          details: undefined,
+        });
+        expect(applyStepMutation).not.toHaveBeenCalled();
+        expect(getDetail).not.toHaveBeenCalled();
+      });
+
+      it('returns NOT_FOUND for a missing report', async () => {
+        const { service, applyStepMutation } = setup(null);
+
+        await expect(
+          service[operation](command, business),
+        ).rejects.toMatchObject({
+          code: ErrorCode.NOT_FOUND,
+        });
+        expect(applyStepMutation).not.toHaveBeenCalled();
+      });
+
+      it.each(['under_review', 'approved', 'overdue'] as const)(
+        'rejects a report in %s status',
+        async (status) => {
+          const { service, applyStepMutation } = setup({ ...report, status });
+
+          await expect(
+            service[operation](command, business),
+          ).rejects.toMatchObject({
+            code: ErrorCode.REPORT_IMMUTABLE,
+          });
+          expect(applyStepMutation).not.toHaveBeenCalled();
+        },
+      );
+
+      it('rejects skipped steps even after an earlier step is completed', async () => {
+        const { service, applyStepMutation } = setup(completedFirst);
+
+        await expect(
+          service[operation](
+            { ...command, stepKey: 'wastewater-reuse' },
+            business,
+          ),
+        ).rejects.toMatchObject({
+          code: ErrorCode.STEP_ORDER_CONFLICT,
+        });
+        expect(applyStepMutation).not.toHaveBeenCalled();
+      });
+
+      it('returns only the current version for an authorized stale request before writing', async () => {
+        const { service, applyStepMutation, getDetail } = setup({
+          ...report,
+          version: 8,
+        });
+
+        await expect(
+          service[operation](command, business),
+        ).rejects.toMatchObject({
+          code: ErrorCode.REPORT_EDIT_CONFLICT,
+          status: 412,
+          details: { currentVersion: 8 },
+        });
+        expect(applyStepMutation).not.toHaveBeenCalled();
+        expect(getDetail).not.toHaveBeenCalled();
+      });
+
+      it('uses the current version when a concurrent writer wins after preflight', async () => {
+        const { service, applyStepMutation, findStepMutationState, getDetail } =
+          setup();
+        applyStepMutation.mockResolvedValue({ status: 'predicate_miss' });
+        findStepMutationState
+          .mockResolvedValueOnce(report)
+          .mockResolvedValueOnce({ ...report, version: 2 });
+
+        await expect(
+          service[operation](command, business),
+        ).rejects.toMatchObject({
+          code: ErrorCode.REPORT_EDIT_CONFLICT,
+          details: { currentVersion: 2 },
+        });
+        expect(applyStepMutation).toHaveBeenCalledOnce();
+        expect(getDetail).not.toHaveBeenCalled();
+      });
+
+      it('returns a generic conflict when the claim misses without a version change', async () => {
+        const { service, applyStepMutation, findStepMutationState } = setup();
+        applyStepMutation.mockResolvedValue({ status: 'predicate_miss' });
+        findStepMutationState
+          .mockResolvedValueOnce(report)
+          .mockResolvedValueOnce(report);
+
+        await expect(
+          service[operation](command, business),
+        ).rejects.toMatchObject({
+          code: ErrorCode.CONFLICT,
+          status: 409,
+          details: undefined,
+        });
+      });
+
+      it('does not disclose a version if business scope changed after preflight', async () => {
+        const { service, applyStepMutation, findStepMutationState, getDetail } =
+          setup();
+        applyStepMutation.mockResolvedValue({ status: 'predicate_miss' });
+        findStepMutationState
+          .mockResolvedValueOnce(report)
+          .mockResolvedValueOnce('forbidden');
+
+        await expect(
+          service[operation](command, business),
+        ).rejects.toMatchObject({
+          code: ErrorCode.FORBIDDEN,
+          details: undefined,
+        });
+        expect(getDetail).not.toHaveBeenCalled();
+      });
+
+      it('rejects an expired business period before the report is marked overdue', async () => {
+        const { service, applyStepMutation } = setup({
+          ...report,
+          period: {
+            ...report.period,
+            submissionDeadline: new Date('2020-12-31T00:00:00.000Z'),
+          },
+        });
+
+        await expect(
+          service[operation](command, business),
+        ).rejects.toMatchObject({
+          code: ErrorCode.PERIOD_NOT_ELIGIBLE,
+        });
+        expect(applyStepMutation).not.toHaveBeenCalled();
+      });
+
+      it('rejects an archived period for staff', async () => {
+        const { service, applyStepMutation } = setup({
+          ...report,
+          period: {
+            ...report.period,
+            archivedAt: new Date('2021-01-01T00:00:00.000Z'),
+          },
+        });
+
+        await expect(
+          service[operation](command, { id: 7, role: 'officer' }),
+        ).rejects.toMatchObject({ code: ErrorCode.PERIOD_NOT_ELIGIBLE });
+        expect(applyStepMutation).not.toHaveBeenCalled();
+      });
+
+      it('returns immutable if the report changes status during a version claim', async () => {
+        const { service, applyStepMutation, findStepMutationState } = setup();
+        applyStepMutation.mockResolvedValue({ status: 'predicate_miss' });
+        findStepMutationState
+          .mockResolvedValueOnce(report)
+          .mockResolvedValueOnce({ ...report, status: 'approved', version: 2 });
+
+        await expect(
+          service[operation](command, business),
+        ).rejects.toMatchObject({
+          code: ErrorCode.REPORT_IMMUTABLE,
+          details: undefined,
+        });
+      });
+    },
+  );
+
+  it('rejects a draft save on an already completed step', async () => {
+    const { service, applyStepMutation } = setup(completedFirst);
+
+    await expect(
+      service.saveStepDraft(command, business),
+    ).rejects.toMatchObject({
+      code: ErrorCode.STEP_ALREADY_COMPLETED,
+    });
+    expect(applyStepMutation).not.toHaveBeenCalled();
+  });
+
+  it('allows complete to revisit a completed step', async () => {
+    const { service, applyStepMutation } = setup(completedFirst);
+
+    await expect(service.completeStep(command, business)).resolves.toBe(detail);
+    expect(applyStepMutation).toHaveBeenCalledExactlyOnceWith(
+      { actor: business, command, operation: 'complete' },
+      expect.any(Date),
+    );
+  });
+
+  it('allows the first incomplete step after a completed step', async () => {
+    const { service } = setup(completedFirst);
+
+    await expect(
+      service.saveStepDraft(
+        { ...command, stepKey: 'environment-eco-industrial' },
+        business,
+      ),
+    ).resolves.toBe(detail);
+  });
+
+  it('allows complete to revisit the last step when all steps are completed', async () => {
+    const { service } = setup({
+      ...report,
+      stepProgress: report.stepProgress.map((step) => ({
+        ...step,
+        status: 'completed',
+      })),
+    });
+
+    await expect(
+      service.completeStep({ ...command, stepKey: 'emissions' }, business),
+    ).resolves.toBe(detail);
   });
 });

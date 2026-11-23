@@ -9,9 +9,13 @@ import { ReportsController } from './reports.controller.js';
 import type { ReportsService } from './reports.service.js';
 
 describe('ReportsController API Contract', () => {
+  const mockSaveStepDraft = vi.fn();
+  const mockCompleteStep = vi.fn();
   const mockReportsService = {
     getSetup: vi.fn(),
     createOrResumeDraft: vi.fn(),
+    saveStepDraft: mockSaveStepDraft,
+    completeStep: mockCompleteStep,
   } as unknown as ReportsService;
 
   const controller = new ReportsController(mockReportsService);
@@ -125,6 +129,106 @@ describe('ReportsController API Contract', () => {
         code: 'UNAUTHORIZED',
         status: 401,
       });
+    });
+  });
+
+  describe('saveStepDraft', () => {
+    it('returns the full detail envelope after saving a partial step payload', async () => {
+      const detail = {
+        id: 303,
+        status: 'draft',
+        version: 2,
+        currentStep: 'general-production',
+        completedSteps: [],
+      };
+      mockSaveStepDraft.mockResolvedValueOnce(detail);
+
+      const result = await controller.saveStepDraft(
+        { reportId: '303', stepKey: 'general-production' } as never,
+        { data: { contactName: 'Nguyen Van A' } },
+        '"1"',
+        { user: { sub: 42, role: 'business' } } as never,
+      );
+
+      expect(mockSaveStepDraft).toHaveBeenCalledWith(
+        expect.objectContaining({
+          reportId: 303,
+          stepKey: 'general-production',
+          expectedVersion: 1,
+          data: { contactName: 'Nguyen Van A' },
+        }),
+        { id: 42, role: 'business' },
+      );
+      expect(isEnveloped(result)).toBe(true);
+      expect(result).toMatchObject({ data: detail });
+    });
+
+    it('requires If-Match before calling the service', async () => {
+      await expect(
+        controller.saveStepDraft(
+          { reportId: '303', stepKey: 'general-production' } as never,
+          { data: {} },
+          undefined,
+          { user: { sub: 42, role: 'business' } } as never,
+        ),
+      ).rejects.toMatchObject({
+        code: 'PRECONDITION_REQUIRED',
+        status: 428,
+      });
+      expect(mockSaveStepDraft).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('completeStep', () => {
+    it('validates the full payload and returns the full detail envelope', async () => {
+      const detail = { id: 303, status: 'draft', version: 2 };
+      mockCompleteStep.mockResolvedValueOnce(detail);
+
+      const result = await controller.completeStep(
+        { reportId: '303', stepKey: 'general-production' } as never,
+        {
+          data: {
+            contactName: 'Nguyen Van A',
+            phone: '0900000000',
+            productionField: 'Metal production',
+            totalEmployees: 100,
+            officialEmployees: 75,
+            materials: 'Thép cán nóng (350 tấn/tháng)',
+            capacityQuantity: 350,
+            capacityUnit: 'tấn/tháng',
+            cleanWaterSource: 'Utility',
+            cleanWaterMonthly: 500,
+            gridElectricityMonthly: 1000,
+            electricityCostMonthly: 0,
+          },
+        },
+        '"1"',
+        { user: { sub: 42, role: 'business' } } as never,
+      );
+
+      expect(mockCompleteStep).toHaveBeenCalledWith(
+        expect.objectContaining({
+          reportId: 303,
+          stepKey: 'general-production',
+          expectedVersion: 1,
+          data: expect.objectContaining({ capacityQuantity: 350 }),
+        }),
+        { id: 42, role: 'business' },
+      );
+      expect(isEnveloped(result)).toBe(true);
+      expect(result).toMatchObject({ data: detail });
+    });
+
+    it('rejects an incomplete payload before calling the service', async () => {
+      await expect(
+        controller.completeStep(
+          { reportId: '303', stepKey: 'general-production' } as never,
+          { data: { contactName: 'Only partial draft' } },
+          '"1"',
+          { user: { sub: 42, role: 'business' } } as never,
+        ),
+      ).rejects.toMatchObject({ name: 'ZodError' });
+      expect(mockCompleteStep).not.toHaveBeenCalled();
     });
   });
 });
