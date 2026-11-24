@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { step4SolidWasteSchema } from './step4-solid-waste';
+import { fromStep4Section, step4SolidWasteSchema } from './step4-solid-waste';
 
 const emptyGroup = { rows: [] };
 
@@ -44,5 +44,46 @@ describe('step4SolidWasteSchema', () => {
         equipment: [],
       }).success,
     ).toBe(true);
+  });
+});
+
+describe('step 4 section mapping', () => {
+  it('restores rows and keeps empty collector texts', () => {
+    const restored = fromStep4Section(
+      {
+        ordinaryWaste: undefined,
+        hazardousWaste: undefined,
+        byproductWaste: undefined,
+        ordinaryGroups: {
+          organic: { rows: [] },
+          recyclable: { rows: [] },
+          productionScrap: { rows: [] },
+          other: { rows: [] },
+        },
+        hazardousRows: [],
+        storageArea: undefined,
+        equipment: [],
+        ordinaryContract: 'signed',
+        ordinaryCollector: '',
+        ordinaryFrequency: '',
+        hazardousContract: 'signed',
+        hazardousCollector: '',
+        hazardousFrequency: '',
+      },
+      {
+        ordinaryWaste: 12,
+        hazardousRows: [{ category: 'Dầu thải', amount: 5, handling: '' }],
+        hazardousContract: 'not_signed',
+        hazardousCollector: null,
+      },
+    );
+
+    expect(restored).toMatchObject({
+      ordinaryWaste: 12,
+      hazardousWaste: undefined,
+      hazardousRows: [{ category: 'Dầu thải', amount: 5, handling: '' }],
+      hazardousContract: 'not_signed',
+      hazardousCollector: '',
+    });
   });
 });

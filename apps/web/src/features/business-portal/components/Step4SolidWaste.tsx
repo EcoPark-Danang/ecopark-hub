@@ -1,7 +1,5 @@
 'use client';
 
-import type { Route } from 'next';
-
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   FormProvider,
@@ -10,13 +8,17 @@ import {
   useWatch,
 } from 'react-hook-form';
 
-import { useReportActions } from '../hooks/useReportActions';
-import { REPORT_STEP_HREFS } from '../report-form-helpers';
+import { useReportStep } from '../hooks/useReportStep';
+import { reportStepHref } from '../report-form-helpers';
+import { type FormDefaults, asFormDefaults } from '../report-section-values';
 import {
   ORDINARY_WASTE_GROUPS,
   type Step4SolidWasteValues,
+  fromStep4Section,
   step4SolidWasteSchema,
+  toStep4Payload,
 } from '../schemas/step4-solid-waste';
+import type { ReportStepContext } from '../types/report-form';
 import {
   ReportActionBar,
   ReportRadioGroup,
@@ -32,75 +34,40 @@ import {
   OrdinaryGroupTable,
 } from './Step4WasteTables';
 
-const DEFAULT_VALUES: Step4SolidWasteValues = {
-  ordinaryWaste: 14250,
-  hazardousWaste: 680,
-  byproductWaste: 2100,
+const DEFAULT_VALUES: FormDefaults<Step4SolidWasteValues> = {
+  ordinaryWaste: undefined,
+  hazardousWaste: undefined,
+  byproductWaste: undefined,
   ordinaryGroups: {
-    organic: {
-      rows: [
-        {
-          category: 'Thức ăn thừa căn tin',
-          amount: 1200,
-          handling: 'Hợp đồng ủ compost vi sinh',
-        },
-      ],
-    },
-    recyclable: {
-      rows: [
-        {
-          category: 'Nhựa PET / HDPE thanh lý',
-          amount: 2800,
-          handling: 'Phân loại nguồn, bán phế liệu định kỳ',
-        },
-      ],
-    },
+    organic: { rows: [] },
+    recyclable: { rows: [] },
     productionScrap: { rows: [] },
     other: { rows: [] },
   },
-  hazardousRows: [
-    {
-      category: 'Kim loại có dính dầu mỡ',
-      amount: 180,
-      handling: 'Chuyển giao đơn vị có giấy phép xử lý',
-    },
-    {
-      category: 'Giẻ lau nhiễm dầu/hóa chất',
-      amount: 65,
-      handling: 'Lưu giữ trong thùng kín dán nhãn CTNH',
-    },
-  ],
-  storageArea: 165,
-  equipment: [
-    {
-      name: 'Thùng rác 360 lít',
-      ordinaryCount: 4,
-      hazardousCount: 0,
-      note: 'Trạm tập kết có nắp đậy kín',
-    },
-    {
-      name: 'Thùng rác 240 lít',
-      ordinaryCount: 18,
-      hazardousCount: 6,
-      note: 'Bố trí tại phân xưởng',
-    },
-  ],
+  hazardousRows: [],
+  storageArea: undefined,
+  equipment: [],
   ordinaryContract: 'signed',
-  ordinaryCollector: 'Công ty Cổ phần Môi trường Đô thị Đà Nẵng',
-  ordinaryFrequency: 'Cách ngày (3 lần/tuần)',
+  ordinaryCollector: '',
+  ordinaryFrequency: '',
   hazardousContract: 'signed',
-  hazardousCollector: 'Công ty TNHH MTV Môi trường Công nghiệp Xanh Miền Trung',
-  hazardousFrequency: '1 lần / quý (3 tháng/lần)',
+  hazardousCollector: '',
+  hazardousFrequency: '',
 };
 
-export function Step4SolidWaste() {
-  const { continueToNextStep, isPending } = useReportActions(
-    REPORT_STEP_HREFS['byproduct-exchange'],
-  );
+export function Step4SolidWaste({ report }: { report: ReportStepContext }) {
   const form = useForm<Step4SolidWasteValues>({
-    defaultValues: DEFAULT_VALUES,
+    defaultValues: asFormDefaults(
+      fromStep4Section(DEFAULT_VALUES, report.section),
+    ),
     mode: 'onBlur',
     resolver: zodResolver(step4SolidWasteSchema),
+  });
+  const step = useReportStep({
+    report,
+    stepKey: 'solid-waste',
+    form,
+    toPayload: toStep4Payload,
   });
   const hazardous = useFieldArray({
     control: form.control,
@@ -118,17 +85,13 @@ export function Step4SolidWaste() {
 
   return (
     <ReportFormShell
-      completedSteps={[
-        'general-production',
-        'environment-eco-industrial',
-        'wastewater-reuse',
-      ]}
+      completedSteps={report.completedSteps}
       currentStep="solid-waste"
       description="Hiện trạng phát sinh, phân loại và xử lý chất thải rắn."
       title="Báo Cáo Hiện Trạng Môi Trường & Xử Lý Chất Thải Doanh Nghiệp"
     >
       <FormProvider {...form}>
-        <ReportStepForm onSubmit={form.handleSubmit(continueToNextStep)}>
+        <ReportStepForm onSubmit={step.complete}>
           <ReportSection title="1. Tổng lượng chất thải rắn phát sinh trung bình / tháng">
             <div className="grid gap-4 sm:grid-cols-3">
               <ReportNumberField<Step4SolidWasteValues>
@@ -244,9 +207,11 @@ export function Step4SolidWaste() {
             </div>
           </ReportSection>
           <ReportActionBar
-            backHref={REPORT_STEP_HREFS['wastewater-reuse'] as Route}
+            backHref={reportStepHref('wastewater-reuse', report.reportId)}
             continueLabel="Tiếp tục"
-            isPending={isPending}
+            isPending={step.isCompleting}
+            isSavingDraft={step.isSavingDraft}
+            {...(step.canSaveDraft ? { onSaveDraft: step.saveDraft } : {})}
           />
         </ReportStepForm>
       </FormProvider>
