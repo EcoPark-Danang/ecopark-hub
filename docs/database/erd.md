@@ -248,6 +248,8 @@ failed failed
     Int submitted_by "❓"
     ReportStatus status 
     Int version 
+    Json business_snapshot "❓"
+    Json period_snapshot "❓"
     DateTime submitted_at "❓"
     Int reviewed_by "❓"
     DateTime reviewed_at "❓"

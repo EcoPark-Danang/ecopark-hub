@@ -62,6 +62,8 @@ const report = {
   updatedAt: createdAt,
   submittedAt: null,
   reviewedAt: null,
+  businessSnapshot: null,
+  periodSnapshot: null,
   reporterName: 'Nguyễn Văn A',
   reporterTitle: null,
   reporterPhone: '0900000000',
@@ -365,6 +367,34 @@ describe('GET /api/reports/:reportId', () => {
           submittedAt: null,
           reviewedAt: null,
         },
+      });
+    });
+
+    it('returns immutable business and period snapshots when they exist', async () => {
+      givenReport({
+        businessSnapshot: {
+          name: 'Công ty A tại thời điểm nộp',
+          taxCode: '0401234567',
+          address: '12 Đường số 3',
+        },
+        periodSnapshot: {
+          name: 'Báo cáo năm 2026',
+          startDate: '2026-01-01',
+          endDate: '2026-12-31',
+        },
+      });
+
+      const { body } = await read('officer').expect(200);
+
+      expect(body.data.businessSnapshot).toEqual({
+        name: 'Công ty A tại thời điểm nộp',
+        taxCode: '0401234567',
+        address: '12 Đường số 3',
+      });
+      expect(body.data.periodSnapshot).toEqual({
+        name: 'Báo cáo năm 2026',
+        startDate: '2026-01-01',
+        endDate: '2026-12-31',
       });
     });
 

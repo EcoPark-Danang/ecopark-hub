@@ -347,6 +347,8 @@ model Report {
   submittedById Int?         @map("submitted_by")
   status        ReportStatus @default(draft)
   version       Int          @default(1)
+  businessSnapshot Json?     @map("business_snapshot")
+  periodSnapshot   Json?     @map("period_snapshot")
   submittedAt   DateTime?    @map("submitted_at") @db.Timestamptz(3)
   reviewedById  Int?         @map("reviewed_by")
   reviewedAt    DateTime?    @map("reviewed_at") @db.Timestamptz(3)

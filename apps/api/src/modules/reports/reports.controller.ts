@@ -59,6 +59,10 @@ import {
   reportStepRouteSchema,
 } from './dto/report-step-route.dto.js';
 import {
+  type ReportSubmitCommand,
+  parseReportSubmitBody,
+} from './dto/report-submit.dto.js';
+import {
   type ReportsSetupQueryDto,
   reportsSetupQuerySchema,
 } from './dto/reports-setup-query.dto.js';
@@ -69,6 +73,7 @@ import {
   CreateReportDraftRequestDto,
   ReportDetailResponseDto,
   ReportDraftResponseDto,
+  ReportSubmitRequestDto,
 } from './reports.swagger.js';
 import {
   validateCompletePayload,
@@ -84,7 +89,11 @@ type Actor = { id: number; role: string };
 @Controller('reports')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @ApiTags('reports')
-@ApiExtraModels(CreateReportDraftRequestDto, ReportDraftResponseDto)
+@ApiExtraModels(
+  CreateReportDraftRequestDto,
+  ReportSubmitRequestDto,
+  ReportDraftResponseDto,
+)
 @ApiBearerAuth('accessToken')
 @ApiCommonErrorResponses()
 @ApiErrorResponse({
@@ -295,6 +304,45 @@ export class ReportsController {
     const service =
       this.reportSteps ?? (this.reports as unknown as ReportsStepsService);
     return envelope(await service.completeStep(command, actor));
+  }
+
+  @Post(':reportId/submit')
+  @Roles('business', 'data_entry', 'officer')
+  @ApiParam({
+    name: 'reportId',
+    schema: { type: 'integer', minimum: 1, maximum: 2_147_483_647 },
+  })
+  @ApiHeader({
+    name: 'If-Match',
+    required: true,
+    example: '"6"',
+    description: 'Current report version used for optimistic concurrency.',
+  })
+  @ApiErrorResponse({
+    status: 428,
+    code: ErrorCode.PRECONDITION_REQUIRED,
+    description: ERROR_CATALOG.PRECONDITION_REQUIRED.message,
+  })
+  @ApiBody({ type: ReportSubmitRequestDto })
+  @ApiOkResponse({
+    description: 'Report submitted and full report detail returned.',
+    type: ReportDetailResponseDto,
+  })
+  async submitReport(
+    @Param() rawParams: ReportDetailParamsDto,
+    @Body() rawBody: unknown,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    const { reportId } = reportDetailParamsSchema.parse(rawParams);
+    const body = parseReportSubmitBody(rawBody);
+    const command: ReportSubmitCommand = {
+      reportId,
+      ...body,
+      expectedVersion: parseReportStepIfMatch(ifMatch),
+    };
+    const actor = this.requireActor(request);
+    return envelope(await this.reports.submitReport(command, actor));
   }
 
   private requireActor(request: AuthenticatedRequest): Actor {

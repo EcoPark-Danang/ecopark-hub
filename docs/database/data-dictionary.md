@@ -205,22 +205,25 @@ Phân công officer theo KCN, phục vụ giới hạn phạm vi duyệt báo c�
 
 Bảng trung tâm — đại diện cho 1 lần doanh nghiệp nộp báo cáo trong 1 kỳ cụ thể.
 
-| Tên cột (EN)     | Kiểu dữ liệu   | Ràng buộc                          | Mô tả (VN)                                                      |
-| :--------------- | :------------- | :--------------------------------- | :-------------------------------------------------------------- |
-| `id`             | `serial`       | PK                                 | Khóa chính tự tăng                                              |
-| `business_id`    | `int`          | FK → `businesses.id`, NOT NULL     | Báo cáo của doanh nghiệp nào                                    |
-| `period_id`      | `int`          | FK → `report_periods.id`, NOT NULL | Thuộc kỳ báo cáo nào (`UNIQUE(business_id, period_id)`)         |
-| `reporter_name`  | `varchar(200)` | NULL                               | Họ và tên người cung cấp thông tin                              |
-| `reporter_title` | `varchar(100)` | NULL                               | Chức vụ người cung cấp thông tin                                |
-| `reporter_phone` | `varchar(30)`  | NULL                               | Số điện thoại người cung cấp thông tin                          |
-| `submitted_by`   | `int`          | FK → `users.id`, NULL              | Tài khoản nộp báo cáo                                           |
-| `status`         | `enum`         | DEFAULT 'draft'                    | `draft` \| `submitted` \| `approved` \| `rejected` \| `overdue` |
-| `submitted_at`   | `timestamp`    | NULL                               | Thời điểm nộp báo cáo                                           |
-| `reviewed_by`    | `int`          | FK → `users.id`, NULL              | Officer/admin duyệt báo cáo gần nhất                            |
-| `reviewed_at`    | `timestamp`    | NULL                               | Thời điểm duyệt gần nhất                                        |
-| `review_note`    | `text`         | NULL                               | Ghi chú/lý do duyệt hoặc từ chối                                |
-| `created_at`     | `timestamp`    | DEFAULT now()                      | Thời điểm khởi tạo                                              |
-| `updated_at`     | `timestamp`    | DEFAULT now()                      | Thời điểm cập nhật                                              |
+| Tên cột (EN)        | Kiểu dữ liệu   | Ràng buộc                          | Mô tả (VN)                                                         |
+| :------------------ | :------------- | :--------------------------------- | :----------------------------------------------------------------- |
+| `id`                | `serial`       | PK                                 | Khóa chính tự tăng                                                 |
+| `business_id`       | `int`          | FK → `businesses.id`, NOT NULL     | Báo cáo của doanh nghiệp nào                                       |
+| `period_id`         | `int`          | FK → `report_periods.id`, NOT NULL | Thuộc kỳ báo cáo nào (`UNIQUE(business_id, period_id)`)            |
+| `reporter_name`     | `varchar(200)` | NULL                               | Họ và tên người cung cấp thông tin                                 |
+| `reporter_title`    | `varchar(100)` | NULL                               | Chức vụ người cung cấp thông tin                                   |
+| `reporter_phone`    | `varchar(30)`  | NULL                               | Số điện thoại người cung cấp thông tin                             |
+| `submitted_by`      | `int`          | FK → `users.id`, NULL              | Tài khoản nộp báo cáo                                              |
+| `status`            | `enum`         | DEFAULT 'draft'                    | `draft` \| `under_review` \| `approved` \| `rejected` \| `overdue` |
+| `version`           | `int`          | DEFAULT 1                          | Optimistic concurrency version                                     |
+| `business_snapshot` | `jsonb`        | NULL                               | Immutable business identity captured at submission                 |
+| `period_snapshot`   | `jsonb`        | NULL                               | Immutable reporting-period identity captured at submission         |
+| `submitted_at`      | `timestamp`    | NULL                               | Thời điểm nộp báo cáo                                              |
+| `reviewed_by`       | `int`          | FK → `users.id`, NULL              | Officer/admin duyệt báo cáo gần nhất                               |
+| `reviewed_at`       | `timestamp`    | NULL                               | Thời điểm duyệt gần nhất                                           |
+| `review_note`       | `text`         | NULL                               | Ghi chú/lý do duyệt hoặc từ chối                                   |
+| `created_at`        | `timestamp`    | DEFAULT now()                      | Thời điểm khởi tạo                                                 |
+| `updated_at`        | `timestamp`    | DEFAULT now()                      | Thời điểm cập nhật                                                 |
 
 - Ràng buộc: `UNIQUE(business_id, period_id)` — mỗi doanh nghiệp chỉ có 1 report/kỳ; nộp lại cập nhật cùng bản ghi.
 - Mọi thay đổi `status` ghi vào `report_status_history` (bảng 3.7) trong cùng transaction.

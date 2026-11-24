@@ -31,6 +31,38 @@ function isJsonObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function toBusinessSnapshot(value: unknown): ReportDetail['businessSnapshot'] {
+  if (!isJsonObject(value)) return null;
+  if (
+    typeof value.name !== 'string' ||
+    typeof value.taxCode !== 'string' ||
+    (value.address !== null && typeof value.address !== 'string')
+  ) {
+    return null;
+  }
+  return {
+    name: value.name,
+    taxCode: value.taxCode,
+    address: value.address,
+  };
+}
+
+function toPeriodSnapshot(value: unknown): ReportDetail['periodSnapshot'] {
+  if (!isJsonObject(value)) return null;
+  if (
+    typeof value.name !== 'string' ||
+    typeof value.startDate !== 'string' ||
+    typeof value.endDate !== 'string'
+  ) {
+    return null;
+  }
+  return {
+    name: value.name,
+    startDate: value.startDate,
+    endDate: value.endDate,
+  };
+}
+
 @Injectable()
 export class ReportsMapper {
   toSetupBusiness({ id, name, taxCode }: ReportSetupBusinessRecord) {
@@ -95,9 +127,8 @@ export class ReportsMapper {
         businessId: report.businessId,
         periodId: report.periodId,
         progress,
-        // TODO: read snapshots once their storage exists (contract 8).
-        businessSnapshot: null,
-        periodSnapshot: null,
+        businessSnapshot: toBusinessSnapshot(report.businessSnapshot),
+        periodSnapshot: toPeriodSnapshot(report.periodSnapshot),
         sections,
         createdAt: report.createdAt.toISOString(),
         updatedAt: report.updatedAt.toISOString(),
