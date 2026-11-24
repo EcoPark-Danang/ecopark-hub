@@ -8,6 +8,7 @@ import type { PaginatedServerResponse } from './server';
 export type AuthenticatedFetchOptions<T> = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
+  headers?: Record<string, string>;
   timeoutMs?: number;
   schema: ZodType<T>;
 };

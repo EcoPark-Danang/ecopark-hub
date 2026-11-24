@@ -1,13 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  Step1GeneralProduction,
-  Step2EnvEcoIndustrial,
-  Step3WastewaterReuse,
-  Step4SolidWaste,
-  Step5ByproductExchange,
-  Step6Emissions,
-} from '@/features/business-portal';
+import { ReportStepContent } from '@/features/business-portal';
 
 import ReportingStepPage from './page';
 
@@ -21,51 +14,45 @@ vi.mock('next/navigation', () => ({
   notFound,
 }));
 
-async function resolveStep(step: string) {
-  const result = ReportingStepPage({ params: Promise.resolve({ step }) });
+vi.mock('@/features/business-portal', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  ReportStepContent: vi.fn(() => null),
+}));
+
+type StepContentElement = {
+  type: unknown;
+  props: { stepKey: string; reportIdParam: unknown };
+};
+
+async function resolveStep(step: string, reportId?: string) {
+  const result = ReportingStepPage({
+    params: Promise.resolve({ step }),
+    searchParams: Promise.resolve(reportId === undefined ? {} : { reportId }),
+  });
   const suspense = result as unknown as {
-    props: { children: Promise<unknown> };
+    props: { children: Promise<StepContentElement> };
   };
 
   return suspense.props.children;
 }
 
 describe('ReportingStepPage', () => {
-  it('maps step 1 to the merged general + production form', async () => {
-    const content = (await resolveStep('1')) as { type: unknown };
+  it.each([
+    ['1', 'general-production'],
+    ['2', 'environment-eco-industrial'],
+    ['3', 'wastewater-reuse'],
+    ['4', 'solid-waste'],
+    ['5', 'byproduct-exchange'],
+    ['6', 'emissions'],
+  ])(
+    'maps segment %s to the %s step with its report id',
+    async (segment, key) => {
+      const content = await resolveStep(segment, '77');
 
-    expect(content.type).toBe(Step1GeneralProduction);
-  });
-
-  it('maps step 2 to the merged environment + eco-industrial form', async () => {
-    const content = (await resolveStep('2')) as { type: unknown };
-
-    expect(content.type).toBe(Step2EnvEcoIndustrial);
-  });
-
-  it('maps step 3 to the merged wastewater + water-reuse form', async () => {
-    const content = (await resolveStep('3')) as { type: unknown };
-
-    expect(content.type).toBe(Step3WastewaterReuse);
-  });
-
-  it('maps step 4 to the solid waste form', async () => {
-    const content = (await resolveStep('4')) as { type: unknown };
-
-    expect(content.type).toBe(Step4SolidWaste);
-  });
-
-  it('maps step 5 to the byproduct exchange form', async () => {
-    const content = (await resolveStep('5')) as { type: unknown };
-
-    expect(content.type).toBe(Step5ByproductExchange);
-  });
-
-  it('maps step 6 to the emissions form', async () => {
-    const content = (await resolveStep('6')) as { type: unknown };
-
-    expect(content.type).toBe(Step6Emissions);
-  });
+      expect(content.type).toBe(ReportStepContent);
+      expect(content.props).toEqual({ stepKey: key, reportIdParam: '77' });
+    },
+  );
 
   it('calls notFound for unknown route segments', async () => {
     await expect(resolveStep('khong-ton-tai')).rejects.toThrow(

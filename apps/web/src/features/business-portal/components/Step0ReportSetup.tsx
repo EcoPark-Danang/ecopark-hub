@@ -30,7 +30,7 @@ import {
   formatReportingPeriodOption,
   isReportingPeriodSelectable,
 } from '../config/reporting-periods';
-import { REPORT_STEP_HREFS } from '../report-form-helpers';
+import { reportStepHref } from '../report-form-helpers';
 import type {
   ReportSetupBusiness,
   ReportSetupPeriod,
@@ -84,8 +84,7 @@ function defaultPeriodId(
 
 /** Resume where the server says the report stopped; a finished report opens its last step. */
 export function reportStartHref(summary: ReportSummary): Route {
-  const step = summary.currentStep ?? 'emissions';
-  return `${REPORT_STEP_HREFS[step]}?reportId=${summary.id}` as Route;
+  return reportStepHref(summary.currentStep ?? 'emissions', summary.id);
 }
 
 export function Step0ReportSetup({

@@ -12,12 +12,15 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 
-import { useReportActions } from '../hooks/useReportActions';
-import { REPORT_STEP_HREFS } from '../report-form-helpers';
+import { useReportStep } from '../hooks/useReportStep';
 import {
+  INDUSTRIAL_PARK_OPTIONS,
   type Step1GeneralProductionValues,
+  fromStep1Section,
   step1GeneralProductionSchema,
+  toStep1Payload,
 } from '../schemas/step1-general-production';
+import type { ReportStepContext } from '../types/report-form';
 import {
   ReportActionBar,
   ReportFieldError,
@@ -65,23 +68,33 @@ const DEFAULT_VALUES: Step1GeneralProductionValues = {
   electricityCostMonthly: 0,
   fuelCostMonthly: undefined,
   recycledRevenueMonthly: undefined,
+  environmentalDamageCost: '',
 };
 
 const EMPTY_SELECT_VALUE = '__empty__';
 
-export function Step1GeneralProduction() {
-  const { continueToNextStep, isPending } = useReportActions(
-    REPORT_STEP_HREFS['environment-eco-industrial'],
-  );
+export function Step1GeneralProduction({
+  report,
+}: {
+  report: ReportStepContext;
+}) {
   const form = useForm<Step1GeneralProductionValues>({
-    defaultValues: DEFAULT_VALUES,
+    // TODO: auto-fill the business block (name, tax code, zone, address) from
+    // the business API by `businessId` once it exists; typed in until then.
+    defaultValues: fromStep1Section(DEFAULT_VALUES, report.section),
     mode: 'onBlur',
     resolver: zodResolver(step1GeneralProductionSchema),
+  });
+  const step = useReportStep({
+    report,
+    stepKey: 'general-production',
+    form,
+    toPayload: toStep1Payload,
   });
 
   return (
     <ReportFormShell
-      completedSteps={[]}
+      completedSteps={report.completedSteps}
       currentStep="general-production"
       description="Thông tin chung doanh nghiệp và tình hình sản xuất, sử dụng năng lượng."
       alert={
@@ -94,7 +107,7 @@ export function Step1GeneralProduction() {
       title="Báo Cáo Hiện Trạng Môi Trường & Xử Lý Chất Thải Doanh Nghiệp"
     >
       <FormProvider {...form}>
-        <ReportStepForm onSubmit={form.handleSubmit(continueToNextStep)}>
+        <ReportStepForm onSubmit={step.complete}>
           <ReportSection title="1. Thông tin chung doanh nghiệp">
             <ReportTextField<Step1GeneralProductionValues>
               label="Tên Đơn vị / Doanh nghiệp (DN)"
@@ -134,24 +147,11 @@ export function Step1GeneralProduction() {
                       <SelectItem value={EMPTY_SELECT_VALUE}>
                         -- Vui lòng chọn KCN --
                       </SelectItem>
-                      <SelectItem value="hoa-khanh">
-                        Khu Công nghiệp Hòa Khánh
-                      </SelectItem>
-                      <SelectItem value="hoa-khanh-mr">
-                        Khu Công nghiệp Hòa Khánh Mở rộng
-                      </SelectItem>
-                      <SelectItem value="lien-chieu">
-                        Khu Công nghiệp Liên Chiểu
-                      </SelectItem>
-                      <SelectItem value="hoa-cam">
-                        Khu Công nghiệp Hòa Cầm
-                      </SelectItem>
-                      <SelectItem value="da-nang">
-                        Khu Công nghiệp Đà Nẵng (An Đồn)
-                      </SelectItem>
-                      <SelectItem value="dich-vu-thuy-san">
-                        KCN Dịch vụ Thủy sản Đà Nẵng
-                      </SelectItem>
+                      {INDUSTRIAL_PARK_OPTIONS.map(({ value, label }) => (
+                        <SelectItem key={value} value={value}>
+                          {label}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 )}
@@ -413,7 +413,12 @@ export function Step1GeneralProduction() {
             />
           </ReportSection>
 
-          <ReportActionBar continueLabel="Tiếp tục" isPending={isPending} />
+          <ReportActionBar
+            continueLabel="Tiếp tục"
+            isPending={step.isCompleting}
+            isSavingDraft={step.isSavingDraft}
+            {...(step.canSaveDraft ? { onSaveDraft: step.saveDraft } : {})}
+          />
         </ReportStepForm>
       </FormProvider>
     </ReportFormShell>

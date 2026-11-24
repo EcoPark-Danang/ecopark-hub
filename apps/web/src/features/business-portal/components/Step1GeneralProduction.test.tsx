@@ -1,19 +1,84 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { toast } from 'sonner';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ApiError } from '@/lib/api/errors';
+
+import {
+  completeReportStep,
+  saveReportStepDraft,
+} from '../api/report-steps.api';
+import type { ReportDetail } from '../schemas/report-detail';
+import { reportStepContext } from '../test/report-step-context';
 import { Step1GeneralProduction } from './Step1GeneralProduction';
 
+const push = vi.fn();
+const refresh = vi.fn();
+
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push, refresh }),
 }));
 
+vi.mock('sonner', () => ({
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
+
+vi.mock('../api/report-steps.api', () => ({
+  completeReportStep: vi.fn(),
+  saveReportStepDraft: vi.fn(),
+}));
+
+const saveDraftMock = vi.mocked(saveReportStepDraft);
+const completeMock = vi.mocked(completeReportStep);
+
+const completedSection = {
+  businessName: 'Công ty Thép Dana-Ý',
+  taxCode: '0400123456',
+  industrialPark: 'Khu Công nghiệp Hòa Khánh',
+  address: 'Đường số 3, KCN Hòa Khánh',
+  contactName: 'Nguyễn Văn A',
+  titleDepartment: '',
+  phone: '0900000000',
+  productionField: 'Luyện thép',
+  totalEmployees: 120,
+  officialEmployees: 100,
+  seasonalEmployees: null,
+  otherEmployees: null,
+  materials: 'Thép phế liệu',
+  capacityQuantity: 2500,
+  capacityUnit: 'tấn/tháng',
+  cleanWaterSource: 'Thủy cục KCN',
+  cleanWaterMonthly: 300,
+  gridElectricityMonthly: 50000,
+  renewableElectricityMonthly: null,
+  boilerCapacity: null,
+  coalType: '',
+  coalMonthly: null,
+  biomassMonthly: null,
+  lpgMonthly: null,
+  dieselMonthly: null,
+  otherFuelName: '',
+  otherFuelMonthly: null,
+  otherFuelUnit: '',
+  electricityCostMonthly: 90000000,
+  fuelCostMonthly: null,
+  recycledRevenueMonthly: null,
+  environmentalDamageCost: '',
+};
+
+function detail(version: number): ReportDetail {
+  return { version } as ReportDetail;
+}
+
 describe('Step1GeneralProduction', () => {
+  beforeEach(() => vi.clearAllMocks());
+
   it.each(['2.5', '25000.12'])(
     'accepts a decimal plant capacity of %s',
     async (value) => {
       const user = userEvent.setup();
-      render(<Step1GeneralProduction />);
+      render(<Step1GeneralProduction report={reportStepContext()} />);
       const input = screen.getByLabelText('Giá trị công suất nhà máy');
 
       await user.clear(input);
@@ -25,12 +90,109 @@ describe('Step1GeneralProduction', () => {
 
   it('rejects more than two decimal places', async () => {
     const user = userEvent.setup();
-    render(<Step1GeneralProduction />);
+    render(<Step1GeneralProduction report={reportStepContext()} />);
     const input = screen.getByLabelText('Giá trị công suất nhà máy');
 
     await user.clear(input);
     await user.type(input, '2.123');
 
     expect(input).toBeInvalid();
+  });
+
+  it('saves the whole form as a draft with empty numbers as null', async () => {
+    const user = userEvent.setup();
+    saveDraftMock.mockResolvedValue(detail(5));
+    render(<Step1GeneralProduction report={reportStepContext()} />);
+
+    await user.type(
+      screen.getByPlaceholderText(
+        'Nhập họ và tên người đại diện điền khảo sát',
+      ),
+      'Nguyễn Văn A',
+    );
+    await user.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+
+    await waitFor(() => expect(saveDraftMock).toHaveBeenCalledTimes(1));
+    const [mutation] = saveDraftMock.mock.calls[0]!;
+    expect(mutation).toMatchObject({
+      reportId: 77,
+      stepKey: 'general-production',
+      version: 4,
+    });
+    expect(mutation.data).toMatchObject({
+      contactName: 'Nguyễn Văn A',
+      seasonalEmployees: null,
+      coalMonthly: null,
+    });
+    expect(toast.success).toHaveBeenCalledWith('Đã lưu nháp.');
+    expect(completeMock).not.toHaveBeenCalled();
+  });
+
+  it('completes a hydrated step and opens step 2 with the new version', async () => {
+    const user = userEvent.setup();
+    completeMock.mockResolvedValue(detail(6));
+    render(
+      <Step1GeneralProduction
+        report={reportStepContext({
+          stepStatus: 'completed',
+          completedSteps: ['general-production'],
+          section: completedSection,
+        })}
+      />,
+    );
+
+    expect(screen.getByDisplayValue('Nguyễn Văn A')).toBeInTheDocument();
+    // Completed steps are only edited through completion (contract 4.4).
+    expect(
+      screen.queryByRole('button', { name: 'Lưu nháp' }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith(
+        '/doanh-nghiep/bao-cao/nop-bao-cao/2?reportId=77',
+      ),
+    );
+    expect(completeMock.mock.calls[0]![0]).toMatchObject({
+      version: 4,
+      data: { industrialPark: 'hoa-khanh', totalEmployees: 120 },
+    });
+  });
+
+  it('reloads the report when the version is stale', async () => {
+    const user = userEvent.setup();
+    saveDraftMock.mockRejectedValue(
+      new ApiError({
+        status: 412,
+        code: 'REPORT_EDIT_CONFLICT',
+        message: 'Báo cáo đã được thay đổi bởi người dùng khác.',
+      }),
+    );
+    render(<Step1GeneralProduction report={reportStepContext()} />);
+
+    await user.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(toast.error).toHaveBeenCalled();
+  });
+
+  it('marks fields rejected by the server', async () => {
+    const user = userEvent.setup();
+    saveDraftMock.mockRejectedValue(
+      new ApiError({
+        status: 400,
+        code: 'VALIDATION_ERROR',
+        message: 'Dữ liệu không hợp lệ.',
+        details: {
+          issues: [{ path: 'phone', message: 'Tối đa 30 ký tự.' }],
+        },
+      }),
+    );
+    render(<Step1GeneralProduction report={reportStepContext()} />);
+
+    await user.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+
+    expect(await screen.findByText('Tối đa 30 ký tự.')).toBeInTheDocument();
   });
 });

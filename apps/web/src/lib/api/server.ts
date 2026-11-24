@@ -18,6 +18,7 @@ import { offsetPaginationMetaSchema } from './pagination';
 type ServerFetchOptions<T> = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
+  headers?: Record<string, string>;
   token?: string;
   timeoutMs?: number;
   schema: ZodType<T>;
@@ -44,6 +45,7 @@ async function executeServerFetch(
   options: {
     method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
     body?: unknown;
+    headers?: Record<string, string>;
     token?: string;
     timeoutMs?: number;
   },
@@ -61,6 +63,7 @@ async function executeServerFetch(
       method,
       cache: 'no-store',
       headers: {
+        ...options.headers,
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         'x-request-id': requestId,
