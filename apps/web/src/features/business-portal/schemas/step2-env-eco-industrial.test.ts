@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   type Step2EnvEcoIndustrialValues,
+  fromStep2Section,
   step2EnvEcoIndustrialSchema,
+  toStep2Payload,
 } from './step2-env-eco-industrial';
 
 const BASE: Step2EnvEcoIndustrialValues = {
@@ -70,5 +72,39 @@ describe('step2EnvEcoIndustrialSchema monitoring frequency', () => {
         monitoringFrequency: 'other',
       }),
     ).toBeUndefined();
+  });
+});
+
+describe('step 2 section mapping', () => {
+  it('restores a completed section and keeps defaults for null presets', () => {
+    const values = fromStep2Section(BASE, {
+      regularMonitoring: 'chua',
+      monitoringFrequency: null,
+      monitoringCustomMonths: null,
+      leadershipInterest: null,
+      supportNeeds: ['policy'],
+    });
+
+    expect(values).toMatchObject({
+      regularMonitoring: 'chua',
+      monitoringFrequency: '3m',
+      monitoringCustomMonths: undefined,
+      leadershipInterest: 'high',
+      supportNeeds: ['policy'],
+    });
+  });
+
+  it('sends empty custom months as null', () => {
+    expect(toStep2Payload(BASE)).toMatchObject({
+      monitoringFrequency: '3m',
+      monitoringCustomMonths: null,
+    });
+    expect(
+      toStep2Payload({
+        ...BASE,
+        monitoringFrequency: 'other',
+        monitoringCustomMonths: 18,
+      }),
+    ).toMatchObject({ monitoringCustomMonths: 18 });
   });
 });
