@@ -8,6 +8,7 @@ import {
   parseReportStepIfMatch,
   reportStepRouteSchema,
 } from './dto/report-step-route.dto.js';
+import { parseReportSubmitBody } from './dto/report-submit.dto.js';
 import { reportsSetupQuerySchema } from './dto/reports-setup-query.dto.js';
 import {
   REPORT_STEP_REGISTRY,
@@ -167,6 +168,28 @@ describe('report step mutation transport contract', () => {
           expect.objectContaining({ maximum: 262_144 }),
         ]),
       }),
+    );
+  });
+});
+
+describe('report submit transport contract', () => {
+  it('accepts only explicit confirmation', () => {
+    expect(parseReportSubmitBody({ confirmation: true })).toEqual({
+      confirmation: true,
+    });
+  });
+
+  it.each([
+    false,
+    undefined,
+    null,
+    {},
+    { confirmation: false },
+    { confirmation: true, reportId: 42 },
+    [{ confirmation: true }],
+  ])('rejects an invalid submit body %j', (body) => {
+    expect(() => parseReportSubmitBody(body)).toThrow(
+      expect.objectContaining({ name: 'ZodError' }),
     );
   });
 });

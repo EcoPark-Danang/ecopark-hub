@@ -7,8 +7,13 @@ import { ErrorCode } from '@shared/errors/error-code.js';
 
 import type { CreateReportDraftDto } from './dto/create-report-draft.dto.js';
 import type { ReportStepCommand } from './dto/report-step-command.dto.js';
+import type { ReportSubmitCommand } from './dto/report-submit.dto.js';
 import type { ReportDetailResult } from './dto/reports-response.dto.js';
 import type { ReportsSetupQueryDto } from './dto/reports-setup-query.dto.js';
+import {
+  validateSubmitProgress,
+  validateSubmitSections,
+} from './report-submit.validation.js';
 import type {
   ReportActor,
   ReportDetailReader,
@@ -169,6 +174,83 @@ export class ReportsService {
     }
 
     return { created, summary: this.mapper.toSummary(report) };
+  }
+
+  async submitReport(command: ReportSubmitCommand, actor: ReportActor) {
+    const ownBusinessOnly = isBusinessActor(actor);
+    const report = await this.repository.findSubmitState(
+      command.reportId,
+      actor,
+    );
+    if (report === null) throw reportNotFound();
+    if (report === 'forbidden') {
+      throw new AppError({
+        code: ErrorCode.FORBIDDEN,
+        ...ERROR_CATALOG[ErrorCode.FORBIDDEN],
+      });
+    }
+    if (report.status === 'approved' || report.status === 'overdue') {
+      const code = ErrorCode.REPORT_IMMUTABLE;
+      throw new AppError({ code, ...ERROR_CATALOG[code] });
+    }
+    if (report.status !== 'draft' && report.status !== 'rejected') {
+      const code = ErrorCode.REPORT_STATUS_INVALID;
+      throw new AppError({ code, ...ERROR_CATALOG[code] });
+    }
+
+    const now = new Date(Date.now());
+    if (
+      report.period.archivedAt ||
+      !report.period.submissionDeadline ||
+      report.period.startDate > reportCalendarDate(now) ||
+      (ownBusinessOnly && report.period.submissionDeadline < now)
+    ) {
+      const code = ErrorCode.PERIOD_NOT_ELIGIBLE;
+      throw new AppError({ code, ...ERROR_CATALOG[code] });
+    }
+    if (report.version !== command.expectedVersion) {
+      throw reportEditConflict(report.version);
+    }
+
+    const issues = validateSubmitProgress(report.stepProgress);
+    if (issues.length > 0) {
+      const code = ErrorCode.REPORT_NOT_READY;
+      throw new AppError({ code, ...ERROR_CATALOG[code], details: { issues } });
+    }
+
+    const { detail } = this.mapper.toDetail(report);
+    const sectionIssues = validateSubmitSections(detail.sections);
+    if (sectionIssues.length > 0) {
+      const code = ErrorCode.VALIDATION_ERROR;
+      throw new AppError({
+        code,
+        ...ERROR_CATALOG[code],
+        details: { issues: sectionIssues },
+      });
+    }
+
+    const applied = await this.repository.submitWithAudit({
+      command,
+      actor,
+      now,
+    });
+    if (applied.status !== 'applied') {
+      const current = await this.repository.findSubmitState(
+        command.reportId,
+        actor,
+      );
+      if (
+        current &&
+        current !== 'forbidden' &&
+        current.version !== command.expectedVersion
+      ) {
+        throw reportEditConflict(current.version);
+      }
+      const code = ErrorCode.REPORT_STATUS_INVALID;
+      throw new AppError({ code, ...ERROR_CATALOG[code] });
+    }
+
+    return detailOnly(await this.getDetail(command.reportId, actor));
   }
 }
 

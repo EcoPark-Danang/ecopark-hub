@@ -11,11 +11,13 @@ import type { ReportsService } from './reports.service.js';
 describe('ReportsController API Contract', () => {
   const mockSaveStepDraft = vi.fn();
   const mockCompleteStep = vi.fn();
+  const mockSubmitReport = vi.fn();
   const mockReportsService = {
     getSetup: vi.fn(),
     createOrResumeDraft: vi.fn(),
     saveStepDraft: mockSaveStepDraft,
     completeStep: mockCompleteStep,
+    submitReport: mockSubmitReport,
   } as unknown as ReportsService;
 
   const controller = new ReportsController(mockReportsService);
@@ -229,6 +231,68 @@ describe('ReportsController API Contract', () => {
         ),
       ).rejects.toMatchObject({ name: 'ZodError' });
       expect(mockCompleteStep).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('submitReport', () => {
+    it('returns the full detail envelope after strict confirmation', async () => {
+      const detail = {
+        id: 303,
+        status: 'under_review',
+        version: 7,
+        currentStep: null,
+        completedSteps: [
+          'general-production',
+          'environment-eco-industrial',
+          'wastewater-reuse',
+          'solid-waste',
+          'byproduct-exchange',
+          'emissions',
+        ],
+      };
+      mockSubmitReport.mockResolvedValueOnce(detail);
+
+      const result = await controller.submitReport(
+        { reportId: '303' } as never,
+        { confirmation: true },
+        '"6"',
+        { user: { sub: 42, role: 'business' } } as never,
+      );
+
+      expect(mockSubmitReport).toHaveBeenCalledWith(
+        { reportId: 303, expectedVersion: 6, confirmation: true },
+        { id: 42, role: 'business' },
+      );
+      expect(isEnveloped(result)).toBe(true);
+      expect(result).toMatchObject({ data: detail });
+    });
+
+    it.each([
+      undefined,
+      { confirmation: false },
+      { confirmation: true, extra: 'nope' },
+    ])(
+      'rejects malformed submit body %j before calling the service',
+      async (body) => {
+        await expect(
+          controller.submitReport({ reportId: '303' } as never, body, '"6"', {
+            user: { sub: 42, role: 'business' },
+          } as never),
+        ).rejects.toBeDefined();
+        expect(mockSubmitReport).not.toHaveBeenCalled();
+      },
+    );
+
+    it('requires If-Match before calling the service', async () => {
+      await expect(
+        controller.submitReport(
+          { reportId: '303' } as never,
+          { confirmation: true },
+          undefined,
+          { user: { sub: 42, role: 'business' } } as never,
+        ),
+      ).rejects.toMatchObject({ code: 'PRECONDITION_REQUIRED', status: 428 });
+      expect(mockSubmitReport).not.toHaveBeenCalled();
     });
   });
 });

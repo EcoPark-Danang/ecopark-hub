@@ -25,6 +25,11 @@ export class CreateReportDraftRequestDto {
   periodId!: number;
 }
 
+export class ReportSubmitRequestDto {
+  @ApiProperty({ example: true })
+  confirmation!: true;
+}
+
 export class ReportSummaryDataDto {
   @ApiProperty({ example: 101 })
   id!: number;

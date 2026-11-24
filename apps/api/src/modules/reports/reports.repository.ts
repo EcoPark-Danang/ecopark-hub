@@ -9,6 +9,7 @@ import { PrismaService } from '@infrastructure/prisma/prisma.service.js';
 
 import type { CreateReportDraftDto } from './dto/create-report-draft.dto.js';
 import type { ReportStepCommand } from './dto/report-step-command.dto.js';
+import type { ReportSubmitCommand } from './dto/report-submit.dto.js';
 import type { ReportActor } from './reports-detail.contract.js';
 import {
   EDITABLE_REPORT_STATUSES,
@@ -48,6 +49,8 @@ const reportDetailSelect = {
   periodId: true,
   createdAt: true,
   updatedAt: true,
+  businessSnapshot: true,
+  periodSnapshot: true,
   submittedAt: true,
   reviewedAt: true,
   // Step 1 (contract 6.1).
@@ -243,6 +246,19 @@ const reportDetailSelect = {
   },
 } satisfies Prisma.ReportSelect;
 
+const reportSubmitSelect = {
+  ...reportDetailSelect,
+  period: {
+    select: {
+      name: true,
+      startDate: true,
+      endDate: true,
+      submissionDeadline: true,
+      archivedAt: true,
+    },
+  },
+} satisfies Prisma.ReportSelect;
+
 const periodSelect = {
   id: true,
   name: true,
@@ -278,6 +294,16 @@ export type ReportStepMutationApplyResult =
 export type ReportDetailRecord = Prisma.ReportGetPayload<{
   select: typeof reportDetailSelect;
 }>;
+
+export type ReportSubmitRecord = Prisma.ReportGetPayload<{
+  select: typeof reportSubmitSelect;
+}>;
+
+export type ReportSubmit = {
+  command: ReportSubmitCommand;
+  actor: ReportActor;
+  now: Date;
+};
 
 export type ReportSetupPeriodRecord = Prisma.ReportPeriodGetPayload<{
   select: typeof periodSelect;
@@ -438,6 +464,97 @@ export class ReportsRepository {
       },
       select: reportDetailSelect,
     });
+  }
+
+  async findSubmitState(
+    reportId: number,
+    actor: ReportActor,
+  ): Promise<ReportSubmitRecord | 'forbidden' | null> {
+    const report = await this.prisma.report.findUnique({
+      where: {
+        id: reportId,
+        business: { is: stepMutationBusinessScope(actor) },
+      },
+      select: reportSubmitSelect,
+    });
+    if (report) return report;
+
+    const existing = await this.prisma.report.findUnique({
+      where: { id: reportId },
+      select: { id: true },
+    });
+    return existing ? 'forbidden' : null;
+  }
+
+  async submitWithAudit(
+    input: ReportSubmit,
+  ): Promise<ReportStepMutationApplyResult> {
+    const { actor, command, now } = input;
+    return this.prisma.$transaction(
+      async (transaction) => {
+        const current = await transaction.report.findUnique({
+          where: { id: command.reportId },
+          select: {
+            status: true,
+            business: { select: { name: true, taxCode: true, address: true } },
+            period: { select: { name: true, startDate: true, endDate: true } },
+          },
+        });
+        if (!current) return { status: 'predicate_miss' };
+
+        const { count } = await transaction.report.updateMany({
+          where: {
+            id: command.reportId,
+            version: command.expectedVersion,
+            status: { in: [...EDITABLE_REPORT_STATUSES] },
+            business: { is: stepMutationBusinessScope(actor) },
+            period: {
+              is: {
+                archivedAt: null,
+                startDate: { lte: reportCalendarDate(now) },
+                submissionDeadline:
+                  actor.role === 'business' ? { gte: now } : { not: null },
+              },
+            },
+          },
+          data: {
+            status: 'under_review',
+            submittedById: actor.id,
+            submittedAt: now,
+            version: { increment: 1 },
+            businessSnapshot: {
+              name: current.business.name,
+              taxCode: current.business.taxCode,
+              address: current.business.address,
+            },
+            periodSnapshot: {
+              name: current.period.name,
+              startDate: current.period.startDate.toISOString().slice(0, 10),
+              endDate: current.period.endDate.toISOString().slice(0, 10),
+            },
+          },
+        });
+        if (count === 0) return { status: 'predicate_miss' };
+
+        await transaction.reportStatusHistory.create({
+          data: {
+            reportId: command.reportId,
+            fromStatus: current.status,
+            toStatus: 'under_review',
+            changedById: actor.id,
+          },
+        });
+        await this.audit.recordInTransaction(transaction, {
+          actorId: actor.id,
+          action: REPORT_AUDIT_ACTIONS.submitted,
+          entityType: 'report',
+          entityId: command.reportId,
+          metadata: { fromStatus: current.status },
+        });
+        return { status: 'applied' };
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
   }
 
   async findStepMutationState(

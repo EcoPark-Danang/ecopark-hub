@@ -5,6 +5,7 @@ import type { ReportDetail } from '@ecopark-hub/api-contract';
 import { ErrorCode } from '@shared/errors/error-code.js';
 
 import type { ReportStepCommand } from './dto/report-step-command.dto.js';
+import type { ReportSubmitCommand } from './dto/report-submit.dto.js';
 import { REPORT_AUDIT_ACTIONS } from './reports.constants.js';
 import { ReportsMapper } from './reports.mapper.js';
 import { REPORT_MESSAGES } from './reports.messages.js';
@@ -48,6 +49,54 @@ describe('ReportsService', () => {
       { stepKey: 'emissions' as const, status: 'draft' as const },
     ],
   };
+
+  describe('submitReport', () => {
+    it('rejects a report with incomplete steps before writing', async () => {
+      const findSubmitState = vi.fn().mockResolvedValue({
+        id: 303,
+        status: 'draft',
+        version: 4,
+        period: {
+          startDate: new Date('2026-01-01T00:00:00.000Z'),
+          submissionDeadline: new Date('2026-12-31T23:59:59.000Z'),
+          archivedAt: null,
+        },
+        stepProgress: [
+          { stepKey: 'general_production', status: 'completed' },
+          { stepKey: 'environment_eco_industrial', status: 'draft' },
+          { stepKey: 'wastewater_reuse', status: 'completed' },
+          { stepKey: 'solid_waste', status: 'completed' },
+          { stepKey: 'byproduct_exchange', status: 'completed' },
+          { stepKey: 'emissions', status: 'completed' },
+        ],
+      });
+      const submitWithAudit = vi.fn();
+      const command: ReportSubmitCommand = {
+        reportId: 303,
+        expectedVersion: 4,
+        confirmation: true,
+      };
+      const service = new ReportsService(
+        { findSubmitState, submitWithAudit } as never,
+        mapper,
+      );
+
+      await expect(
+        service.submitReport(command, { id: 42, role: 'officer' }),
+      ).rejects.toMatchObject({
+        code: 'REPORT_NOT_READY',
+        details: {
+          issues: [
+            {
+              path: 'steps.environment-eco-industrial',
+              message: 'Bước này chưa hoàn thành.',
+            },
+          ],
+        },
+      });
+      expect(submitWithAudit).not.toHaveBeenCalled();
+    });
+  });
 
   describe('getSetup', () => {
     it('returns a list of businesses with empty periods for officer when businessId is omitted', async () => {

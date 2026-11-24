@@ -275,8 +275,8 @@ is not a positive 32-bit integer returns `400 VALIDATION_ERROR`.
 
 Current implementation limits:
 
-- `businessSnapshot` and `periodSnapshot` are `null` until snapshot storage
-  exists (section 8).
+- `businessSnapshot` and `periodSnapshot` are `null` until the report is
+  submitted; submission captures the immutable identity values.
 - A stored draft is only checked to be a JSON object until the step draft
   schemas exist.
 
@@ -399,8 +399,9 @@ Errors include `REPORT_NOT_READY`, `VALIDATION_ERROR`,
 `REPORT_EDIT_CONFLICT`, and `REPORT_IMMUTABLE`.
 
 - `REPORT_NOT_READY` lists the steps that are not `completed` in
-  `details.issues[]` with `path: ["steps", "<stepKey>"]`, so FE can send the
-  user to the first one.
+  `details.issues[]` with a string path such as
+  `steps.environment-eco-industrial`, so FE can send the user to the first
+  one.
 - An `overdue` report cannot be edited or submitted (`REPORT_IMMUTABLE`). For a
   `business` user the server also checks `period.submissionDeadline` at request
   time, so a report is blocked even before a job marks it `overdue`
@@ -888,11 +889,12 @@ The database must add or confirm:
 | `ReportPeriod.submissionDeadline`                               | Nullable. Legacy periods require explicit configuration.                 |
 | `ReportPeriod.archivedAt` and `archivedById`                    | Nullable. Deleting the user clears the archive actor.                    |
 | Report `version` for optimistic concurrency                     | Defaults to `1`.                                                         |
-| Nullable business and period snapshots                          | **Missing**                                                              |
+| Nullable business and period snapshots                          | Done: nullable `jsonb`, populated atomically on submit                   |
 | `reviewedAt` (returned in `ReportDetail`)                       | Stored as `reviewed_at`.                                                 |
 | Public and persisted `under_review` status                      | The follow-up migration renames the enum label in reports and history.   |
 
-Snapshot storage is a prerequisite for submit and reopen.
+Snapshot storage is used by submit and keeps the submitted business and period
+identity stable even when master data changes later.
 
 Step data is persisted in two places by design:
 

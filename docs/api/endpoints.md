@@ -40,33 +40,36 @@ require `Authorization: Bearer <accessToken>`. The access token is valid only
 while its database session exists, is not revoked, is not expired, and the user
 is active and not deleted.
 
-| Area            | Endpoint                          | Auth | Allowed roles                                          |
-| :-------------- | :-------------------------------- | :--: | :----------------------------------------------------- |
-| Auth            | `POST /auth/login`                |  No  | Public                                                 |
-| Auth            | `POST /auth/refresh`              |  No  | Public                                                 |
-| Auth            | `POST /auth/logout`               | Yes  | Any active session                                     |
-| Auth            | `GET /auth/me`                    | Yes  | Any active session                                     |
-| Businesses      | `GET /businesses`                 | Yes  | `admin`, `data_entry`, `officer`, `viewer`             |
-| Businesses      | `POST /businesses`                | Yes  | `admin`, `data_entry`                                  |
-| Businesses      | `PATCH /businesses/:id`           | Yes  | `admin`, `data_entry`                                  |
-| Businesses      | `DELETE /businesses/:id`          | Yes  | `admin`                                                |
-| Businesses      | `POST /businesses/:id/invitation` | Yes  | `admin`                                                |
-| Reports         | `GET /reports/setup`              | Yes  | `business`, `data_entry`, `officer`                    |
-| Reports         | `POST /reports/drafts`            | Yes  | `business`, `data_entry`, `officer`                    |
-| Reports         | `GET /reports/:reportId`          | Yes  | `admin`, `data_entry`, `officer`, `viewer`, `business` |
-| Users           | `GET /users`                      | Yes  | `admin`                                                |
-| Users           | `POST /users`                     | Yes  | `admin`                                                |
-| Users           | `PATCH /users/:id`                | Yes  | `admin`                                                |
-| Users           | `POST /users/:id/invitation`      | Yes  | `admin`                                                |
-| Users           | `PATCH /users/:id/enable`         | Yes  | `admin`                                                |
-| Users           | `PATCH /users/:id/disable`        | Yes  | `admin`                                                |
-| Profile         | `GET /profile`                    | Yes  | Any active session                                     |
-| Profile         | `PATCH /profile`                  | Yes  | `admin`, `officer`, `data_entry`, `business`           |
-| Profile         | `POST /profile/change-password`   | Yes  | `admin`, `officer`, `data_entry`, `business`           |
-| Business portal | `GET /portal/business`            | Yes  | `business`                                             |
-| Business portal | `PUT /portal/business/onboarding` | Yes  | `business`                                             |
-| Health          | `GET /health`                     |  No  | Public liveness                                        |
-| Health          | `GET /health/ready`               |  No  | Public readiness                                       |
+| Area            | Endpoint                                          | Auth | Allowed roles                                          |
+| :-------------- | :------------------------------------------------ | :--: | :----------------------------------------------------- |
+| Auth            | `POST /auth/login`                                |  No  | Public                                                 |
+| Auth            | `POST /auth/refresh`                              |  No  | Public                                                 |
+| Auth            | `POST /auth/logout`                               | Yes  | Any active session                                     |
+| Auth            | `GET /auth/me`                                    | Yes  | Any active session                                     |
+| Businesses      | `GET /businesses`                                 | Yes  | `admin`, `data_entry`, `officer`, `viewer`             |
+| Businesses      | `POST /businesses`                                | Yes  | `admin`, `data_entry`                                  |
+| Businesses      | `PATCH /businesses/:id`                           | Yes  | `admin`, `data_entry`                                  |
+| Businesses      | `DELETE /businesses/:id`                          | Yes  | `admin`                                                |
+| Businesses      | `POST /businesses/:id/invitation`                 | Yes  | `admin`                                                |
+| Reports         | `GET /reports/setup`                              | Yes  | `business`, `data_entry`, `officer`                    |
+| Reports         | `POST /reports/drafts`                            | Yes  | `business`, `data_entry`, `officer`                    |
+| Reports         | `GET /reports/:reportId`                          | Yes  | `admin`, `data_entry`, `officer`, `viewer`, `business` |
+| Reports         | `PATCH /reports/:reportId/steps/:stepKey`         | Yes  | `business`, `data_entry`, `officer`                    |
+| Reports         | `POST /reports/:reportId/steps/:stepKey/complete` | Yes  | `business`, `data_entry`, `officer`                    |
+| Reports         | `POST /reports/:reportId/submit`                  | Yes  | `business`, `data_entry`, `officer`                    |
+| Users           | `GET /users`                                      | Yes  | `admin`                                                |
+| Users           | `POST /users`                                     | Yes  | `admin`                                                |
+| Users           | `PATCH /users/:id`                                | Yes  | `admin`                                                |
+| Users           | `POST /users/:id/invitation`                      | Yes  | `admin`                                                |
+| Users           | `PATCH /users/:id/enable`                         | Yes  | `admin`                                                |
+| Users           | `PATCH /users/:id/disable`                        | Yes  | `admin`                                                |
+| Profile         | `GET /profile`                                    | Yes  | Any active session                                     |
+| Profile         | `PATCH /profile`                                  | Yes  | `admin`, `officer`, `data_entry`, `business`           |
+| Profile         | `POST /profile/change-password`                   | Yes  | `admin`, `officer`, `data_entry`, `business`           |
+| Business portal | `GET /portal/business`                            | Yes  | `business`                                             |
+| Business portal | `PUT /portal/business/onboarding`                 | Yes  | `business`                                             |
+| Health          | `GET /health`                                     |  No  | Public liveness                                        |
+| Health          | `GET /health/ready`                               |  No  | Public readiness                                       |
 
 Officer zone scoping is intentionally not applied yet. Officers can read all
 zones until Product defines and approves the scoped policy.
@@ -91,6 +94,22 @@ have not been invited; `admin` may edit any non-deleted business.
 
 `DELETE /businesses/:id` is a soft delete. It is allowed only for an uninvited
 business with no linked reports; linked accounts or reports return a conflict.
+
+`PATCH /reports/:reportId/steps/:stepKey` saves a step draft with an `If-Match`
+version header. It validates deep-partial form data, stores the JSON payload in
+`draft_data` without writing normalized tables, increments `version`, and returns
+the updated `ReportDetail`. It is allowed only when the report is editable (`draft`,
+`rejected`) and preceding steps permit editing.
+
+`POST /reports/:reportId/steps/:stepKey/complete` validates full step data, persists
+it atomically into the normalized tables, clears `draft_data`, marks the step as
+`completed`, increments the report `version`, and records audit. It also supports
+editing an already completed step. The response is the updated `ReportDetail`.
+
+`POST /reports/:reportId/submit` requires `{ "confirmation": true }` and an
+`If-Match` version header. It revalidates all six completed steps, stores the
+business and period snapshots, changes the report to `under_review`, and
+records history and audit atomically. The response is the full `ReportDetail`.
 
 `GET /businesses` supports lifecycle groups and detailed statuses for `status`:
 

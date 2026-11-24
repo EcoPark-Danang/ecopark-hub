@@ -5,6 +5,7 @@ import { AuditLogService } from '@infrastructure/audit/audit-log.service.js';
 import type { PrismaService } from '@infrastructure/prisma/prisma.service.js';
 
 import type { ReportStepCommand } from './dto/report-step-command.dto.js';
+import type { ReportSubmitCommand } from './dto/report-submit.dto.js';
 import { ReportsRepository } from './reports.repository.js';
 
 describe('ReportsRepository draft identity collision', () => {
@@ -251,5 +252,135 @@ describe('ReportsRepository report step mutations', () => {
         }),
       }),
     );
+  });
+});
+
+describe('ReportsRepository report submission', () => {
+  const command = {
+    reportId: 303,
+    expectedVersion: 4,
+    confirmation: true,
+  } satisfies ReportSubmitCommand;
+  const actor = { id: 42, role: 'business' } as const;
+  const now = new Date('2026-11-22T18:00:00.000Z');
+  const stateData = {
+    id: 303,
+    status: 'draft' as const,
+    version: 4,
+    business: {
+      name: 'Công ty A',
+      taxCode: '0401234567',
+      address: '12 Đường số 3',
+      zone: { name: 'KCN Hòa Khánh' },
+    },
+    period: {
+      name: 'Báo cáo năm 2026',
+      startDate: new Date('2026-01-01T00:00:00.000Z'),
+      endDate: new Date('2026-12-31T00:00:00.000Z'),
+      submissionDeadline: new Date('2026-12-31T23:59:59.000Z'),
+      archivedAt: null,
+    },
+  };
+  function setup() {
+    const transaction = {
+      report: {
+        findUnique: vi.fn().mockResolvedValue({
+          status: stateData.status,
+          business: stateData.business,
+          period: stateData.period,
+        }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      reportStatusHistory: { create: vi.fn().mockResolvedValue({}) },
+      auditLog: { create: vi.fn().mockResolvedValue({}) },
+    };
+    const prisma = {
+      $transaction: vi.fn(
+        async (run: (client: typeof transaction) => Promise<unknown>) =>
+          run(transaction),
+      ),
+    };
+    const client = prisma as unknown as PrismaService;
+    return {
+      prisma,
+      transaction,
+      repository: new ReportsRepository(client, new AuditLogService(client)),
+    };
+  }
+
+  it('atomically claims the version and writes status, snapshots, history, and audit', async () => {
+    const { prisma, transaction, repository } = setup();
+
+    await expect(
+      repository.submitWithAudit({ command, actor, now }),
+    ).resolves.toEqual({ status: 'applied' });
+
+    expect(prisma.$transaction).toHaveBeenCalledOnce();
+    expect(transaction.report.updateMany).toHaveBeenCalledExactlyOnceWith({
+      where: expect.objectContaining({
+        id: 303,
+        version: 4,
+        status: { in: ['draft', 'rejected'] },
+      }),
+      data: {
+        status: 'under_review',
+        submittedById: 42,
+        submittedAt: now,
+        version: { increment: 1 },
+        businessSnapshot: {
+          name: 'Công ty A',
+          taxCode: '0401234567',
+          address: '12 Đường số 3',
+        },
+        periodSnapshot: {
+          name: 'Báo cáo năm 2026',
+          startDate: '2026-01-01',
+          endDate: '2026-12-31',
+        },
+      },
+    });
+    expect(transaction.reportStatusHistory.create).toHaveBeenCalledWith({
+      data: {
+        reportId: 303,
+        fromStatus: 'draft',
+        toStatus: 'under_review',
+        changedById: 42,
+      },
+    });
+    expect(transaction.auditLog.create).toHaveBeenCalledOnce();
+  });
+
+  it('does not write history or audit after a conditional version miss', async () => {
+    const { transaction, repository } = setup();
+    transaction.report.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      repository.submitWithAudit({ command, actor, now }),
+    ).resolves.toEqual({ status: 'predicate_miss' });
+    expect(transaction.reportStatusHistory.create).not.toHaveBeenCalled();
+    expect(transaction.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it('propagates history failures so the transaction can roll back', async () => {
+    const { transaction, repository } = setup();
+    transaction.reportStatusHistory.create.mockRejectedValue(
+      new Error('history unavailable'),
+    );
+
+    await expect(
+      repository.submitWithAudit({ command, actor, now }),
+    ).rejects.toThrow('history unavailable');
+    expect(transaction.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it('propagates audit failures after the domain writes', async () => {
+    const { transaction, repository } = setup();
+    transaction.auditLog.create.mockRejectedValue(
+      new Error('audit unavailable'),
+    );
+
+    await expect(
+      repository.submitWithAudit({ command, actor, now }),
+    ).rejects.toThrow('audit unavailable');
   });
 });
