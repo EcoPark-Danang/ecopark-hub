@@ -3,8 +3,30 @@
  * react-hook-form state. The API uses `null` for an empty optional number;
  * the forms use `undefined` so number inputs render empty.
  */
+import type { DefaultValues, FieldValues } from 'react-hook-form';
 
 type SectionRecord = Record<string, unknown>;
+
+/**
+ * Form defaults where every number may start empty (`undefined`), including
+ * required ones: a new report must not be prefilled with made-up figures.
+ */
+export type FormDefaults<T> = {
+  [K in keyof T]: T[K] extends number
+    ? T[K] | undefined
+    : T[K] extends readonly (infer Item)[]
+      ? FormDefaults<Item>[]
+      : T[K] extends object
+        ? FormDefaults<T[K]>
+        : T[K];
+};
+
+/** react-hook-form accepts empty numbers in its defaults at runtime. */
+export function asFormDefaults<T extends FieldValues>(
+  defaults: FormDefaults<T>,
+): DefaultValues<T> {
+  return defaults as DefaultValues<T>;
+}
 
 function isRecord(value: unknown): value is SectionRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

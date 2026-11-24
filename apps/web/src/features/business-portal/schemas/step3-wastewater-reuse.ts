@@ -1,5 +1,12 @@
 import { z } from 'zod';
 
+import {
+  type FormDefaults,
+  hydrateSection,
+  sectionNumber,
+  toNullableNumber,
+} from '../report-section-values';
+
 export const PROCESS_SHARE_TOTAL = 100;
 const PROCESS_SHARE_TOLERANCE = 0.01;
 
@@ -10,7 +17,8 @@ const processRowSchema = z.object({
 
 const treatmentSystemSchema = z.object({
   name: z.string().min(1),
-  capacity: z.number().min(0),
+  // Optional per contract 6.3: a system may have no known capacity.
+  capacity: z.number().min(0).optional(),
 });
 
 const pollutantSchema = z.object({
@@ -174,5 +182,43 @@ export function toStep3Payload(
     specialQuality: '',
     obstacles: [],
     obstaclesOther: '',
+  };
+}
+
+/**
+ * Restores the form. Completed sections send an unknown treatment capacity
+ * as `null`; the form keeps it empty.
+ */
+export function fromStep3Section(
+  defaults: FormDefaults<Step3WastewaterReuseValues>,
+  section: Record<string, unknown> | null,
+): FormDefaults<Step3WastewaterReuseValues> {
+  const values = hydrateSection(defaults, section);
+  return {
+    ...values,
+    treatmentSystems: values.treatmentSystems.map((system) => ({
+      ...system,
+      capacity: sectionNumber(system.capacity),
+    })),
+  };
+}
+
+/** Step 3 payload (contract 6.3) with empty optional numbers as `null`. */
+export function toStep3RequestData(
+  values: Step3WastewaterReuseValues,
+): Record<string, unknown> {
+  const payload = toStep3Payload(values);
+  return {
+    ...payload,
+    treatmentSystems: payload.treatmentSystems.map((system) => ({
+      ...system,
+      capacity: toNullableNumber(system.capacity),
+    })),
+    ...(payload.reuseDemand === 'yes'
+      ? {
+          reuseVolume: toNullableNumber(payload.reuseVolume),
+          maxReuseCost: toNullableNumber(payload.maxReuseCost),
+        }
+      : {}),
   };
 }

@@ -2,8 +2,6 @@
 
 import { useState } from 'react';
 
-import type { Route } from 'next';
-
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   FormProvider,
@@ -12,15 +10,17 @@ import {
   useWatch,
 } from 'react-hook-form';
 
-import { useReportActions } from '../hooks/useReportActions';
-import { isAllowedReportFile } from '../report-form-helpers';
-import { REPORT_STEP_HREFS } from '../report-form-helpers';
+import { useReportStep } from '../hooks/useReportStep';
+import { isAllowedReportFile, reportStepHref } from '../report-form-helpers';
+import { type FormDefaults, asFormDefaults } from '../report-section-values';
 import {
   PROCESS_SHARE_TOTAL,
   type Step3WastewaterReuseValues,
+  fromStep3Section,
   step3WastewaterReuseSchema,
-  toStep3Payload,
+  toStep3RequestData,
 } from '../schemas/step3-wastewater-reuse';
+import type { ReportStepContext } from '../types/report-form';
 import {
   ReportActionBar,
   ReportFieldError,
@@ -37,34 +37,13 @@ import { ReportTextField } from './ReportTextField';
 import { ReportWastewaterTables } from './ReportWastewaterTables';
 import { ReportWaterReuseOptions } from './ReportWaterReuseOptions';
 
-const DEFAULT_VALUES: Step3WastewaterReuseValues = {
+const DEFAULT_VALUES: FormDefaults<Step3WastewaterReuseValues> = {
   // Quản lý nước thải (báo cáo cũ - bước 5)
-  wastewaterFlow: 280,
-  processRows: [
-    {
-      stage: 'Làm mát máy móc / Trao đổi nhiệt',
-      percentage: 45,
-    },
-    {
-      stage: 'Tẩy rửa máy móc & Súc bồn',
-      percentage: 25,
-    },
-    {
-      stage: 'Vệ sinh nhà xưởng & Sinh hoạt',
-      percentage: 30,
-    },
-  ],
-  treatmentCapacity: 400,
-  treatmentSystems: [
-    {
-      name: 'Hệ 1 (Sinh hoạt & sơ chế)',
-      capacity: 150,
-    },
-    {
-      name: 'Hệ 2 (Hóa lý / Mạ & bề mặt)',
-      capacity: 100,
-    },
-  ],
+  wastewaterFlow: undefined,
+  processRows: [{ stage: '', percentage: undefined }],
+  treatmentCapacity: undefined,
+  treatmentSystems: [{ name: '', capacity: undefined }],
+  // A new report starts with the seven standard parameters (contract 6.3).
   pollutants: [
     {
       parameter: 'pH',
@@ -121,36 +100,39 @@ const DEFAULT_VALUES: Step3WastewaterReuseValues = {
 
   // Tái sử dụng nước thải (báo cáo cũ - bước 6)
   reuseDemand: 'yes',
-  reuseVolume: 150,
-  reusePurposes: ['floor_cleaning', 'landscaping', 'cooling_tower'],
+  reuseVolume: undefined,
+  reusePurposes: [],
   reusePurposeOther: '',
-  qualityStandard: 'pollutant_parameters',
-  pollutantQuality:
-    'TSS ≤ 10 mg/L, BOD₅ ≤ 15 mg/L, COD ≤ 30 mg/L, pH 6.5 - 8.5',
+  qualityStandard: undefined,
+  pollutantQuality: '',
   industryQuality: '',
   specialQuality: '',
-  maxReuseCost: 7500,
+  maxReuseCost: undefined,
   pilotReadiness: 'support_needed',
-  obstacles: ['investment_cost', 'quality_stability'],
+  obstacles: [],
   obstaclesOther: '',
 };
 
-export function Step3WastewaterReuse() {
-  const [file, setFile] = useState<File | undefined>(() =>
-    typeof File === 'undefined'
-      ? undefined
-      : new File(['sample'], 'KQ_QuanTrac_Q4_2024.pdf', {
-          type: 'application/pdf',
-        }),
-  );
+export function Step3WastewaterReuse({
+  report,
+}: {
+  report: ReportStepContext;
+}) {
+  // Upload stays UI-only in the MVP (contract section 1); nothing is sent.
+  const [file, setFile] = useState<File | undefined>();
   const [fileError, setFileError] = useState<string>();
-  const { continueToNextStep, isPending } = useReportActions(
-    REPORT_STEP_HREFS['solid-waste'],
-  );
   const form = useForm<Step3WastewaterReuseValues>({
-    defaultValues: DEFAULT_VALUES,
+    defaultValues: asFormDefaults(
+      fromStep3Section(DEFAULT_VALUES, report.section),
+    ),
     mode: 'onBlur',
     resolver: zodResolver(step3WastewaterReuseSchema),
+  });
+  const step = useReportStep({
+    report,
+    stepKey: 'wastewater-reuse',
+    form,
+    toPayload: toStep3RequestData,
   });
   const processRows = useFieldArray({
     control: form.control,
@@ -204,7 +186,7 @@ export function Step3WastewaterReuse() {
 
   return (
     <ReportFormShell
-      completedSteps={['general-production', 'environment-eco-industrial']}
+      completedSteps={report.completedSteps}
       currentStep="wastewater-reuse"
       description="Hiện trạng xử lý nước thải và nhu cầu tái sử dụng nước thải sau xử lý."
       alert={
@@ -216,11 +198,7 @@ export function Step3WastewaterReuse() {
       title="Báo Cáo Hiện Trạng Môi Trường & Xử Lý Chất Thải Doanh Nghiệp"
     >
       <FormProvider {...form}>
-        <ReportStepForm
-          onSubmit={form.handleSubmit((values) =>
-            continueToNextStep(toStep3Payload(values)),
-          )}
-        >
+        <ReportStepForm onSubmit={step.complete}>
           <ReportWastewaterTables
             appendPollutant={pollutants.append}
             appendProcess={processRows.append}
@@ -335,9 +313,14 @@ export function Step3WastewaterReuse() {
           </ReportSubsection>
 
           <ReportActionBar
-            backHref={REPORT_STEP_HREFS['environment-eco-industrial'] as Route}
+            backHref={reportStepHref(
+              'environment-eco-industrial',
+              report.reportId,
+            )}
             continueLabel="Tiếp tục"
-            isPending={isPending}
+            isPending={step.isCompleting}
+            isSavingDraft={step.isSavingDraft}
+            {...(step.canSaveDraft ? { onSaveDraft: step.saveDraft } : {})}
           />
         </ReportStepForm>
       </FormProvider>

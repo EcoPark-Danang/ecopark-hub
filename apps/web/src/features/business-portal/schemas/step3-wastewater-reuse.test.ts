@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  type Step3WastewaterReuseValues,
+  fromStep3Section,
   step3WastewaterReuseSchema,
   toStep3Payload,
+  toStep3RequestData,
 } from './step3-wastewater-reuse';
 
 const validValues = {
@@ -191,5 +194,45 @@ describe('toStep3Payload', () => {
     expect(payload).not.toHaveProperty('maxReuseCost');
     expect(payload).not.toHaveProperty('qualityStandard');
     expect(payload).not.toHaveProperty('pilotReadiness');
+  });
+});
+
+describe('step 3 section mapping', () => {
+  const values = validValues as Step3WastewaterReuseValues;
+
+  it('sends unknown capacities and empty reuse numbers as null', () => {
+    const data = toStep3RequestData({
+      ...values,
+      treatmentSystems: [{ name: 'Hệ 1' }],
+      maxReuseCost: undefined,
+    });
+
+    expect(data.treatmentSystems).toEqual([{ name: 'Hệ 1', capacity: null }]);
+    expect(data).toMatchObject({ reuseVolume: 150, maxReuseCost: null });
+  });
+
+  it('omits reuse numbers without reuse demand', () => {
+    const data = toStep3RequestData({ ...values, reuseDemand: 'no' });
+
+    expect(data).not.toHaveProperty('reuseVolume');
+    expect(data).not.toHaveProperty('maxReuseCost');
+    expect(data).toMatchObject({ reusePurposes: [], obstacles: [] });
+  });
+
+  it('keeps an unknown capacity empty when restoring the form', () => {
+    const restored = fromStep3Section(
+      { ...values, qualityStandard: undefined },
+      {
+        treatmentSystems: [{ name: 'Hệ 1', capacity: null }],
+        qualityStandard: null,
+        pilotReadiness: null,
+      },
+    );
+
+    expect(restored.treatmentSystems).toEqual([
+      { name: 'Hệ 1', capacity: undefined },
+    ]);
+    expect(restored.qualityStandard).toBeUndefined();
+    expect(restored.pilotReadiness).toBe('support_needed');
   });
 });

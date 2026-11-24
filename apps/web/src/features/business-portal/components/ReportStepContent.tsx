@@ -60,7 +60,7 @@ function StepForm({
     case 'environment-eco-industrial':
       return <Step2EnvEcoIndustrial report={report} />;
     case 'wastewater-reuse':
-      return <Step3WastewaterReuse />;
+      return <Step3WastewaterReuse report={report} />;
     case 'solid-waste':
       return <Step4SolidWaste />;
     case 'byproduct-exchange':
