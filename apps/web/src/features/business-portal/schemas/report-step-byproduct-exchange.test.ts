@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { byproductExchangeReportSchema } from './report-step-byproduct-exchange';
+import {
+  byproductExchangeReportSchema,
+  fromStep5Section,
+  toStep5Payload,
+} from './report-step-byproduct-exchange';
 
 describe('byproductExchangeReportSchema', () => {
   it('accepts a business without secondary-material needs', () => {
@@ -30,7 +34,6 @@ describe('exchange partner options', () => {
   const partner = {
     name: 'Công ty A',
     industry: '',
-    volume: '',
     frequency: 'monthly',
     exchangeType: 'commercial',
   };
@@ -75,5 +78,57 @@ describe('exchange partner options', () => {
         exchangePartners: [{ ...partner, frequency: 'Định kỳ hàng tháng' }],
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('step 5 section mapping', () => {
+  const partner = {
+    name: 'Công ty A',
+    industry: '',
+    frequency: 'monthly',
+    exchangeType: 'commercial',
+  } as const;
+  const values = {
+    hasExchanged: 'yes',
+    exchangePartners: [partner, { ...partner, volume: 14.5 }],
+    demandRows: [],
+    barriers: [],
+    barrierOther: '',
+    barrierNotes: '',
+    sharePublic: false,
+    platformFeatures: [],
+    platformFeatureOther: '',
+  } as const;
+
+  it('sends partner volumes as tonnes or null', () => {
+    const payload = toStep5Payload({
+      ...values,
+      exchangePartners: [...values.exchangePartners],
+      demandRows: [],
+      barriers: [],
+      platformFeatures: [],
+    });
+
+    expect(payload.exchangePartners).toEqual([
+      { ...partner, volume: null },
+      { ...partner, volume: 14.5 },
+    ]);
+  });
+
+  it('restores a null partner volume as empty', () => {
+    const restored = fromStep5Section(
+      {
+        ...values,
+        exchangePartners: [],
+        demandRows: [],
+        barriers: [],
+        platformFeatures: [],
+      },
+      { exchangePartners: [{ ...partner, volume: null }] },
+    );
+
+    expect(restored.exchangePartners).toEqual([
+      { ...partner, volume: undefined },
+    ]);
   });
 });

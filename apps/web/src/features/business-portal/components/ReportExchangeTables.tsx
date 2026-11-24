@@ -52,7 +52,6 @@ export function ReportExchangePartnersTable({
             appendPartner({
               name: '',
               industry: '',
-              volume: '',
               frequency: 'monthly',
               exchangeType: 'commercial',
             })
@@ -90,9 +89,15 @@ export function ReportExchangePartnersTable({
             />
             <ReportUnitInput
               aria-label={`Khối lượng trao đổi đối tác ${index + 1}`}
+              min={0}
               placeholder="Khối lượng"
+              step="any"
+              type="number"
               unit="tấn"
-              {...register(`exchangePartners.${index}.volume`)}
+              {...register(`exchangePartners.${index}.volume`, {
+                setValueAs: (value: string) =>
+                  value === '' ? undefined : Number(value),
+              })}
             />
             <Controller
               control={control}
