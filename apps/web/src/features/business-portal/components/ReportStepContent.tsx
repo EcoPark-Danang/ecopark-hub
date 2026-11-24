@@ -66,7 +66,7 @@ function StepForm({
     case 'byproduct-exchange':
       return <Step5ByproductExchange report={report} />;
     case 'emissions':
-      return <Step6Emissions />;
+      return <Step6Emissions report={report} />;
   }
 }
 

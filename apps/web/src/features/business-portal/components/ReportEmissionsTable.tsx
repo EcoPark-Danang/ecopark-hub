@@ -40,8 +40,15 @@ export function ReportEmissionsTable({
                 </td>
                 <td className="px-3 py-2">
                   <input
+                    aria-label={`Nồng độ chỉ tiêu ${index + 1}`}
                     className="w-28 rounded border px-2 py-1.5"
-                    {...register(`pollutants.${index}.concentration`)}
+                    min={0}
+                    step="any"
+                    type="number"
+                    {...register(`pollutants.${index}.concentration`, {
+                      setValueAs: (value: string) =>
+                        value === '' ? undefined : Number(value),
+                    })}
                   />
                 </td>
                 <td className="px-3 py-2">
@@ -61,7 +68,7 @@ export function ReportEmissionsTable({
       </div>
       <button
         className="w-full rounded border border-dashed py-2 text-sm font-medium text-emerald-700"
-        onClick={() => append({ parameter: '', concentration: '' })}
+        onClick={() => append({ parameter: '' })}
         type="button"
       >
         + Thêm chỉ tiêu ô nhiễm khác

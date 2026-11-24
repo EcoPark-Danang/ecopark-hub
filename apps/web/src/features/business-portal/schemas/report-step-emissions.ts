@@ -1,5 +1,13 @@
 import { z } from 'zod';
 
+import {
+  type FormDefaults,
+  hydrateSection,
+  sectionNumber,
+  toNullableNumber,
+  withNullNumbers,
+} from '../report-section-values';
+
 export const emissionsReportSchema = z
   .object({
     hasEmission: z.enum(['yes', 'no']),
@@ -7,12 +15,14 @@ export const emissionsReportSchema = z
       z.enum(['boiler', 'fuel_combustion', 'coating', 'chemical', 'other']),
     ),
     otherSource: z.string(),
-    totalFlow: z.string(),
+    /** Nm³/h; optional (contract 6.6). */
+    totalFlow: z.number().nonnegative().optional(),
     // Emission details below are only validated when hasEmission is 'yes'.
     pollutants: z.array(
       z.object({
         parameter: z.string(),
-        concentration: z.string(),
+        /** mg/Nm³; optional (contract 6.6). */
+        concentration: z.number().nonnegative().optional(),
       }),
     ),
     treatmentStatus: z.enum(['has_system', 'direct']),
@@ -20,7 +30,8 @@ export const emissionsReportSchema = z
     treatmentEfficiency: z.number().min(0).max(100).optional(),
     treatmentCost: z.number().nonnegative().optional(),
     ghgStatus: z.enum(['done', 'no']),
-    ghgTotal: z.string(),
+    /** tCO₂e/năm; optional (contract 6.6). */
+    ghgTotal: z.number().nonnegative().optional(),
     solutions: z.array(
       z.enum([
         'energy_saving',
@@ -83,42 +94,56 @@ export const emissionsReportSchema = z
 
 export type EmissionsReportValues = z.infer<typeof emissionsReportSchema>;
 
-type EmissionDetailKey = 'treatmentStatus' | 'ghgStatus';
-
-export type EmissionsReportPayload = Omit<
-  EmissionsReportValues,
-  EmissionDetailKey
-> &
-  Partial<Pick<EmissionsReportValues, EmissionDetailKey>>;
+const EMISSION_NUMBER_KEYS = [
+  'totalFlow',
+  'ghgTotal',
+  'treatmentEfficiency',
+  'treatmentCost',
+  'reductionPotential',
+] as const satisfies readonly (keyof EmissionsReportValues)[];
 
 /**
- * Builds the payload sent to the API. Without emissions the hidden details
- * are emptied, while the form state keeps them in case the user switches
- * back to "yes".
+ * Builds the step 6 payload (contract 6.6) with empty numbers as `null`.
+ * Without emissions the hidden details are emptied, while the form state
+ * keeps them in case the user switches back to "yes".
  */
 export function toEmissionsPayload(
   values: EmissionsReportValues,
-): EmissionsReportPayload {
-  if (values.hasEmission === 'yes') return values;
-
-  const {
-    treatmentStatus: _treatmentStatus,
-    ghgStatus: _ghgStatus,
-    treatmentEfficiency: _treatmentEfficiency,
-    treatmentCost: _treatmentCost,
-    reductionPotential: _reductionPotential,
-    ...rest
-  } = values;
+): Record<string, unknown> {
+  if (values.hasEmission === 'yes') {
+    return {
+      ...withNullNumbers(values, EMISSION_NUMBER_KEYS),
+      pollutants: values.pollutants.map((pollutant) => ({
+        ...pollutant,
+        concentration: toNullableNumber(pollutant.concentration),
+      })),
+    };
+  }
 
   return {
-    ...rest,
+    hasEmission: 'no',
     emissionSources: [],
     otherSource: '',
-    totalFlow: '',
+    totalFlow: null,
     pollutants: [],
     treatmentTechnology: '',
-    ghgTotal: '',
+    ghgTotal: null,
     solutions: [],
     otherSolution: '',
+  };
+}
+
+/** Restores the form; `null` answers keep the defaults. */
+export function fromEmissionsSection(
+  defaults: FormDefaults<EmissionsReportValues>,
+  section: Record<string, unknown> | null,
+): FormDefaults<EmissionsReportValues> {
+  const values = hydrateSection(defaults, section);
+  return {
+    ...values,
+    pollutants: values.pollutants.map((pollutant) => ({
+      ...pollutant,
+      concentration: sectionNumber(pollutant.concentration),
+    })),
   };
 }

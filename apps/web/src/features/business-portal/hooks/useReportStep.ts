@@ -45,6 +45,7 @@ export function useReportStep<TValues extends FieldValues>({
 }: UseReportStepOptions<TValues>) {
   const router = useRouter();
   const [version, setVersion] = useState(report.version);
+  const [stepStatus, setStepStatus] = useState(report.stepStatus);
   const [pendingAction, setPendingAction] = useState<
     'draft' | 'complete' | null
   >(null);
@@ -98,6 +99,7 @@ export function useReportStep<TValues extends FieldValues>({
 
       const detail = await completeReportStep(mutation);
       setVersion(detail.version);
+      setStepStatus('completed');
       if (onCompleted) {
         onCompleted(detail);
         return;
@@ -120,7 +122,7 @@ export function useReportStep<TValues extends FieldValues>({
     saveDraft: () => void mutate('draft', form.getValues()),
     complete: form.handleSubmit((values) => mutate('complete', values)),
     /** Completed steps are edited only through completion (contract 4.4). */
-    canSaveDraft: report.stepStatus === 'draft',
+    canSaveDraft: stepStatus === 'draft',
     isSavingDraft: pendingAction === 'draft',
     isCompleting: pendingAction === 'complete' || isNavigating,
   };

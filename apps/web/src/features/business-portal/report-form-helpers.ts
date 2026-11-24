@@ -47,14 +47,7 @@ export function isAllowedReportFile(file: File): boolean {
   );
 }
 
-// TODO: replace with the report API call that receives the step payload.
-export function simulateReportSave(_payload?: unknown): Promise<void> {
-  return new Promise((resolve) => {
-    window.setTimeout(resolve, 120);
-  });
-}
-
-// TODO: replace with the report API call that submits the completed report.
+// TODO: replace with POST /reports/:reportId/submit once the API exists.
 export function simulateReportSubmit(): Promise<void> {
   return new Promise((resolve) => {
     window.setTimeout(resolve, 300);

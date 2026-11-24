@@ -16,17 +16,20 @@ import { toast } from 'sonner';
 
 import { Input } from '@/components/ui/input';
 
+import { useReportStep } from '../hooks/useReportStep';
 import {
   REPORT_HISTORY_HREF,
-  REPORT_STEP_HREFS,
-  simulateReportSave,
+  reportStepHref,
   simulateReportSubmit,
 } from '../report-form-helpers';
+import { type FormDefaults, asFormDefaults } from '../report-section-values';
 import {
   type EmissionsReportValues,
   emissionsReportSchema,
+  fromEmissionsSection,
   toEmissionsPayload,
 } from '../schemas/report-step-emissions';
+import type { ReportStepContext } from '../types/report-form';
 import { ReportEmissionsTable } from './ReportEmissionsTable';
 import {
   ReportActionBar,
@@ -40,36 +43,41 @@ import { ReportStepForm } from './ReportStepLayout';
 import { ReportSubmitConfirmDialog } from './ReportSubmitConfirmDialog';
 import { ReportTextField } from './ReportTextField';
 
-const DEFAULT_VALUES: EmissionsReportValues = {
+const DEFAULT_VALUES: FormDefaults<EmissionsReportValues> = {
   hasEmission: 'yes',
-  emissionSources: ['boiler', 'fuel_combustion'],
+  emissionSources: [],
   otherSource: '',
-  totalFlow: '32,500',
-  pollutants: [
-    { parameter: 'Bụi tổng (TSP)', concentration: '68.4' },
-    { parameter: 'Lưu huỳnh đioxit (SO₂)', concentration: '142.0' },
-    { parameter: 'Nitơ oxit (NOx theo NO₂)', concentration: '285.6' },
-  ],
+  totalFlow: undefined,
+  pollutants: [{ parameter: '', concentration: undefined }],
   treatmentStatus: 'has_system',
-  treatmentTechnology: 'Xyclon + Tháp đệm hấp thụ ướt',
-  treatmentEfficiency: 88,
-  treatmentCost: 38.5,
+  treatmentTechnology: '',
+  treatmentEfficiency: undefined,
+  treatmentCost: undefined,
   ghgStatus: 'done',
-  ghgTotal: '4,120.5',
-  solutions: ['energy_saving', 'heat_reuse', 'renewable_energy'],
+  ghgTotal: undefined,
+  solutions: [],
   otherSolution: '',
-  reductionPotential: 15.5,
+  reductionPotential: undefined,
 };
 
-export function Step6Emissions() {
+export function Step6Emissions({ report }: { report: ReportStepContext }) {
   const router = useRouter();
-  const [isSaving, startSaving] = useTransition();
   const [isSubmitting, startSubmitting] = useTransition();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const form = useForm<EmissionsReportValues>({
-    defaultValues: DEFAULT_VALUES,
+    defaultValues: asFormDefaults(
+      fromEmissionsSection(DEFAULT_VALUES, report.section),
+    ),
     mode: 'onBlur',
     resolver: zodResolver(emissionsReportSchema),
+  });
+  // "Hoàn tất & Nộp" completes step 6, then asks to submit (contract 4.6).
+  const step = useReportStep({
+    report,
+    stepKey: 'emissions',
+    form,
+    toPayload: toEmissionsPayload,
+    onCompleted: () => setConfirmOpen(true),
   });
   const pollutants = useFieldArray({
     control: form.control,
@@ -86,15 +94,11 @@ export function Step6Emissions() {
   const solutions =
     useWatch({ control: form.control, name: 'solutions' }) ?? [];
 
-  const saveStep = (values: EmissionsReportValues) => {
-    startSaving(async () => {
-      await simulateReportSave(toEmissionsPayload(values));
-      setConfirmOpen(true);
-    });
-  };
-
   const submitReport = () => {
     startSubmitting(async () => {
+      // TODO: call POST /reports/:reportId/submit with If-Match once the API
+      // exists (needs snapshot storage, contract 4.6 and 8). Cancelling keeps
+      // the report as a draft with all six steps completed.
       await simulateReportSubmit();
       setConfirmOpen(false);
       toast.success('Đã nộp báo cáo thành công');
@@ -104,19 +108,13 @@ export function Step6Emissions() {
 
   return (
     <ReportFormShell
-      completedSteps={[
-        'general-production',
-        'environment-eco-industrial',
-        'wastewater-reuse',
-        'solid-waste',
-        'byproduct-exchange',
-      ]}
+      completedSteps={report.completedSteps}
       currentStep="emissions"
       description="Hiện trạng phát sinh khí thải và giải pháp giảm phát thải khí nhà kính."
       title="Báo Cáo Hiện Trạng Môi Trường & Xử Lý Chất Thải Doanh Nghiệp"
     >
       <FormProvider {...form}>
-        <ReportStepForm onSubmit={form.handleSubmit(saveStep)}>
+        <ReportStepForm onSubmit={step.complete}>
           <ReportSection title="1. Nguồn phát sinh & quy mô khí thải">
             <ReportRadioGroup
               label="Doanh nghiệp có phát sinh khí thải trong quá trình sản xuất không?"
@@ -166,9 +164,10 @@ export function Step6Emissions() {
                   value={sources}
                 />
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <ReportTextField<EmissionsReportValues>
+                  <ReportNumberField<EmissionsReportValues>
                     label="Ước tính lưu lượng khí thải tổng"
                     name="totalFlow"
+                    step="any"
                     unit="Nm³/h"
                   />
                 </div>
@@ -234,7 +233,7 @@ export function Step6Emissions() {
                     const next = value as EmissionsReportValues['ghgStatus'];
                     form.setValue('ghgStatus', next);
                     if (next !== 'done') {
-                      form.setValue('ghgTotal', '');
+                      form.setValue('ghgTotal', undefined);
                     }
                   }}
                   options={[
@@ -246,9 +245,10 @@ export function Step6Emissions() {
                 />
                 {ghgStatus === 'done' ? (
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <ReportTextField<EmissionsReportValues>
+                    <ReportNumberField<EmissionsReportValues>
                       label="Tổng ước tính (tấn CO₂ tương đương/năm)"
                       name="ghgTotal"
+                      step="any"
                       unit="tCO₂e/năm"
                     />
                   </div>
@@ -309,9 +309,11 @@ export function Step6Emissions() {
             </>
           ) : null}
           <ReportActionBar
-            backHref={REPORT_STEP_HREFS['byproduct-exchange'] as Route}
+            backHref={reportStepHref('byproduct-exchange', report.reportId)}
             continueLabel="Hoàn tất & Nộp Báo Cáo"
-            isPending={isSaving}
+            isPending={step.isCompleting}
+            isSavingDraft={step.isSavingDraft}
+            {...(step.canSaveDraft ? { onSaveDraft: step.saveDraft } : {})}
           />
         </ReportStepForm>
       </FormProvider>
