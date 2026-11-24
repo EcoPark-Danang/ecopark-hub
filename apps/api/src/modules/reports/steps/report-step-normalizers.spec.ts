@@ -52,6 +52,40 @@ describe('report step normalizers', () => {
     });
   });
 
+  it('writes Step 3 pilot readiness to its column', async () => {
+    const model = () => ({
+      upsert: vi.fn(),
+      deleteMany: vi.fn(),
+      createMany: vi.fn(),
+      create: vi.fn(),
+    });
+    const transaction = {
+      wastewater: model(),
+      wastewaterStageAllocation: model(),
+      wastewaterTreatmentSystem: model(),
+      wastewaterParameter: model(),
+      wastewaterReuse: model(),
+    };
+
+    await reportStepNormalizers['wastewater-reuse'](
+      { transaction: transaction as never, reportId: 303 },
+      {
+        wastewaterFlow: 120,
+        processRows: [],
+        treatmentCapacity: 150,
+        treatmentSystems: [],
+        pollutants: [],
+        dischargeMode: 'direct_treatment_plant',
+        reuseDemand: 'yes',
+        pilotReadiness: 'ready_now',
+      },
+    );
+
+    expect(transaction.wastewaterReuse.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ pilotReadinessLevel: 'ready_now' }),
+    });
+  });
+
   it('clears Step 6 conditional values when emissions are not applicable', async () => {
     const transaction = {
       airEmissions: { upsert: vi.fn().mockResolvedValue({}) },
