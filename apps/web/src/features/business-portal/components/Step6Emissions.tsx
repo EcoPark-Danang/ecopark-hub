@@ -14,13 +14,18 @@ import {
 } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { Input } from '@/components/ui/input';
+import { REPORT_STEP_KEYS } from '@ecopark-hub/api-contract';
 
+import { Input } from '@/components/ui/input';
+import { toUserError } from '@/lib/api/error-presentation';
+import { ApiError } from '@/lib/api/errors';
+
+import { submitReport } from '../api/report-steps.api';
 import { useReportStep } from '../hooks/useReportStep';
 import {
   REPORT_HISTORY_HREF,
+  firstIssueStep,
   reportStepHref,
-  simulateReportSubmit,
 } from '../report-form-helpers';
 import { type FormDefaults, asFormDefaults } from '../report-section-values';
 import {
@@ -64,6 +69,7 @@ export function Step6Emissions({ report }: { report: ReportStepContext }) {
   const router = useRouter();
   const [isSubmitting, startSubmitting] = useTransition();
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [submitVersion, setSubmitVersion] = useState(report.version);
   const form = useForm<EmissionsReportValues>({
     defaultValues: asFormDefaults(
       fromEmissionsSection(DEFAULT_VALUES, report.section),
@@ -77,7 +83,10 @@ export function Step6Emissions({ report }: { report: ReportStepContext }) {
     stepKey: 'emissions',
     form,
     toPayload: toEmissionsPayload,
-    onCompleted: () => setConfirmOpen(true),
+    onCompleted: (detail) => {
+      setSubmitVersion(detail.version);
+      setConfirmOpen(true);
+    },
   });
   const pollutants = useFieldArray({
     control: form.control,
@@ -94,12 +103,48 @@ export function Step6Emissions({ report }: { report: ReportStepContext }) {
   const solutions =
     useWatch({ control: form.control, name: 'solutions' }) ?? [];
 
-  const submitReport = () => {
+  // Cancelling the dialog keeps the report as a draft with all six steps
+  // completed; it can be submitted later (contract 4.6).
+  const handleSubmitError = (error: unknown) => {
+    setConfirmOpen(false);
+    if (!(error instanceof ApiError)) {
+      toast.error(toUserError(error, 'form').message);
+      return;
+    }
+
+    if (error.code === 'REPORT_EDIT_CONFLICT') {
+      toast.error(`${error.message} Đang tải lại dữ liệu mới nhất.`);
+      router.refresh();
+      return;
+    }
+
+    const issueStep = firstIssueStep(error.details?.issues ?? []);
+    if (
+      (error.code === 'REPORT_NOT_READY' ||
+        error.code === 'VALIDATION_ERROR') &&
+      issueStep
+    ) {
+      toast.error(
+        `${error.message} Vui lòng kiểm tra lại bước ${REPORT_STEP_KEYS.indexOf(issueStep) + 1}.`,
+      );
+      router.push(reportStepHref(issueStep, report.reportId));
+      return;
+    }
+
+    toast.error(toUserError(error, 'form').message);
+  };
+
+  const submitCompletedReport = () => {
     startSubmitting(async () => {
-      // TODO: call POST /reports/:reportId/submit with If-Match once the API
-      // exists (needs snapshot storage, contract 4.6 and 8). Cancelling keeps
-      // the report as a draft with all six steps completed.
-      await simulateReportSubmit();
+      try {
+        await submitReport({
+          reportId: report.reportId,
+          version: submitVersion,
+        });
+      } catch (error) {
+        handleSubmitError(error);
+        return;
+      }
       setConfirmOpen(false);
       toast.success('Đã nộp báo cáo thành công');
       router.push(REPORT_HISTORY_HREF as Route);
@@ -319,7 +364,7 @@ export function Step6Emissions({ report }: { report: ReportStepContext }) {
       </FormProvider>
       <ReportSubmitConfirmDialog
         isPending={isSubmitting}
-        onConfirmAction={submitReport}
+        onConfirmAction={submitCompletedReport}
         onOpenChangeAction={setConfirmOpen}
         open={confirmOpen}
       />
