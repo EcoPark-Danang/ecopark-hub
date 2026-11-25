@@ -14,7 +14,7 @@ function TestForm({ onSubmit }: { onSubmit: (value: unknown) => void }) {
         {
           name: 'Đối tác A',
           industry: 'Cơ khí',
-          volume: '10',
+          volume: 10,
           frequency: 'weekly',
           exchangeType: 'commercial',
         },

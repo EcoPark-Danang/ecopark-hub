@@ -327,11 +327,18 @@ export function ReportActionBar({
   backHref,
   continueLabel = 'Tiếp tục',
   isPending = false,
+  onSaveDraft,
+  isSavingDraft = false,
 }: {
   backHref?: Route;
   continueLabel?: string;
   isPending?: boolean;
+  /** Shows "Lưu nháp"; omitted for completed steps. */
+  onSaveDraft?: () => void;
+  isSavingDraft?: boolean;
 }) {
+  const busy = isPending || isSavingDraft;
+
   return (
     <div className="flex flex-col gap-3 pt-6 sm:flex-row sm:items-center">
       {backHref ? (
@@ -344,7 +351,18 @@ export function ReportActionBar({
           <Link href={backHref}>Quay lại</Link>
         </Button>
       ) : null}
-      <Button className="w-full sm:w-auto" disabled={isPending} type="submit">
+      {onSaveDraft ? (
+        <Button
+          className="w-full sm:w-auto"
+          disabled={busy}
+          onClick={onSaveDraft}
+          type="button"
+          variant="outline"
+        >
+          {isSavingDraft ? 'Đang lưu nháp...' : 'Lưu nháp'}
+        </Button>
+      ) : null}
+      <Button className="w-full sm:w-auto" disabled={busy} type="submit">
         {isPending ? 'Đang lưu...' : continueLabel}
       </Button>
     </div>

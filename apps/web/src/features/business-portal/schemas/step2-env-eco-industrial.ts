@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { hydrateSection, withNullNumbers } from '../report-section-values';
+
 export const MONITORING_CUSTOM_MONTHS_MAX = 120;
 
 export const step2EnvEcoIndustrialSchema = z
@@ -55,3 +57,18 @@ export const step2EnvEcoIndustrialSchema = z
 export type Step2EnvEcoIndustrialValues = z.infer<
   typeof step2EnvEcoIndustrialSchema
 >;
+
+/** Restores the form; `null` presets (no monitoring) keep the defaults. */
+export function fromStep2Section(
+  defaults: Step2EnvEcoIndustrialValues,
+  section: Record<string, unknown> | null,
+): Step2EnvEcoIndustrialValues {
+  return hydrateSection(defaults, section);
+}
+
+/** Step 2 payload (contract 6.2); the server normalizes hidden fields. */
+export function toStep2Payload(
+  values: Step2EnvEcoIndustrialValues,
+): Record<string, unknown> {
+  return withNullNumbers(values, ['monitoringCustomMonths']);
+}

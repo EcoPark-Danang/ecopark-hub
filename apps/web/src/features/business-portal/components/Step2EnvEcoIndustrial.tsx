@@ -2,8 +2,6 @@
 
 import { useRef } from 'react';
 
-import type { Route } from 'next';
-
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form';
 
@@ -15,13 +13,16 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 
-import { useReportActions } from '../hooks/useReportActions';
-import { REPORT_STEP_HREFS } from '../report-form-helpers';
+import { useReportStep } from '../hooks/useReportStep';
+import { reportStepHref } from '../report-form-helpers';
 import {
   MONITORING_CUSTOM_MONTHS_MAX,
   type Step2EnvEcoIndustrialValues,
+  fromStep2Section,
   step2EnvEcoIndustrialSchema,
+  toStep2Payload,
 } from '../schemas/step2-env-eco-industrial';
+import type { ReportStepContext } from '../types/report-form';
 import {
   ReportActionBar,
   ReportCheckboxGroup,
@@ -54,14 +55,21 @@ const DEFAULT_VALUES: Step2EnvEcoIndustrialValues = {
   supportNeeds: ['finance', 'technology', 'policy'],
 };
 
-export function Step2EnvEcoIndustrial() {
-  const { continueToNextStep, isPending } = useReportActions(
-    REPORT_STEP_HREFS['wastewater-reuse'],
-  );
+export function Step2EnvEcoIndustrial({
+  report,
+}: {
+  report: ReportStepContext;
+}) {
   const form = useForm<Step2EnvEcoIndustrialValues>({
-    defaultValues: DEFAULT_VALUES,
+    defaultValues: fromStep2Section(DEFAULT_VALUES, report.section),
     mode: 'onBlur',
     resolver: zodResolver(step2EnvEcoIndustrialSchema),
+  });
+  const step = useReportStep({
+    report,
+    stepKey: 'environment-eco-industrial',
+    form,
+    toPayload: toStep2Payload,
   });
   const environmentalDocument = useWatch({
     control: form.control,
@@ -110,7 +118,7 @@ export function Step2EnvEcoIndustrial() {
 
   return (
     <ReportFormShell
-      completedSteps={['general-production']}
+      completedSteps={report.completedSteps}
       currentStep="environment-eco-industrial"
       description="Hiện trạng quản lý môi trường và mức độ sẵn sàng chuyển đổi mô hình KCN sinh thái."
       alert={
@@ -123,10 +131,7 @@ export function Step2EnvEcoIndustrial() {
       title="Báo Cáo Hiện Trạng Môi Trường & Xử Lý Chất Thải Doanh Nghiệp"
     >
       <FormProvider {...form}>
-        <ReportStepForm
-          className="space-y-7"
-          onSubmit={form.handleSubmit(continueToNextStep)}
-        >
+        <ReportStepForm className="space-y-7" onSubmit={step.complete}>
           <ReportSection title="1. Hồ sơ pháp lý môi trường">
             <ReportRadioGroup
               label="Hồ sơ môi trường đã phê duyệt (ĐTM / Kế hoạch BVMT)"
@@ -410,9 +415,11 @@ export function Step2EnvEcoIndustrial() {
           </ReportSection>
 
           <ReportActionBar
-            backHref={REPORT_STEP_HREFS['general-production'] as Route}
+            backHref={reportStepHref('general-production', report.reportId)}
             continueLabel="Tiếp tục"
-            isPending={isPending}
+            isPending={step.isCompleting}
+            isSavingDraft={step.isSavingDraft}
+            {...(step.canSaveDraft ? { onSaveDraft: step.saveDraft } : {})}
           />
         </ReportStepForm>
       </FormProvider>

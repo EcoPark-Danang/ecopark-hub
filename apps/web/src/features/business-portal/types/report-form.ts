@@ -10,3 +10,13 @@ export type ReportFormShellProps = {
   children: ReactNode;
   alert?: ReactNode;
 };
+
+/** What a step form needs from the report detail loaded by the page. */
+export type ReportStepContext = {
+  reportId: number;
+  version: number;
+  completedSteps: readonly ReportingStepKey[];
+  stepStatus: 'draft' | 'completed';
+  /** Saved draft or completed values of this step; `null` when untouched. */
+  section: Record<string, unknown> | null;
+};

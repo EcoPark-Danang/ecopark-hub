@@ -1,3 +1,10 @@
+import type { Route } from 'next';
+
+import {
+  REPORT_STEP_KEYS,
+  type ReportStepKey,
+} from '@ecopark-hub/api-contract';
+
 export const REPORT_STEP_HREFS = {
   'general-production': '/doanh-nghiep/bao-cao/nop-bao-cao/1',
   'environment-eco-industrial': '/doanh-nghiep/bao-cao/nop-bao-cao/2',
@@ -9,6 +16,28 @@ export const REPORT_STEP_HREFS = {
 
 export const REPORT_HISTORY_HREF = '/doanh-nghiep/bao-cao/lich-su';
 
+export const REPORT_SETUP_HREF = '/doanh-nghiep/bao-cao/nop-bao-cao';
+
+/** Step URL of a report; every step page needs the report id. */
+export function reportStepHref(
+  stepKey: ReportStepKey,
+  reportId: number,
+): Route {
+  return `${REPORT_STEP_HREFS[stepKey]}?reportId=${reportId}` as Route;
+}
+
+export function previousReportStep(
+  stepKey: ReportStepKey,
+): ReportStepKey | undefined {
+  return REPORT_STEP_KEYS[REPORT_STEP_KEYS.indexOf(stepKey) - 1];
+}
+
+export function nextReportStep(
+  stepKey: ReportStepKey,
+): ReportStepKey | undefined {
+  return REPORT_STEP_KEYS[REPORT_STEP_KEYS.indexOf(stepKey) + 1];
+}
+
 export function isAllowedReportFile(file: File): boolean {
   const allowed = ['pdf', 'doc', 'docx', 'zip'];
   const extension = file.name.split('.').pop()?.toLowerCase();
@@ -18,14 +47,7 @@ export function isAllowedReportFile(file: File): boolean {
   );
 }
 
-// TODO: replace with the report API call that receives the step payload.
-export function simulateReportSave(_payload?: unknown): Promise<void> {
-  return new Promise((resolve) => {
-    window.setTimeout(resolve, 120);
-  });
-}
-
-// TODO: replace with the report API call that submits the completed report.
+// TODO: replace with POST /reports/:reportId/submit once the API exists.
 export function simulateReportSubmit(): Promise<void> {
   return new Promise((resolve) => {
     window.setTimeout(resolve, 300);

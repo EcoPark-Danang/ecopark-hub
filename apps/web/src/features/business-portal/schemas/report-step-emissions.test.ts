@@ -9,14 +9,14 @@ const validValues = {
   hasEmission: 'yes',
   emissionSources: ['boiler'],
   otherSource: '',
-  totalFlow: '1',
-  pollutants: [{ parameter: 'TSP', concentration: '1' }],
+  totalFlow: 1,
+  pollutants: [{ parameter: 'TSP', concentration: 1 }],
   treatmentStatus: 'has_system',
   treatmentTechnology: '',
   treatmentEfficiency: 80,
   treatmentCost: 1,
   ghgStatus: 'done',
-  ghgTotal: '1',
+  ghgTotal: 1,
   solutions: [],
   otherSolution: '',
   reductionPotential: 10,
@@ -109,7 +109,7 @@ describe('emissionsReportSchema', () => {
   it('requires at least one named pollutant when there is emission', () => {
     const result = emissionsReportSchema.safeParse({
       ...validValues,
-      pollutants: [{ parameter: ' ', concentration: '1' }],
+      pollutants: [{ parameter: ' ', concentration: 1 }],
     });
     expect(result.success).toBe(false);
     expect(result.error?.issues[0]?.path).toEqual([
@@ -130,6 +130,21 @@ describe('toEmissionsPayload', () => {
     expect(toEmissionsPayload(values)).toEqual(values);
   });
 
+  it('sends empty numbers as null', () => {
+    const values = emissionsReportSchema.parse({
+      ...validValues,
+      totalFlow: undefined,
+      ghgTotal: undefined,
+      pollutants: [{ parameter: 'TSP' }],
+    });
+
+    expect(toEmissionsPayload(values)).toMatchObject({
+      totalFlow: null,
+      ghgTotal: null,
+      pollutants: [{ parameter: 'TSP', concentration: null }],
+    });
+  });
+
   it('empties emission details when there is no emission', () => {
     const values = emissionsReportSchema.parse({
       ...validValues,
@@ -141,10 +156,10 @@ describe('toEmissionsPayload', () => {
       hasEmission: 'no',
       emissionSources: [],
       otherSource: '',
-      totalFlow: '',
+      totalFlow: null,
       pollutants: [],
       treatmentTechnology: '',
-      ghgTotal: '',
+      ghgTotal: null,
       solutions: [],
       otherSolution: '',
     });

@@ -1,7 +1,5 @@
 'use client';
 
-import type { Route } from 'next';
-
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   FormProvider,
@@ -12,12 +10,16 @@ import {
 
 import { Input } from '@/components/ui/input';
 
-import { useReportActions } from '../hooks/useReportActions';
-import { REPORT_STEP_HREFS } from '../report-form-helpers';
+import { useReportStep } from '../hooks/useReportStep';
+import { reportStepHref } from '../report-form-helpers';
+import { type FormDefaults, asFormDefaults } from '../report-section-values';
 import {
   type ByproductExchangeReportValues,
   byproductExchangeReportSchema,
+  fromStep5Section,
+  toStep5Payload,
 } from '../schemas/report-step-byproduct-exchange';
+import type { ReportStepContext } from '../types/report-form';
 import {
   ReportDemandTable,
   ReportExchangePartnersTable,
@@ -32,39 +34,35 @@ import { ReportFormShell } from './ReportFormShell';
 import { ReportStepForm } from './ReportStepLayout';
 import { ReportTextareaField } from './ReportTextareaField';
 
-const DEFAULT_VALUES: ByproductExchangeReportValues = {
+const DEFAULT_VALUES: FormDefaults<ByproductExchangeReportValues> = {
   hasExchanged: 'yes',
-  exchangePartners: [
-    {
-      name: 'Công ty TNHH Cơ Khí Hoà Khánh',
-      industry: 'Gia công cơ khí chính xác',
-      volume: '14.5',
-      frequency: 'weekly',
-      exchangeType: 'commercial',
-    },
-  ],
-  demandRows: [
-    {
-      material: 'Kim loại & phôi vụn (sắt, nhôm, đồng)',
-      purpose: 'Đúc phôi thô phục vụ xưởng luyện kim',
-    },
-  ],
-  barriers: ['legal', 'quality', 'data'],
+  exchangePartners: [],
+  demandRows: [],
+  barriers: [],
   barrierOther: '',
   barrierNotes: '',
   sharePublic: true,
-  platformFeatures: ['matching', 'pricing', 'ghg'],
+  platformFeatures: [],
   platformFeatureOther: '',
 };
 
-export function Step5ByproductExchange() {
-  const { continueToNextStep, isPending } = useReportActions(
-    REPORT_STEP_HREFS.emissions,
-  );
+export function Step5ByproductExchange({
+  report,
+}: {
+  report: ReportStepContext;
+}) {
   const form = useForm<ByproductExchangeReportValues>({
-    defaultValues: DEFAULT_VALUES,
+    defaultValues: asFormDefaults(
+      fromStep5Section(DEFAULT_VALUES, report.section),
+    ),
     mode: 'onBlur',
     resolver: zodResolver(byproductExchangeReportSchema),
+  });
+  const step = useReportStep({
+    report,
+    stepKey: 'byproduct-exchange',
+    form,
+    toPayload: toStep5Payload,
   });
   const partners = useFieldArray({
     control: form.control,
@@ -82,18 +80,13 @@ export function Step5ByproductExchange() {
 
   return (
     <ReportFormShell
-      completedSteps={[
-        'general-production',
-        'environment-eco-industrial',
-        'wastewater-reuse',
-        'solid-waste',
-      ]}
+      completedSteps={report.completedSteps}
       currentStep="byproduct-exchange"
       description="Hiện trạng trao đổi phụ phẩm và cộng sinh công nghiệp trong KCN."
       title="Báo Cáo Hiện Trạng Môi Trường & Xử Lý Chất Thải Doanh Nghiệp"
     >
       <FormProvider {...form}>
-        <ReportStepForm onSubmit={form.handleSubmit(continueToNextStep)}>
+        <ReportStepForm onSubmit={step.complete}>
           <ReportSection title="1. Trao đổi phụ phẩm trong KCN">
             <ReportRadioGroup
               label="Doanh nghiệp đã từng trao đổi phụ phẩm / CTR với đơn vị khác trong KCN?"
@@ -213,9 +206,11 @@ export function Step5ByproductExchange() {
             />
           </ReportSection>
           <ReportActionBar
-            backHref={REPORT_STEP_HREFS['solid-waste'] as Route}
+            backHref={reportStepHref('solid-waste', report.reportId)}
             continueLabel="Tiếp tục"
-            isPending={isPending}
+            isPending={step.isCompleting}
+            isSavingDraft={step.isSavingDraft}
+            {...(step.canSaveDraft ? { onSaveDraft: step.saveDraft } : {})}
           />
         </ReportStepForm>
       </FormProvider>

@@ -5,28 +5,26 @@ import { notFound } from 'next/navigation';
 
 import {
   REPORTING_STEPS,
+  ReportStepContent,
   ReportStepSkeleton,
-  Step1GeneralProduction,
-  Step2EnvEcoIndustrial,
-  Step3WastewaterReuse,
-  Step4SolidWaste,
-  Step5ByproductExchange,
-  Step6Emissions,
 } from '@/features/business-portal';
-import { ModulePlaceholder } from '@/features/navigation';
 
 export const metadata: Metadata = {
   title: 'Nộp báo cáo',
 };
 
+type ReportingStepPageProps = {
+  params: Promise<{ step: string }>;
+  searchParams: Promise<{ reportId?: string | string[] }>;
+};
+
 export default function ReportingStepPage({
   params,
-}: {
-  params: Promise<{ step: string }>;
-}) {
+  searchParams,
+}: ReportingStepPageProps) {
   return (
     <Suspense fallback={<ReportStepSkeleton />}>
-      {params.then(({ step }) => {
+      {Promise.all([params, searchParams]).then(([{ step }, { reportId }]) => {
         const reportingStep = REPORTING_STEPS.find(
           (candidate) => candidate.routeSegment === step,
         );
@@ -35,35 +33,10 @@ export default function ReportingStepPage({
           notFound();
         }
 
-        if (reportingStep.key === 'general-production') {
-          return <Step1GeneralProduction />;
-        }
-
-        if (reportingStep.key === 'environment-eco-industrial') {
-          return <Step2EnvEcoIndustrial />;
-        }
-
-        if (reportingStep.key === 'wastewater-reuse') {
-          return <Step3WastewaterReuse />;
-        }
-
-        if (reportingStep.key === 'solid-waste') {
-          return <Step4SolidWaste />;
-        }
-
-        if (reportingStep.key === 'byproduct-exchange') {
-          return <Step5ByproductExchange />;
-        }
-
-        if (reportingStep.key === 'emissions') {
-          return <Step6Emissions />;
-        }
-
         return (
-          <ModulePlaceholder
-            description="Bước báo cáo sẽ được hoàn thiện theo schema nghiệp vụ."
-            sectionLabel="Báo cáo"
-            title="Nộp báo cáo"
+          <ReportStepContent
+            reportIdParam={reportId}
+            stepKey={reportingStep.key}
           />
         );
       })}

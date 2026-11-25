@@ -19,4 +19,5 @@ export {
 export { Step0ReportSetupContent } from './components/Step0ReportSetupContent';
 export { Step0ReportSetupSkeleton } from './components/Step0ReportSetupSkeleton';
 export { ReportStepSkeleton } from './components/ReportStepSkeleton';
+export { ReportStepContent } from './components/ReportStepContent';
 export type { ReportSetupPeriod, ReportSummary } from './schemas/report-setup';

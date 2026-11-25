@@ -11,6 +11,7 @@ import { offsetPaginationMetaSchema } from './pagination';
 type ApiFetchOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
+  headers?: Record<string, string>;
   timeoutMs?: number;
 };
 
@@ -58,6 +59,7 @@ function requestInit(
     credentials: 'same-origin',
     cache: 'no-store',
     headers: {
+      ...options.headers,
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
