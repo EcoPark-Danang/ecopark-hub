@@ -374,6 +374,31 @@ export class ReportsController {
     code: ErrorCode.PRECONDITION_REQUIRED,
     description: ERROR_CATALOG.PRECONDITION_REQUIRED.message,
   })
+  @ApiErrorResponse({
+    status: 400,
+    code: ErrorCode.VALIDATION_ERROR,
+    description: ERROR_CATALOG.VALIDATION_ERROR.message,
+  })
+  @ApiErrorResponse({
+    status: 403,
+    code: ErrorCode.FORBIDDEN,
+    description: ERROR_CATALOG.FORBIDDEN.message,
+  })
+  @ApiErrorResponse({
+    status: 404,
+    code: ErrorCode.NOT_FOUND,
+    description: REPORT_MESSAGES.notFound,
+  })
+  @ApiErrorResponse({
+    status: 409,
+    code: ErrorCode.REPORT_STATUS_INVALID,
+    description: ERROR_CATALOG.REPORT_STATUS_INVALID.message,
+  })
+  @ApiErrorResponse({
+    status: 412,
+    code: ErrorCode.REPORT_EDIT_CONFLICT,
+    description: ERROR_CATALOG.REPORT_EDIT_CONFLICT.message,
+  })
   @ApiBody({ type: ReportReviewRequestDto })
   @ApiCreatedResponse({
     description:

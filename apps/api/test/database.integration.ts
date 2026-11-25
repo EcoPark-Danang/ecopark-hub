@@ -904,6 +904,191 @@ describe('API database readiness and seed', () => {
     }
   });
 
+  it('commits report review audit and rolls back review and resubmission failures', async () => {
+    const database = prisma();
+    const suffix = randomUUID();
+    const cycleType = await database.reportCycleType.findFirstOrThrow();
+    const business = await database.business.create({
+      data: {
+        name: 'Report Review Integration Business',
+        taxCode: `8${suffix.replace(/\D/g, '').padEnd(9, '0').slice(0, 9)}`,
+        zoneId: 1,
+        operatingStatus: 'active',
+        reportCycleTypeId: cycleType.id,
+        createdById: 1,
+        updatedById: 1,
+      },
+    });
+    const period = await database.reportPeriod.create({
+      data: {
+        cycleTypeId: cycleType.id,
+        name: `Report review integration ${suffix}`,
+        startDate: new Date('2020-01-01T00:00:00.000Z'),
+        endDate: new Date('2099-12-31T00:00:00.000Z'),
+        submissionDeadline: new Date('2099-12-31T23:59:59.000Z'),
+      },
+    });
+    const report = await database.report.create({
+      data: {
+        businessId: business.id,
+        periodId: period.id,
+        status: 'under_review',
+        version: 7,
+        submittedById: 1,
+      },
+    });
+    const reviewCommand = {
+      reportId: report.id,
+      expectedVersion: 7,
+      decision: 'rejected',
+      comment: 'Please correct the production figures.',
+    } as const;
+    const now = new Date('2026-11-22T18:00:00.000Z');
+
+    try {
+      const repository = new ReportsRepository(
+        database,
+        new AuditLogService(database),
+      );
+      await expect(
+        repository.reviewWithAudit({
+          command: reviewCommand,
+          actor: { id: 1, role: 'officer' },
+          now,
+        }),
+      ).resolves.toEqual({ status: 'applied' });
+      await expect(
+        database.report.findUnique({ where: { id: report.id } }),
+      ).resolves.toMatchObject({
+        status: 'rejected',
+        version: 8,
+        reviewedById: 1,
+        reviewedAt: now,
+        reviewNote: reviewCommand.comment,
+      });
+      await expect(
+        database.reportStatusHistory.findFirst({
+          where: { reportId: report.id, toStatus: 'rejected' },
+        }),
+      ).resolves.toMatchObject({
+        fromStatus: 'under_review',
+        changedById: 1,
+        note: reviewCommand.comment,
+      });
+      await expect(
+        database.auditLog.findFirst({
+          where: {
+            entityType: 'report',
+            entityId: report.id,
+            action: 'report.rejected',
+          },
+        }),
+      ).resolves.toMatchObject({
+        actorId: 1,
+        metadata: {
+          fromStatus: 'under_review',
+          decision: 'rejected',
+          comment: reviewCommand.comment,
+        },
+      });
+
+      await database.reportStatusHistory.deleteMany({
+        where: { reportId: report.id },
+      });
+      await database.auditLog.deleteMany({
+        where: { entityType: 'report', entityId: report.id },
+      });
+      await database.report.update({
+        where: { id: report.id },
+        data: {
+          status: 'under_review',
+          version: 9,
+          reviewedById: null,
+          reviewedAt: null,
+          reviewNote: null,
+        },
+      });
+
+      const failingRepository = new ReportsRepository(database, {
+        recordInTransaction: vi
+          .fn()
+          .mockRejectedValue(new Error('audit review failed')),
+      } as never);
+      await expect(
+        failingRepository.reviewWithAudit({
+          command: { ...reviewCommand, expectedVersion: 9 },
+          actor: { id: 1, role: 'officer' },
+          now,
+        }),
+      ).rejects.toThrow('audit review failed');
+      await expect(
+        database.report.findUnique({ where: { id: report.id } }),
+      ).resolves.toMatchObject({
+        status: 'under_review',
+        version: 9,
+        reviewedById: null,
+        reviewedAt: null,
+        reviewNote: null,
+      });
+      await expect(
+        database.reportStatusHistory.count({ where: { reportId: report.id } }),
+      ).resolves.toBe(0);
+      await expect(
+        database.auditLog.count({
+          where: { entityType: 'report', entityId: report.id },
+        }),
+      ).resolves.toBe(0);
+
+      await database.report.update({
+        where: { id: report.id },
+        data: {
+          status: 'rejected',
+          version: 11,
+          reviewedById: 1,
+          reviewedAt: now,
+          reviewNote: 'Previous conclusion',
+        },
+      });
+      await expect(
+        repository.submitWithAudit({
+          command: { reportId: report.id, expectedVersion: 11 },
+          actor: { id: 1, role: 'officer' },
+          now,
+        }),
+      ).resolves.toEqual({ status: 'applied' });
+      await expect(
+        database.report.findUnique({ where: { id: report.id } }),
+      ).resolves.toMatchObject({
+        status: 'under_review',
+        version: 12,
+        reviewedById: null,
+        reviewedAt: null,
+        reviewNote: null,
+      });
+      await expect(
+        database.reportStatusHistory.findFirst({
+          where: { reportId: report.id, toStatus: 'under_review' },
+        }),
+      ).resolves.toMatchObject({ fromStatus: 'rejected', changedById: 1 });
+      await expect(
+        database.auditLog.findFirst({
+          where: {
+            entityType: 'report',
+            entityId: report.id,
+            action: 'report.submitted',
+          },
+        }),
+      ).resolves.toMatchObject({ actorId: 1 });
+    } finally {
+      await database.auditLog.deleteMany({
+        where: { entityType: 'report', entityId: report.id },
+      });
+      await database.report.delete({ where: { id: report.id } });
+      await database.reportPeriod.delete({ where: { id: period.id } });
+      await database.business.delete({ where: { id: business.id } });
+    }
+  });
+
   function prisma(): PrismaService {
     return app.get(PrismaService);
   }
