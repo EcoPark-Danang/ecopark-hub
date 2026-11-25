@@ -5,6 +5,7 @@ import type { ReportDetail } from '@ecopark-hub/api-contract';
 import { ErrorCode } from '@shared/errors/error-code.js';
 
 import type { ReportReopenCommand } from './dto/report-reopen.dto.js';
+import type { ReportReviewCommand } from './dto/report-review.dto.js';
 import type { ReportStepCommand } from './dto/report-step-command.dto.js';
 import type { ReportSubmitCommand } from './dto/report-submit.dto.js';
 import { REPORT_AUDIT_ACTIONS } from './reports.constants.js';
@@ -166,6 +167,86 @@ describe('ReportsService', () => {
         }),
       );
       expect(service.getDetail).toHaveBeenCalledWith(303, admin);
+    });
+  });
+
+  describe('reviewReport', () => {
+    const command: ReportReviewCommand = {
+      reportId: 303,
+      expectedVersion: 7,
+      decision: 'approved',
+    };
+    const underReview = {
+      id: 303,
+      status: 'under_review' as const,
+      version: 7,
+      submittedById: 99,
+    };
+
+    it.each([
+      { id: 42, role: 'business' },
+      { id: 42, role: 'viewer' },
+    ])('forbids non-reviewer role %#', async (actor) => {
+      const findReviewState = vi.fn();
+      const service = new ReportsService({ findReviewState } as never, mapper);
+
+      await expect(service.reviewReport(command, actor)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+        status: 403,
+      });
+      expect(findReviewState).not.toHaveBeenCalled();
+    });
+
+    it('forbids a data-entry actor from reviewing their own submission', async () => {
+      const findReviewState = vi.fn().mockResolvedValue('forbidden');
+      const reviewWithAudit = vi.fn();
+      const service = new ReportsService(
+        { findReviewState, reviewWithAudit } as never,
+        mapper,
+      );
+
+      await expect(
+        service.reviewReport(command, { id: 99, role: 'data_entry' }),
+      ).rejects.toMatchObject({ code: 'FORBIDDEN', status: 403 });
+      expect(reviewWithAudit).not.toHaveBeenCalled();
+    });
+
+    it('rejects a report that is not under review', async () => {
+      const findReviewState = vi
+        .fn()
+        .mockResolvedValue({ ...underReview, status: 'approved' });
+      const reviewWithAudit = vi.fn();
+      const service = new ReportsService(
+        { findReviewState, reviewWithAudit } as never,
+        mapper,
+      );
+
+      await expect(
+        service.reviewReport(command, { id: 42, role: 'admin' }),
+      ).rejects.toMatchObject({ code: 'REPORT_STATUS_INVALID', status: 409 });
+      expect(reviewWithAudit).not.toHaveBeenCalled();
+    });
+
+    it('returns updated detail after an applied review', async () => {
+      const findReviewState = vi.fn().mockResolvedValue(underReview);
+      const reviewWithAudit = vi.fn().mockResolvedValue({ status: 'applied' });
+      const service = new ReportsService(
+        { findReviewState, reviewWithAudit } as never,
+        mapper,
+      );
+      const detail = { id: 303, status: 'approved', version: 8 } as never;
+      vi.spyOn(service, 'getDetail').mockResolvedValue(detail);
+
+      await expect(
+        service.reviewReport(command, { id: 42, role: 'officer' }),
+      ).resolves.toBe(detail);
+      expect(reviewWithAudit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          command,
+          actor: { id: 42, role: 'officer' },
+          now: expect.any(Date),
+        }),
+      );
     });
   });
 

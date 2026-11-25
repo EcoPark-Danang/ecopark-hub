@@ -4,6 +4,7 @@ import type { ReportStepKey } from '@ecopark-hub/api-contract';
 
 import { createReportDraftSchema } from './dto/create-report-draft.dto.js';
 import { parseReportReopenBody } from './dto/report-reopen.dto.js';
+import { parseReportReviewBody } from './dto/report-review.dto.js';
 import { parseReportStepBody } from './dto/report-step-command.dto.js';
 import {
   parseReportStepIfMatch,
@@ -214,6 +215,31 @@ describe('report reopen transport contract', () => {
     ['Valid reason'],
   ])('rejects an invalid reopen body %j', (body) => {
     expect(() => parseReportReopenBody(body)).toThrow(
+      expect.objectContaining({ name: 'ZodError' }),
+    );
+  });
+});
+
+describe('report review transport contract', () => {
+  it('accepts approval without a comment and trims a conclusion comment', () => {
+    expect(parseReportReviewBody({ decision: 'approved' })).toEqual({
+      decision: 'approved',
+    });
+    expect(
+      parseReportReviewBody({
+        decision: 'rejected',
+        comment: '  Missing data  ',
+      }),
+    ).toEqual({ decision: 'rejected', comment: 'Missing data' });
+  });
+
+  it.each([
+    { decision: 'pending' },
+    { decision: 'rejected' },
+    { decision: 'approved', extra: true },
+    { decision: 'rejected', comment: '   ' },
+  ])('rejects invalid review payload %#', (body) => {
+    expect(() => parseReportReviewBody(body)).toThrow(
       expect.objectContaining({ name: 'ZodError' }),
     );
   });

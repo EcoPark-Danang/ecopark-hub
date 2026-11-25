@@ -41,6 +41,7 @@ GET    /api/reports/:reportId
 PATCH  /api/reports/:reportId/steps/:stepKey
 POST   /api/reports/:reportId/steps/:stepKey/complete
 POST   /api/reports/:reportId/submit
+POST   /api/reports/:reportId/review
 POST   /api/reports/:reportId/reopen
 ```
 
@@ -52,6 +53,7 @@ POST   /api/reports/:reportId/reopen
 | `PATCH` | `/api/reports/:reportId/steps/:stepKey`          | Partially save one editable step.                      | Authorized report actors            |
 | `POST`  | `/api/reports/:reportId/steps/:stepKey/complete` | Validate and complete one step.                        | Authorized report actors            |
 | `POST`  | `/api/reports/:reportId/submit`                  | Aggregate-validate and submit the report.              | Authorized report actors            |
+| `POST`  | `/api/reports/:reportId/review`                  | Approve or reject an under-review report.              | `admin`, `officer`, `data_entry`    |
 | `POST`  | `/api/reports/:reportId/reopen`                  | Reopen an approved report with a reason.               | `admin`                             |
 
 For the web app, the same paths are exposed by the BFF. The BFF forwards to

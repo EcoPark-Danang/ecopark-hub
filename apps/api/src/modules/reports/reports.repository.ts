@@ -9,6 +9,7 @@ import { PrismaService } from '@infrastructure/prisma/prisma.service.js';
 
 import type { CreateReportDraftDto } from './dto/create-report-draft.dto.js';
 import type { ReportReopenCommand } from './dto/report-reopen.dto.js';
+import type { ReportReviewCommand } from './dto/report-review.dto.js';
 import type { ReportStepCommand } from './dto/report-step-command.dto.js';
 import type { ReportSubmitCommand } from './dto/report-submit.dto.js';
 import type { ReportActor } from './reports-detail.contract.js';
@@ -53,7 +54,9 @@ const reportDetailSelect = {
   businessSnapshot: true,
   periodSnapshot: true,
   submittedAt: true,
+  reviewedById: true,
   reviewedAt: true,
+  reviewNote: true,
   // Step 1 (contract 6.1).
   reporterName: true,
   reporterTitle: true,
@@ -266,6 +269,13 @@ const reportReopenSelect = {
   version: true,
 } satisfies Prisma.ReportSelect;
 
+const reportReviewSelect = {
+  id: true,
+  status: true,
+  version: true,
+  submittedById: true,
+} satisfies Prisma.ReportSelect;
+
 const periodSelect = {
   id: true,
   name: true,
@@ -310,6 +320,10 @@ export type ReportReopenRecord = Prisma.ReportGetPayload<{
   select: typeof reportReopenSelect;
 }>;
 
+export type ReportReviewRecord = Prisma.ReportGetPayload<{
+  select: typeof reportReviewSelect;
+}>;
+
 export type ReportSubmit = {
   command: ReportSubmitCommand;
   actor: ReportActor;
@@ -318,6 +332,12 @@ export type ReportSubmit = {
 
 export type ReportReopen = {
   command: ReportReopenCommand;
+  actor: ReportActor;
+  now: Date;
+};
+
+export type ReportReview = {
+  command: ReportReviewCommand;
   actor: ReportActor;
   now: Date;
 };
@@ -365,6 +385,20 @@ function stepMutationBusinessScope(
   }
 
   return { deletedAt: null };
+}
+
+function reviewReportScope(actor: ReportActor): Prisma.ReportWhereInput {
+  return {
+    business: { is: { deletedAt: null } },
+    ...(actor.role === 'data_entry'
+      ? {
+          AND: [
+            { submittedById: { not: null } },
+            { submittedById: { not: actor.id } },
+          ],
+        }
+      : {}),
+  };
 }
 
 function isReportIdentityConflict(error: unknown): boolean {
@@ -530,6 +564,90 @@ export class ReportsRepository {
     return existing ? 'forbidden' : null;
   }
 
+  async findReviewState(
+    reportId: number,
+    actor: ReportActor,
+  ): Promise<ReportReviewRecord | 'forbidden' | null> {
+    const report = await this.prisma.report.findFirst({
+      where: { id: reportId, ...reviewReportScope(actor) },
+      select: reportReviewSelect,
+    });
+    if (report) return report;
+
+    const existing = await this.prisma.report.findUnique({
+      where: { id: reportId },
+      select: { id: true },
+    });
+    return existing ? 'forbidden' : null;
+  }
+
+  async reviewWithAudit(
+    input: ReportReview,
+  ): Promise<ReportStepMutationApplyResult> {
+    const { actor, command, now } = input;
+    const run = async (
+      transaction: Prisma.TransactionClient,
+    ): Promise<ReportStepMutationApplyResult> => {
+      const current = await transaction.report.findUnique({
+        where: { id: command.reportId },
+        select: { status: true },
+      });
+      if (!current) return { status: 'predicate_miss' };
+
+      const { count } = await transaction.report.updateMany({
+        where: {
+          id: command.reportId,
+          version: command.expectedVersion,
+          status: 'under_review',
+          ...reviewReportScope(actor),
+        },
+        data: {
+          status: command.decision,
+          version: { increment: 1 },
+          reviewedById: actor.id,
+          reviewedAt: now,
+          reviewNote: command.comment ?? null,
+        },
+      });
+      if (count === 0) return { status: 'predicate_miss' };
+
+      await transaction.reportStatusHistory.create({
+        data: {
+          reportId: command.reportId,
+          fromStatus: current.status,
+          toStatus: command.decision,
+          changedById: actor.id,
+          note: command.comment ?? null,
+        },
+      });
+      await this.audit.recordInTransaction(transaction, {
+        actorId: actor.id,
+        action:
+          command.decision === 'approved'
+            ? REPORT_AUDIT_ACTIONS.approved
+            : REPORT_AUDIT_ACTIONS.rejected,
+        entityType: 'report',
+        entityId: command.reportId,
+        metadata: {
+          fromStatus: current.status,
+          decision: command.decision,
+          comment: command.comment ?? null,
+        },
+      });
+      return { status: 'applied' };
+    };
+
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await this.prisma.$transaction(run, {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        });
+      } catch (error) {
+        if (attempt >= 1 || !isSerializationConflict(error)) throw error;
+      }
+    }
+  }
+
   async reopenWithAudit(
     input: ReportReopen,
   ): Promise<ReportStepMutationApplyResult> {
@@ -619,6 +737,9 @@ export class ReportsRepository {
             status: 'under_review',
             submittedById: actor.id,
             submittedAt: now,
+            reviewedById: null,
+            reviewedAt: null,
+            reviewNote: null,
             version: { increment: 1 },
             businessSnapshot: {
               name: current.business.name,

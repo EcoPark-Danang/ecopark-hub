@@ -1,6 +1,7 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 import {
+  REPORT_REVIEW_DECISION_VALUES,
   REPORT_STATUS_VALUES,
   REPORT_STEP_KEYS,
   REPORT_STEP_STATUS_VALUES,
@@ -37,6 +38,21 @@ export class ReportReopenRequestDto {
     maxLength: 1000,
   })
   reason!: string;
+}
+
+export class ReportReviewRequestDto {
+  @ApiProperty({
+    enum: [...REPORT_REVIEW_DECISION_VALUES],
+    example: 'approved',
+  })
+  decision!: (typeof REPORT_REVIEW_DECISION_VALUES)[number];
+
+  @ApiPropertyOptional({
+    example: 'Production figures verified.',
+    maxLength: 1000,
+    description: 'Required when decision is rejected.',
+  })
+  comment?: string;
 }
 
 export class ReportSummaryDataDto {
@@ -147,6 +163,12 @@ export class ReportDetailDataDto extends ReportSummaryDataDto {
 
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   reviewedAt!: string | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  reviewedById!: number | null;
+
+  @ApiProperty({ type: String, nullable: true, maxLength: 1000 })
+  reviewNote!: string | null;
 }
 
 export class ReportDetailMetaDto {

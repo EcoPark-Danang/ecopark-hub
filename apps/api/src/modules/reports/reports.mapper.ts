@@ -133,7 +133,9 @@ export class ReportsMapper {
         createdAt: report.createdAt.toISOString(),
         updatedAt: report.updatedAt.toISOString(),
         submittedAt: report.submittedAt?.toISOString() ?? null,
+        reviewedById: report.reviewedById,
         reviewedAt: report.reviewedAt?.toISOString() ?? null,
+        reviewNote: report.reviewNote,
       },
       discardedDrafts,
     };
