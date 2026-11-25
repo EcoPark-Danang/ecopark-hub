@@ -37,5 +37,7 @@ export const REPORT_AUDIT_ACTIONS = {
   stepDraftSaved: 'report.step_draft_saved',
   stepCompleted: 'report.step_completed',
   submitted: 'report.submitted',
+  approved: 'report.approved',
+  rejected: 'report.rejected',
   reopened: 'report.reopened',
 } as const;

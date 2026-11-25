@@ -5,6 +5,7 @@ import { AuditLogService } from '@infrastructure/audit/audit-log.service.js';
 import type { PrismaService } from '@infrastructure/prisma/prisma.service.js';
 
 import type { ReportReopenCommand } from './dto/report-reopen.dto.js';
+import type { ReportReviewCommand } from './dto/report-review.dto.js';
 import type { ReportStepCommand } from './dto/report-step-command.dto.js';
 import type { ReportSubmitCommand } from './dto/report-submit.dto.js';
 import { ReportsRepository } from './reports.repository.js';
@@ -327,6 +328,9 @@ describe('ReportsRepository report submission', () => {
         status: 'under_review',
         submittedById: 42,
         submittedAt: now,
+        reviewedById: null,
+        reviewedAt: null,
+        reviewNote: null,
         version: { increment: 1 },
         businessSnapshot: {
           name: 'Công ty A',
@@ -525,5 +529,114 @@ describe('ReportsRepository report reopen', () => {
       repository.reopenWithAudit({ command, actor, now }),
     ).resolves.toEqual({ status: 'applied' });
     expect(prisma.$transaction).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('ReportsRepository report review', () => {
+  const command = {
+    reportId: 303,
+    expectedVersion: 7,
+    decision: 'rejected',
+    comment: 'Please correct the production figures.',
+  } satisfies ReportReviewCommand;
+  const actor = { id: 42, role: 'officer' } as const;
+  const now = new Date('2026-11-22T18:00:00.000Z');
+
+  function setup() {
+    const transaction = {
+      report: {
+        findUnique: vi.fn().mockResolvedValue({ status: 'under_review' }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      reportStatusHistory: { create: vi.fn().mockResolvedValue({}) },
+      auditLog: { create: vi.fn().mockResolvedValue({}) },
+    };
+    const prisma = {
+      report: { findFirst: vi.fn(), findUnique: vi.fn() },
+      $transaction: vi.fn(
+        async (run: (client: typeof transaction) => Promise<unknown>) =>
+          run(transaction),
+      ),
+    };
+    const client = prisma as unknown as PrismaService;
+    return {
+      prisma,
+      transaction,
+      repository: new ReportsRepository(client, new AuditLogService(client)),
+    };
+  }
+
+  it('scopes data-entry review to a different non-null submitter', async () => {
+    const { prisma, repository } = setup();
+    prisma.report.findFirst.mockResolvedValue({
+      id: 303,
+      status: 'under_review',
+      version: 7,
+      submittedById: 99,
+    });
+
+    await expect(
+      repository.findReviewState(303, { id: 42, role: 'data_entry' }),
+    ).resolves.toMatchObject({ submittedById: 99 });
+    expect(prisma.report.findFirst).toHaveBeenCalledWith({
+      where: {
+        id: 303,
+        business: { is: { deletedAt: null } },
+        AND: [{ submittedById: { not: null } }, { submittedById: { not: 42 } }],
+      },
+      select: { id: true, status: true, version: true, submittedById: true },
+    });
+  });
+
+  it('atomically claims the version and writes decision, metadata, history, and audit', async () => {
+    const { transaction, repository } = setup();
+
+    await expect(
+      repository.reviewWithAudit({ command, actor, now }),
+    ).resolves.toEqual({
+      status: 'applied',
+    });
+    expect(transaction.report.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        id: 303,
+        version: 7,
+        status: 'under_review',
+        business: { is: { deletedAt: null } },
+      }),
+      data: {
+        status: 'rejected',
+        version: { increment: 1 },
+        reviewedById: 42,
+        reviewedAt: now,
+        reviewNote: command.comment,
+      },
+    });
+    expect(transaction.reportStatusHistory.create).toHaveBeenCalledWith({
+      data: {
+        reportId: 303,
+        fromStatus: 'under_review',
+        toStatus: 'rejected',
+        changedById: 42,
+        note: command.comment,
+      },
+    });
+    expect(transaction.auditLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ action: 'report.rejected' }),
+      }),
+    );
+  });
+
+  it('does not write history or audit after a conditional claim miss', async () => {
+    const { transaction, repository } = setup();
+    transaction.report.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      repository.reviewWithAudit({ command, actor, now }),
+    ).resolves.toEqual({
+      status: 'predicate_miss',
+    });
+    expect(transaction.reportStatusHistory.create).not.toHaveBeenCalled();
+    expect(transaction.auditLog.create).not.toHaveBeenCalled();
   });
 });

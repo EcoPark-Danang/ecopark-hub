@@ -13,6 +13,7 @@ describe('ReportsController API Contract', () => {
   const mockCompleteStep = vi.fn();
   const mockSubmitReport = vi.fn();
   const mockReopenReport = vi.fn();
+  const mockReviewReport = vi.fn();
   const mockReportsService = {
     getSetup: vi.fn(),
     createOrResumeDraft: vi.fn(),
@@ -20,6 +21,7 @@ describe('ReportsController API Contract', () => {
     completeStep: mockCompleteStep,
     submitReport: mockSubmitReport,
     reopenReport: mockReopenReport,
+    reviewReport: mockReviewReport,
   } as unknown as ReportsService;
 
   const controller = new ReportsController(mockReportsService);
@@ -344,6 +346,39 @@ describe('ReportsController API Contract', () => {
         ),
       ).rejects.toMatchObject({ code: 'PRECONDITION_REQUIRED', status: 428 });
       expect(mockReopenReport).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('reviewReport', () => {
+    it('returns the full detail envelope after parsing decision and version', async () => {
+      const detail = { id: 303, status: 'approved', version: 8 };
+      mockReviewReport.mockResolvedValueOnce(detail);
+
+      const result = await controller.reviewReport(
+        { reportId: '303' } as never,
+        { decision: 'approved' },
+        '"7"',
+        { user: { sub: 42, role: 'officer' } } as never,
+      );
+
+      expect(mockReviewReport).toHaveBeenCalledWith(
+        { reportId: 303, expectedVersion: 7, decision: 'approved' },
+        { id: 42, role: 'officer' },
+      );
+      expect(isEnveloped(result)).toBe(true);
+      expect(result).toMatchObject({ data: detail });
+    });
+
+    it('rejects a decision without its required conclusion comment', async () => {
+      await expect(
+        controller.reviewReport(
+          { reportId: '303' } as never,
+          { decision: 'rejected' },
+          '"7"',
+          { user: { sub: 42, role: 'admin' } } as never,
+        ),
+      ).rejects.toBeDefined();
+      expect(mockReviewReport).not.toHaveBeenCalled();
     });
   });
 });

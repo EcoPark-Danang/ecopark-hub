@@ -57,6 +57,7 @@ is active and not deleted.
 | Reports         | `PATCH /reports/:reportId/steps/:stepKey`         | Yes  | `business`, `data_entry`, `officer`                    |
 | Reports         | `POST /reports/:reportId/steps/:stepKey/complete` | Yes  | `business`, `data_entry`, `officer`                    |
 | Reports         | `POST /reports/:reportId/submit`                  | Yes  | `business`, `data_entry`, `officer`                    |
+| Reports         | `POST /reports/:reportId/review`                  | Yes  | `admin`, `officer`, `data_entry`                       |
 | Reports         | `POST /reports/:reportId/reopen`                  | Yes  | `admin`                                                |
 | Users           | `GET /users`                                      | Yes  | `admin`                                                |
 | Users           | `POST /users`                                     | Yes  | `admin`                                                |
@@ -116,6 +117,12 @@ records history and audit atomically. The response is the full `ReportDetail`.
 an `If-Match` version header. It changes only an approved report back to `draft`,
 increments its version, and records the reason in status history and audit data
 atomically. The response is the same report's full `ReportDetail`.
+
+`POST /reports/:reportId/review` requires an admin, officer, or data-entry actor
+and `{ "decision": "approved" | "rejected", "comment?": "..." }`. The report
+must be `under_review`; rejection requires a non-empty comment. See
+[report-review-decision.md](report-review-decision.md) for the role matrix,
+concurrency behavior, and error contract.
 
 `GET /businesses` supports lifecycle groups and detailed statuses for `status`:
 
