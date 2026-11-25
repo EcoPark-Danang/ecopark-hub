@@ -30,6 +30,15 @@ export class ReportSubmitRequestDto {
   confirmation!: true;
 }
 
+export class ReportReopenRequestDto {
+  @ApiProperty({
+    example: 'Corrected official production figures.',
+    minLength: 1,
+    maxLength: 1000,
+  })
+  reason!: string;
+}
+
 export class ReportSummaryDataDto {
   @ApiProperty({ example: 101 })
   id!: number;

@@ -7,10 +7,12 @@ import type { App } from 'supertest/types.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createApp } from '../src/app.js';
+import { AuditLogService } from '../src/infrastructure/audit/audit-log.service.js';
 import { PrismaService } from '../src/infrastructure/prisma/prisma.service.js';
 import { AccountTokensRepository } from '../src/modules/account-tokens/account-tokens.repository.js';
 import { PasswordService } from '../src/modules/auth/password.service.js';
 import { BusinessesRepository } from '../src/modules/businesses/businesses.repository.js';
+import { ReportsRepository } from '../src/modules/reports/reports.repository.js';
 
 describe('API database readiness and seed', () => {
   let app: INestApplication<App>;
@@ -703,6 +705,202 @@ describe('API database readiness and seed', () => {
       ).resolves.toMatchObject({ deletedAt: null });
     } finally {
       await prisma().business.delete({ where: { id: business.id } });
+    }
+  });
+
+  it('commits report reopen history and rolls back the report when audit fails', async () => {
+    const database = prisma();
+    const suffix = randomUUID();
+    const cycleType = await database.reportCycleType.findFirstOrThrow();
+    const business = await database.business.create({
+      data: {
+        name: 'Report Reopen Integration Business',
+        taxCode: `9${suffix.replace(/\D/g, '').padEnd(9, '0').slice(0, 9)}`,
+        zoneId: 1,
+        operatingStatus: 'active',
+        reportCycleTypeId: cycleType.id,
+        createdById: 1,
+        updatedById: 1,
+      },
+    });
+    const period = await database.reportPeriod.create({
+      data: {
+        cycleTypeId: cycleType.id,
+        name: `Report reopen integration ${suffix}`,
+        startDate: new Date('2099-01-01T00:00:00.000Z'),
+        endDate: new Date('2099-12-31T00:00:00.000Z'),
+      },
+    });
+    const report = await database.report.create({
+      data: {
+        businessId: business.id,
+        periodId: period.id,
+        status: 'approved',
+        version: 7,
+        stepProgress: {
+          create: [
+            'general_production',
+            'environment_eco_industrial',
+            'wastewater_reuse',
+            'solid_waste',
+            'byproduct_exchange',
+            'emissions',
+          ].map((stepKey) => ({ stepKey, status: 'draft' })),
+        },
+      },
+    });
+    const command = {
+      reportId: report.id,
+      expectedVersion: 7,
+      reason: 'Corrected official production figures.',
+    } as const;
+
+    try {
+      const repository = new ReportsRepository(
+        database,
+        new AuditLogService(database),
+      );
+      await expect(
+        repository.reopenWithAudit({
+          command,
+          actor: { id: 1, role: 'admin' },
+          now: new Date('2026-11-22T18:00:00.000Z'),
+        }),
+      ).resolves.toEqual({ status: 'applied' });
+      await expect(
+        database.report.findUnique({ where: { id: report.id } }),
+      ).resolves.toMatchObject({ status: 'draft', version: 8 });
+      await expect(
+        database.reportStatusHistory.findFirst({
+          where: { reportId: report.id, toStatus: 'draft' },
+        }),
+      ).resolves.toMatchObject({
+        fromStatus: 'approved',
+        note: command.reason,
+        changedById: 1,
+      });
+      await expect(
+        database.auditLog.findFirst({
+          where: {
+            entityType: 'report',
+            entityId: report.id,
+            action: 'report.reopened',
+          },
+        }),
+      ).resolves.toMatchObject({
+        actorId: 1,
+        metadata: { fromStatus: 'approved', reason: command.reason },
+      });
+
+      await database.reportStatusHistory.deleteMany({
+        where: { reportId: report.id },
+      });
+      await database.auditLog.deleteMany({
+        where: { entityType: 'report', entityId: report.id },
+      });
+      await database.report.update({
+        where: { id: report.id },
+        data: { status: 'approved', version: 11 },
+      });
+
+      const failingRepository = new ReportsRepository(database, {
+        recordInTransaction: vi
+          .fn()
+          .mockRejectedValue(new Error('audit reopen failed')),
+      } as never);
+      await expect(
+        failingRepository.reopenWithAudit({
+          command: { ...command, expectedVersion: 11 },
+          actor: { id: 1, role: 'admin' },
+          now: new Date('2026-11-22T18:00:00.000Z'),
+        }),
+      ).rejects.toThrow('audit reopen failed');
+      await expect(
+        database.report.findUnique({ where: { id: report.id } }),
+      ).resolves.toMatchObject({ status: 'approved', version: 11 });
+      await expect(
+        database.reportStatusHistory.count({ where: { reportId: report.id } }),
+      ).resolves.toBe(0);
+      await expect(
+        database.auditLog.count({
+          where: { entityType: 'report', entityId: report.id },
+        }),
+      ).resolves.toBe(0);
+
+      await database.report.update({
+        where: { id: report.id },
+        data: { status: 'approved', version: 12 },
+      });
+      const historyFailurePrisma = {
+        $transaction: (
+          run: (transaction: unknown) => Promise<unknown>,
+          options: unknown,
+        ) =>
+          database.$transaction(
+            async (transaction) =>
+              run({
+                ...transaction,
+                reportStatusHistory: {
+                  ...transaction.reportStatusHistory,
+                  create: vi
+                    .fn()
+                    .mockRejectedValue(new Error('history reopen failed')),
+                },
+              }),
+            options as never,
+          ),
+      };
+      const historyFailingRepository = new ReportsRepository(
+        historyFailurePrisma as never,
+        new AuditLogService(database),
+      );
+      await expect(
+        historyFailingRepository.reopenWithAudit({
+          command: { ...command, expectedVersion: 12 },
+          actor: { id: 1, role: 'admin' },
+          now: new Date('2026-11-22T18:00:00.000Z'),
+        }),
+      ).rejects.toThrow('history reopen failed');
+      await expect(
+        database.report.findUnique({ where: { id: report.id } }),
+      ).resolves.toMatchObject({ status: 'approved', version: 12 });
+      await expect(
+        database.reportStatusHistory.count({ where: { reportId: report.id } }),
+      ).resolves.toBe(0);
+
+      await database.report.update({
+        where: { id: report.id },
+        data: { status: 'approved', version: 13 },
+      });
+      const concurrentRepository = new ReportsRepository(
+        database,
+        new AuditLogService(database),
+      );
+      const concurrentResults = await Promise.all([
+        concurrentRepository.reopenWithAudit({
+          command: { ...command, expectedVersion: 13 },
+          actor: { id: 1, role: 'admin' },
+          now: new Date('2026-11-22T18:00:00.000Z'),
+        }),
+        concurrentRepository.reopenWithAudit({
+          command: { ...command, expectedVersion: 13 },
+          actor: { id: 1, role: 'admin' },
+          now: new Date('2026-11-22T18:00:00.000Z'),
+        }),
+      ]);
+      expect(concurrentResults).toEqual(
+        expect.arrayContaining([
+          { status: 'applied' },
+          { status: 'predicate_miss' },
+        ]),
+      );
+    } finally {
+      await database.auditLog.deleteMany({
+        where: { entityType: 'report', entityId: report.id },
+      });
+      await database.report.delete({ where: { id: report.id } });
+      await database.reportPeriod.delete({ where: { id: period.id } });
+      await database.business.delete({ where: { id: business.id } });
     }
   });
 

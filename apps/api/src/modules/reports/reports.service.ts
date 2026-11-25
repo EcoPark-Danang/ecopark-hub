@@ -6,6 +6,7 @@ import { AppError } from '@shared/errors/app-error.js';
 import { ErrorCode } from '@shared/errors/error-code.js';
 
 import type { CreateReportDraftDto } from './dto/create-report-draft.dto.js';
+import type { ReportReopenCommand } from './dto/report-reopen.dto.js';
 import type { ReportStepCommand } from './dto/report-step-command.dto.js';
 import type { ReportSubmitCommand } from './dto/report-submit.dto.js';
 import type { ReportDetailResult } from './dto/reports-response.dto.js';
@@ -174,6 +175,63 @@ export class ReportsService {
     }
 
     return { created, summary: this.mapper.toSummary(report) };
+  }
+
+  async reopenReport(
+    command: ReportReopenCommand,
+    actor: ReportActor,
+  ): Promise<ReportDetail> {
+    if (actor.role !== 'admin') {
+      throw new AppError({
+        code: ErrorCode.FORBIDDEN,
+        ...ERROR_CATALOG[ErrorCode.FORBIDDEN],
+      });
+    }
+
+    const report = await this.repository.findReopenState(
+      command.reportId,
+      actor,
+    );
+    if (report === null) throw reportNotFound();
+    if (report === 'forbidden') {
+      throw new AppError({
+        code: ErrorCode.FORBIDDEN,
+        ...ERROR_CATALOG[ErrorCode.FORBIDDEN],
+      });
+    }
+    if (report.status !== 'approved') {
+      const code = ErrorCode.REPORT_STATUS_INVALID;
+      throw new AppError({ code, ...ERROR_CATALOG[code] });
+    }
+    if (report.version !== command.expectedVersion) {
+      throw reportEditConflict(report.version);
+    }
+
+    const applied = await this.repository.reopenWithAudit({
+      command,
+      actor,
+      now: new Date(Date.now()),
+    });
+    if (applied.status !== 'applied') {
+      const current = await this.repository.findReopenState(
+        command.reportId,
+        actor,
+      );
+      if (current === null) throw reportNotFound();
+      if (current === 'forbidden') {
+        throw new AppError({
+          code: ErrorCode.FORBIDDEN,
+          ...ERROR_CATALOG[ErrorCode.FORBIDDEN],
+        });
+      }
+      if (current.version !== command.expectedVersion) {
+        throw reportEditConflict(current.version);
+      }
+      const code = ErrorCode.REPORT_STATUS_INVALID;
+      throw new AppError({ code, ...ERROR_CATALOG[code] });
+    }
+
+    return detailOnly(await this.getDetail(command.reportId, actor));
   }
 
   async submitReport(command: ReportSubmitCommand, actor: ReportActor) {

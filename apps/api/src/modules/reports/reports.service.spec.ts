@@ -4,6 +4,7 @@ import type { ReportDetail } from '@ecopark-hub/api-contract';
 
 import { ErrorCode } from '@shared/errors/error-code.js';
 
+import type { ReportReopenCommand } from './dto/report-reopen.dto.js';
 import type { ReportStepCommand } from './dto/report-step-command.dto.js';
 import type { ReportSubmitCommand } from './dto/report-submit.dto.js';
 import { REPORT_AUDIT_ACTIONS } from './reports.constants.js';
@@ -49,6 +50,124 @@ describe('ReportsService', () => {
       { stepKey: 'emissions' as const, status: 'draft' as const },
     ],
   };
+
+  describe('reopenReport', () => {
+    const command: ReportReopenCommand = {
+      reportId: 303,
+      expectedVersion: 7,
+      reason: 'Corrected official production figures.',
+    };
+    const admin = { id: 42, role: 'admin' } as const;
+    const approvedState = { id: 303, status: 'approved', version: 7 };
+
+    it('returns NOT_FOUND when the report does not exist', async () => {
+      const findReopenState = vi.fn().mockResolvedValue(null);
+      const reopenWithAudit = vi.fn();
+      const service = new ReportsService(
+        { findReopenState, reopenWithAudit } as never,
+        mapper,
+      );
+
+      await expect(service.reopenReport(command, admin)).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+        status: 404,
+      });
+      expect(reopenWithAudit).not.toHaveBeenCalled();
+    });
+
+    it('returns FORBIDDEN when report scope is not authorized', async () => {
+      const findReopenState = vi.fn().mockResolvedValue('forbidden');
+      const reopenWithAudit = vi.fn();
+      const service = new ReportsService(
+        { findReopenState, reopenWithAudit } as never,
+        mapper,
+      );
+
+      await expect(service.reopenReport(command, admin)).rejects.toMatchObject({
+        code: 'FORBIDDEN',
+        status: 403,
+      });
+      expect(reopenWithAudit).not.toHaveBeenCalled();
+    });
+
+    it('returns REPORT_STATUS_INVALID for a non-approved report', async () => {
+      const findReopenState = vi.fn().mockResolvedValue({
+        ...approvedState,
+        status: 'under_review',
+      });
+      const reopenWithAudit = vi.fn();
+      const service = new ReportsService(
+        { findReopenState, reopenWithAudit } as never,
+        mapper,
+      );
+
+      await expect(service.reopenReport(command, admin)).rejects.toMatchObject({
+        code: 'REPORT_STATUS_INVALID',
+        status: 409,
+      });
+      expect(reopenWithAudit).not.toHaveBeenCalled();
+    });
+
+    it('returns REPORT_EDIT_CONFLICT for a stale version', async () => {
+      const findReopenState = vi.fn().mockResolvedValue({
+        ...approvedState,
+        version: 8,
+      });
+      const reopenWithAudit = vi.fn();
+      const service = new ReportsService(
+        { findReopenState, reopenWithAudit } as never,
+        mapper,
+      );
+
+      await expect(service.reopenReport(command, admin)).rejects.toMatchObject({
+        code: 'REPORT_EDIT_CONFLICT',
+        status: 412,
+        details: { currentVersion: 8 },
+      });
+      expect(reopenWithAudit).not.toHaveBeenCalled();
+    });
+
+    it('rechecks and reports the current version when the conditional claim misses', async () => {
+      const findReopenState = vi
+        .fn()
+        .mockResolvedValueOnce(approvedState)
+        .mockResolvedValueOnce({ ...approvedState, version: 8 });
+      const reopenWithAudit = vi
+        .fn()
+        .mockResolvedValue({ status: 'predicate_miss' });
+      const service = new ReportsService(
+        { findReopenState, reopenWithAudit } as never,
+        mapper,
+      );
+
+      await expect(service.reopenReport(command, admin)).rejects.toMatchObject({
+        code: 'REPORT_EDIT_CONFLICT',
+        details: { currentVersion: 8 },
+      });
+      expect(findReopenState).toHaveBeenCalledTimes(2);
+    });
+
+    it('returns updated detail after an applied reopen', async () => {
+      const findReopenState = vi.fn().mockResolvedValue(approvedState);
+      const reopenWithAudit = vi.fn().mockResolvedValue({ status: 'applied' });
+      const service = new ReportsService(
+        { findReopenState, reopenWithAudit } as never,
+        mapper,
+      );
+      const detail = { id: 303, status: 'draft', version: 8 } as never;
+      vi.spyOn(service, 'getDetail').mockResolvedValue(detail);
+
+      await expect(service.reopenReport(command, admin)).resolves.toBe(detail);
+      expect(reopenWithAudit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          command,
+          actor: admin,
+          now: expect.any(Date),
+        }),
+      );
+      expect(service.getDetail).toHaveBeenCalledWith(303, admin);
+    });
+  });
 
   describe('submitReport', () => {
     it('rejects a report with incomplete steps before writing', async () => {

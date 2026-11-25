@@ -12,12 +12,14 @@ describe('ReportsController API Contract', () => {
   const mockSaveStepDraft = vi.fn();
   const mockCompleteStep = vi.fn();
   const mockSubmitReport = vi.fn();
+  const mockReopenReport = vi.fn();
   const mockReportsService = {
     getSetup: vi.fn(),
     createOrResumeDraft: vi.fn(),
     saveStepDraft: mockSaveStepDraft,
     completeStep: mockCompleteStep,
     submitReport: mockSubmitReport,
+    reopenReport: mockReopenReport,
   } as unknown as ReportsService;
 
   const controller = new ReportsController(mockReportsService);
@@ -293,6 +295,55 @@ describe('ReportsController API Contract', () => {
         ),
       ).rejects.toMatchObject({ code: 'PRECONDITION_REQUIRED', status: 428 });
       expect(mockSubmitReport).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('reopenReport', () => {
+    it('returns the full detail envelope after parsing reason and version', async () => {
+      const detail = { id: 303, status: 'draft', version: 8 };
+      mockReopenReport.mockResolvedValueOnce(detail);
+
+      const result = await controller.reopenReport(
+        { reportId: '303' } as never,
+        { reason: '  Corrected official figures. ' },
+        '"7"',
+        { user: { sub: 42, role: 'admin' } } as never,
+      );
+
+      expect(mockReopenReport).toHaveBeenCalledWith(
+        {
+          reportId: 303,
+          expectedVersion: 7,
+          reason: 'Corrected official figures.',
+        },
+        { id: 42, role: 'admin' },
+      );
+      expect(isEnveloped(result)).toBe(true);
+      expect(result).toMatchObject({ data: detail });
+    });
+
+    it.each([undefined, { reason: '   ' }, { reason: 'valid', extra: true }])(
+      'rejects malformed body %j before calling the service',
+      async (body) => {
+        await expect(
+          controller.reopenReport({ reportId: '303' } as never, body, '"7"', {
+            user: { sub: 42, role: 'admin' },
+          } as never),
+        ).rejects.toBeDefined();
+        expect(mockReopenReport).not.toHaveBeenCalled();
+      },
+    );
+
+    it('requires If-Match before calling the service', async () => {
+      await expect(
+        controller.reopenReport(
+          { reportId: '303' } as never,
+          { reason: 'Corrected figures.' },
+          undefined,
+          { user: { sub: 42, role: 'admin' } } as never,
+        ),
+      ).rejects.toMatchObject({ code: 'PRECONDITION_REQUIRED', status: 428 });
+      expect(mockReopenReport).not.toHaveBeenCalled();
     });
   });
 });
