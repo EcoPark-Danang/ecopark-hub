@@ -50,10 +50,12 @@ export type {
 } from './report-sections.js';
 export {
   REPORT_ERROR_CODES,
+  REPORT_REVIEW_DECISION_VALUES,
   REPORT_STATUS_VALUES,
   REPORT_STEP_KEYS,
   REPORT_STEP_STATUS_VALUES,
   reportStatusSchema,
+  reportReviewRequestSchema,
   reportStepKeySchema,
   reportStepStatusSchema,
   type BusinessId,
@@ -63,6 +65,8 @@ export {
   type ReportPeriodId,
   type ReportProgress,
   type ReportProgressItem,
+  type ReportReviewDecision,
+  type ReportReviewRequest,
   type ReportStatus,
   type ReportStepKey,
   type ReportStepStatus,

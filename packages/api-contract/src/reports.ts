@@ -31,6 +31,18 @@ export type ReportStatus = (typeof REPORT_STATUS_VALUES)[number];
 
 export const reportStatusSchema = z.enum(REPORT_STATUS_VALUES);
 
+export const REPORT_REVIEW_DECISION_VALUES = ['approved', 'rejected'] as const;
+
+export type ReportReviewDecision =
+  (typeof REPORT_REVIEW_DECISION_VALUES)[number];
+
+export const reportReviewRequestSchema = z.strictObject({
+  decision: z.enum(REPORT_REVIEW_DECISION_VALUES),
+  comment: z.string().trim().max(1000).optional(),
+});
+
+export type ReportReviewRequest = z.infer<typeof reportReviewRequestSchema>;
+
 export type ReportId = number;
 export type BusinessId = number;
 export type ReportPeriodId = number;
@@ -74,7 +86,9 @@ export type ReportDetail = {
   createdAt: string;
   updatedAt: string;
   submittedAt: string | null;
+  reviewedById?: number | null;
   reviewedAt: string | null;
+  reviewNote?: string | null;
 };
 
 export const REPORT_ERROR_CODES = [

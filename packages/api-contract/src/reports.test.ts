@@ -1,10 +1,13 @@
 import { ERROR_CATALOG, ERROR_CODES } from './error-catalog.js';
 import {
   REPORT_ERROR_CODES,
+  REPORT_REVIEW_DECISION_VALUES,
   REPORT_STATUS_VALUES,
   REPORT_STEP_KEYS,
   type ReportDetail,
+  type ReportReviewRequest,
   type ReportSummary,
+  reportReviewRequestSchema,
   reportStatusSchema,
   reportStepKeySchema,
   reportStepStatusSchema,
@@ -50,6 +53,51 @@ describe('report submission contract', () => {
     expectTypeOf<ReportDetail>()
       .toHaveProperty('reviewedAt')
       .toEqualTypeOf<string | null>();
+    expectTypeOf<ReportDetail>()
+      .toHaveProperty('reviewedById')
+      .toEqualTypeOf<number | null | undefined>();
+    expectTypeOf<ReportDetail>()
+      .toHaveProperty('reviewNote')
+      .toEqualTypeOf<string | null | undefined>();
+  });
+
+  it('exposes the approve and reject decision contract', () => {
+    expect(REPORT_REVIEW_DECISION_VALUES).toEqual(['approved', 'rejected']);
+    expect(reportReviewRequestSchema.parse({ decision: 'approved' })).toEqual({
+      decision: 'approved',
+    });
+    expect(
+      reportReviewRequestSchema.parse({
+        decision: 'rejected',
+        comment: 'Bổ sung số liệu COD.',
+      }),
+    ).toEqual({
+      decision: 'rejected',
+      comment: 'Bổ sung số liệu COD.',
+    });
+    expectTypeOf<ReportReviewRequest>().toEqualTypeOf<{
+      decision: 'approved' | 'rejected';
+      comment?: string | undefined;
+    }>();
+  });
+
+  it('rejects invalid review request shapes', () => {
+    expect(
+      reportReviewRequestSchema.safeParse({ decision: 'needs_revision' })
+        .success,
+    ).toBe(false);
+    expect(
+      reportReviewRequestSchema.safeParse({
+        decision: 'approved',
+        unexpected: true,
+      }).success,
+    ).toBe(false);
+    expect(
+      reportReviewRequestSchema.safeParse({
+        decision: 'approved',
+        comment: 'x'.repeat(1001),
+      }).success,
+    ).toBe(false);
   });
 
   it('registers report-specific errors in the shared catalog', () => {
