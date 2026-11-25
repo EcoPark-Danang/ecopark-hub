@@ -3,6 +3,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { ReportStepKey } from '@ecopark-hub/api-contract';
 
 import { createReportDraftSchema } from './dto/create-report-draft.dto.js';
+import { parseReportReopenBody } from './dto/report-reopen.dto.js';
 import { parseReportStepBody } from './dto/report-step-command.dto.js';
 import {
   parseReportStepIfMatch,
@@ -189,6 +190,30 @@ describe('report submit transport contract', () => {
     [{ confirmation: true }],
   ])('rejects an invalid submit body %j', (body) => {
     expect(() => parseReportSubmitBody(body)).toThrow(
+      expect.objectContaining({ name: 'ZodError' }),
+    );
+  });
+});
+
+describe('report reopen transport contract', () => {
+  it('accepts and trims a non-empty reason', () => {
+    expect(parseReportReopenBody({ reason: '  Corrected figures.  ' })).toEqual(
+      { reason: 'Corrected figures.' },
+    );
+  });
+
+  it.each([
+    undefined,
+    null,
+    {},
+    { reason: '' },
+    { reason: '   ' },
+    { reason: 42 },
+    { reason: 'x'.repeat(1001) },
+    { reason: 'Valid reason', extra: true },
+    ['Valid reason'],
+  ])('rejects an invalid reopen body %j', (body) => {
+    expect(() => parseReportReopenBody(body)).toThrow(
       expect.objectContaining({ name: 'ZodError' }),
     );
   });

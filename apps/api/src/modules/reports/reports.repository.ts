@@ -8,6 +8,7 @@ import {
 import { PrismaService } from '@infrastructure/prisma/prisma.service.js';
 
 import type { CreateReportDraftDto } from './dto/create-report-draft.dto.js';
+import type { ReportReopenCommand } from './dto/report-reopen.dto.js';
 import type { ReportStepCommand } from './dto/report-step-command.dto.js';
 import type { ReportSubmitCommand } from './dto/report-submit.dto.js';
 import type { ReportActor } from './reports-detail.contract.js';
@@ -259,6 +260,12 @@ const reportSubmitSelect = {
   },
 } satisfies Prisma.ReportSelect;
 
+const reportReopenSelect = {
+  id: true,
+  status: true,
+  version: true,
+} satisfies Prisma.ReportSelect;
+
 const periodSelect = {
   id: true,
   name: true,
@@ -299,8 +306,18 @@ export type ReportSubmitRecord = Prisma.ReportGetPayload<{
   select: typeof reportSubmitSelect;
 }>;
 
+export type ReportReopenRecord = Prisma.ReportGetPayload<{
+  select: typeof reportReopenSelect;
+}>;
+
 export type ReportSubmit = {
   command: ReportSubmitCommand;
+  actor: ReportActor;
+  now: Date;
+};
+
+export type ReportReopen = {
+  command: ReportReopenCommand;
   actor: ReportActor;
   now: Date;
 };
@@ -375,6 +392,13 @@ function isReportIdentityConflict(error: unknown): boolean {
       target.length === 2 &&
       target.includes('business_id') &&
       target.includes('period_id'))
+  );
+}
+
+function isSerializationConflict(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2034'
   );
 }
 
@@ -484,6 +508,80 @@ export class ReportsRepository {
       select: { id: true },
     });
     return existing ? 'forbidden' : null;
+  }
+
+  async findReopenState(
+    reportId: number,
+    actor: ReportActor,
+  ): Promise<ReportReopenRecord | 'forbidden' | null> {
+    const report = await this.prisma.report.findUnique({
+      where: {
+        id: reportId,
+        business: { is: stepMutationBusinessScope(actor) },
+      },
+      select: reportReopenSelect,
+    });
+    if (report) return report;
+
+    const existing = await this.prisma.report.findUnique({
+      where: { id: reportId },
+      select: { id: true },
+    });
+    return existing ? 'forbidden' : null;
+  }
+
+  async reopenWithAudit(
+    input: ReportReopen,
+  ): Promise<ReportStepMutationApplyResult> {
+    const { actor, command } = input;
+    const run = async (
+      transaction: Prisma.TransactionClient,
+    ): Promise<ReportStepMutationApplyResult> => {
+      const current = await transaction.report.findUnique({
+        where: { id: command.reportId },
+        select: { status: true },
+      });
+      if (!current) return { status: 'predicate_miss' };
+
+      const { count } = await transaction.report.updateMany({
+        where: {
+          id: command.reportId,
+          version: command.expectedVersion,
+          status: 'approved',
+          business: { is: stepMutationBusinessScope(actor) },
+        },
+        data: { status: 'draft', version: { increment: 1 } },
+      });
+      if (count === 0) return { status: 'predicate_miss' };
+
+      await transaction.reportStatusHistory.create({
+        data: {
+          reportId: command.reportId,
+          fromStatus: current.status,
+          toStatus: 'draft',
+          changedById: actor.id,
+          note: command.reason,
+        },
+      });
+      await this.audit.recordInTransaction(transaction, {
+        actorId: actor.id,
+        action: REPORT_AUDIT_ACTIONS.reopened,
+        entityType: 'report',
+        entityId: command.reportId,
+        metadata: { fromStatus: current.status, reason: command.reason },
+      });
+      return { status: 'applied' };
+    };
+
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await this.prisma.$transaction(run, {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        });
+      } catch (error) {
+        if (attempt >= 1 || !isSerializationConflict(error)) throw error;
+      }
+    }
   }
 
   async submitWithAudit(

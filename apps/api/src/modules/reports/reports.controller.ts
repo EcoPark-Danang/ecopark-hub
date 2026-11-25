@@ -50,6 +50,10 @@ import {
   reportDetailParamsSchema,
 } from './dto/report-detail-params.dto.js';
 import {
+  type ReportReopenCommand,
+  parseReportReopenBody,
+} from './dto/report-reopen.dto.js';
+import {
   type ReportStepCommand,
   parseReportStepBody,
 } from './dto/report-step-command.dto.js';
@@ -73,6 +77,7 @@ import {
   CreateReportDraftRequestDto,
   ReportDetailResponseDto,
   ReportDraftResponseDto,
+  ReportReopenRequestDto,
   ReportSubmitRequestDto,
 } from './reports.swagger.js';
 import {
@@ -91,6 +96,7 @@ type Actor = { id: number; role: string };
 @ApiTags('reports')
 @ApiExtraModels(
   CreateReportDraftRequestDto,
+  ReportReopenRequestDto,
   ReportSubmitRequestDto,
   ReportDraftResponseDto,
 )
@@ -343,6 +349,45 @@ export class ReportsController {
     };
     const actor = this.requireActor(request);
     return envelope(await this.reports.submitReport(command, actor));
+  }
+
+  @Post(':reportId/reopen')
+  @Roles('admin')
+  @ApiParam({
+    name: 'reportId',
+    schema: { type: 'integer', minimum: 1, maximum: 2_147_483_647 },
+  })
+  @ApiHeader({
+    name: 'If-Match',
+    required: true,
+    example: '"7"',
+    description: 'Current report version used for optimistic concurrency.',
+  })
+  @ApiErrorResponse({
+    status: 428,
+    code: ErrorCode.PRECONDITION_REQUIRED,
+    description: ERROR_CATALOG.PRECONDITION_REQUIRED.message,
+  })
+  @ApiBody({ type: ReportReopenRequestDto })
+  @ApiCreatedResponse({
+    description: 'Approved report reopened and full report detail returned.',
+    type: ReportDetailResponseDto,
+  })
+  async reopenReport(
+    @Param() rawParams: ReportDetailParamsDto,
+    @Body() rawBody: unknown,
+    @Headers('if-match') ifMatch: string | undefined,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    const { reportId } = reportDetailParamsSchema.parse(rawParams);
+    const body = parseReportReopenBody(rawBody);
+    const command: ReportReopenCommand = {
+      reportId,
+      ...body,
+      expectedVersion: parseReportStepIfMatch(ifMatch),
+    };
+    const actor = this.requireActor(request);
+    return envelope(await this.reports.reopenReport(command, actor));
   }
 
   private requireActor(request: AuthenticatedRequest): Actor {

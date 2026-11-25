@@ -57,6 +57,7 @@ is active and not deleted.
 | Reports         | `PATCH /reports/:reportId/steps/:stepKey`         | Yes  | `business`, `data_entry`, `officer`                    |
 | Reports         | `POST /reports/:reportId/steps/:stepKey/complete` | Yes  | `business`, `data_entry`, `officer`                    |
 | Reports         | `POST /reports/:reportId/submit`                  | Yes  | `business`, `data_entry`, `officer`                    |
+| Reports         | `POST /reports/:reportId/reopen`                  | Yes  | `admin`                                                |
 | Users           | `GET /users`                                      | Yes  | `admin`                                                |
 | Users           | `POST /users`                                     | Yes  | `admin`                                                |
 | Users           | `PATCH /users/:id`                                | Yes  | `admin`                                                |
@@ -110,6 +111,11 @@ editing an already completed step. The response is the updated `ReportDetail`.
 `If-Match` version header. It revalidates all six completed steps, stores the
 business and period snapshots, changes the report to `under_review`, and
 records history and audit atomically. The response is the full `ReportDetail`.
+
+`POST /reports/:reportId/reopen` requires an admin, `{ "reason": "..." }`, and
+an `If-Match` version header. It changes only an approved report back to `draft`,
+increments its version, and records the reason in status history and audit data
+atomically. The response is the same report's full `ReportDetail`.
 
 `GET /businesses` supports lifecycle groups and detailed statuses for `status`:
 

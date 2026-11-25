@@ -4,6 +4,7 @@ import { Prisma } from '@generated/prisma/client.js';
 import { AuditLogService } from '@infrastructure/audit/audit-log.service.js';
 import type { PrismaService } from '@infrastructure/prisma/prisma.service.js';
 
+import type { ReportReopenCommand } from './dto/report-reopen.dto.js';
 import type { ReportStepCommand } from './dto/report-step-command.dto.js';
 import type { ReportSubmitCommand } from './dto/report-submit.dto.js';
 import { ReportsRepository } from './reports.repository.js';
@@ -382,5 +383,147 @@ describe('ReportsRepository report submission', () => {
     await expect(
       repository.submitWithAudit({ command, actor, now }),
     ).rejects.toThrow('audit unavailable');
+  });
+});
+
+describe('ReportsRepository report reopen', () => {
+  const command = {
+    reportId: 303,
+    expectedVersion: 7,
+    reason: 'Corrected official production figures.',
+  } satisfies ReportReopenCommand;
+  const actor = { id: 42, role: 'admin' } as const;
+  const now = new Date('2026-11-22T18:00:00.000Z');
+
+  function setup() {
+    const transaction = {
+      report: {
+        findUnique: vi.fn().mockResolvedValue({ status: 'approved' }),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+      reportStatusHistory: { create: vi.fn().mockResolvedValue({}) },
+      auditLog: { create: vi.fn().mockResolvedValue({}) },
+    };
+    const prisma = {
+      report: { findUnique: vi.fn() },
+      $transaction: vi.fn(
+        async (run: (client: typeof transaction) => Promise<unknown>) =>
+          run(transaction),
+      ),
+    };
+    const client = prisma as unknown as PrismaService;
+    return {
+      prisma,
+      transaction,
+      repository: new ReportsRepository(client, new AuditLogService(client)),
+    };
+  }
+
+  it('loads only the approved reopen precondition within admin report scope', async () => {
+    const { prisma, repository } = setup();
+    prisma.report.findUnique.mockResolvedValue({
+      id: 303,
+      status: 'approved',
+      version: 7,
+    });
+
+    await expect(repository.findReopenState(303, actor)).resolves.toEqual({
+      id: 303,
+      status: 'approved',
+      version: 7,
+    });
+    expect(prisma.report.findUnique).toHaveBeenCalledExactlyOnceWith({
+      where: { id: 303, business: { is: { deletedAt: null } } },
+      select: { id: true, status: true, version: true },
+    });
+  });
+
+  it('atomically claims the approved version and writes reasoned history and audit', async () => {
+    const { prisma, transaction, repository } = setup();
+
+    await expect(
+      repository.reopenWithAudit({ command, actor, now }),
+    ).resolves.toEqual({ status: 'applied' });
+
+    expect(prisma.$transaction).toHaveBeenCalledOnce();
+    expect(transaction.report.updateMany).toHaveBeenCalledExactlyOnceWith({
+      where: {
+        id: 303,
+        version: 7,
+        status: 'approved',
+        business: { is: { deletedAt: null } },
+      },
+      data: { status: 'draft', version: { increment: 1 } },
+    });
+    expect(transaction.reportStatusHistory.create).toHaveBeenCalledWith({
+      data: {
+        reportId: 303,
+        fromStatus: 'approved',
+        toStatus: 'draft',
+        changedById: 42,
+        note: command.reason,
+      },
+    });
+    expect(transaction.auditLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          action: 'report.reopened',
+          entityType: 'report',
+          entityId: 303,
+          metadata: {
+            fromStatus: 'approved',
+            reason: command.reason,
+          },
+        }),
+      }),
+    );
+  });
+
+  it('does not write history or audit after a conditional claim miss', async () => {
+    const { transaction, repository } = setup();
+    transaction.report.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(
+      repository.reopenWithAudit({ command, actor, now }),
+    ).resolves.toEqual({ status: 'predicate_miss' });
+    expect(transaction.reportStatusHistory.create).not.toHaveBeenCalled();
+    expect(transaction.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it('propagates history failures so the transaction can roll back', async () => {
+    const { transaction, repository } = setup();
+    transaction.reportStatusHistory.create.mockRejectedValue(
+      new Error('history unavailable'),
+    );
+
+    await expect(
+      repository.reopenWithAudit({ command, actor, now }),
+    ).rejects.toThrow('history unavailable');
+    expect(transaction.auditLog.create).not.toHaveBeenCalled();
+  });
+
+  it('propagates audit failures after the domain write', async () => {
+    const { transaction, repository } = setup();
+    transaction.auditLog.create.mockRejectedValue(
+      new Error('audit unavailable'),
+    );
+
+    await expect(
+      repository.reopenWithAudit({ command, actor, now }),
+    ).rejects.toThrow('audit unavailable');
+  });
+
+  it('retries a serializable transaction conflict once', async () => {
+    const { prisma, repository } = setup();
+    const serializationConflict = new Prisma.PrismaClientKnownRequestError(
+      'Serialization failure',
+      { code: 'P2034', clientVersion: 'test' },
+    );
+    prisma.$transaction.mockRejectedValueOnce(serializationConflict);
+
+    await expect(
+      repository.reopenWithAudit({ command, actor, now }),
+    ).resolves.toEqual({ status: 'applied' });
+    expect(prisma.$transaction).toHaveBeenCalledTimes(2);
   });
 });
