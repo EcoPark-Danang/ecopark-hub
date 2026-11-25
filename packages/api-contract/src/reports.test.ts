@@ -55,10 +55,10 @@ describe('report submission contract', () => {
       .toEqualTypeOf<string | null>();
     expectTypeOf<ReportDetail>()
       .toHaveProperty('reviewedById')
-      .toEqualTypeOf<number | null>();
+      .toEqualTypeOf<number | null | undefined>();
     expectTypeOf<ReportDetail>()
       .toHaveProperty('reviewNote')
-      .toEqualTypeOf<string | null>();
+      .toEqualTypeOf<string | null | undefined>();
   });
 
   it('exposes the approve and reject decision contract', () => {

@@ -86,9 +86,9 @@ export type ReportDetail = {
   createdAt: string;
   updatedAt: string;
   submittedAt: string | null;
-  reviewedById: number | null;
+  reviewedById?: number | null;
   reviewedAt: string | null;
-  reviewNote: string | null;
+  reviewNote?: string | null;
 };
 
 export const REPORT_ERROR_CODES = [
