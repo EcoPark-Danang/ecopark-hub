@@ -173,21 +173,14 @@ export type ReviewNetworkFeature =
 export type ReviewExchangePartner = {
   businessName: string;
   productionType: string | null;
-  /**
-   * By-product / solid waste stream exchanged. Shown in the review design but
-   * not yet part of the step 5 contract.
-   */
-  byproduct: string | null;
-  /** Free text with unit, e.g. `14.5 tấn/tháng` (contract Q1). */
-  volume: string | null;
-  frequency: ReviewExchangeFrequency;
-  exchangeType: ReviewExchangeType;
+  volumeTons: number | null;
+  frequency: ReviewExchangeFrequency | null;
+  exchangeType: ReviewExchangeType | null;
 };
 
 export type ReviewMaterialNeed = {
   materialType: string;
   purpose: string | null;
-  requirement: string | null;
 };
 
 /**

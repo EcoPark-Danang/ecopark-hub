@@ -328,16 +328,14 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
             {
               businessName: 'Công ty TNHH Cơ Khí Hoà Khánh',
               productionType: 'Gia công cơ khí chính xác',
-              byproduct: 'Vụn kim loại gia công cơ khí, phôi thép vụn',
-              volume: '14.5 tấn/tháng',
+              volumeTons: 14.5,
               frequency: 'weekly',
               exchangeType: 'commercial',
             },
             {
               businessName: 'Xí nghiệp Bao Bì Carton Hải Vân',
               productionType: 'Sản xuất bao bì carton sóng',
-              byproduct: 'Bìa carton, giấy bao gói phế liệu',
-              volume: '8.0 tấn/tháng',
+              volumeTons: 8,
               frequency: 'monthly',
               exchangeType: 'free',
             },
@@ -347,27 +345,22 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
           {
             materialType: 'Kim loại & phôi vụn (sắt, nhôm, đồng)',
             purpose: 'Đúc phôi thô phục vụ tái luyện phôi cán',
-            requirement: null,
           },
           {
             materialType: 'Dăm gỗ & mùn cưa khô',
             purpose: 'Đốt lò hơi tầng sôi thay thế than cám',
-            requirement: null,
           },
           {
             materialType: 'Hạt nhựa tái sinh (PP / HDPE)',
             purpose: 'Phối trộn tạo màng film bọc bao gói',
-            requirement: null,
           },
           {
             materialType: 'Giấy bìa carton phế liệu',
             purpose: 'Tái nghiền bột giấy làm tấm lót công nghiệp',
-            requirement: null,
           },
           {
             materialType: 'Dung môi sạch thu hồi / Rửa khuôn',
             purpose: 'Chưng cất phân đoạn, tẩy rửa thiết bị dập',
-            requirement: null,
           },
         ],
         barriers: {
