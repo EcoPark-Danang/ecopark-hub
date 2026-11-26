@@ -1,14 +1,19 @@
 import {
+  Body,
   Controller,
   Get,
   Inject,
   Param,
+  Patch,
+  Post,
   Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
+  ApiBody,
+  ApiCreatedResponse,
   ApiExtraModels,
   ApiOkResponse,
   ApiParam,
@@ -20,13 +25,17 @@ import {
 import type { Request } from 'express';
 
 import {
+  type CreateReportPeriodRequest,
   ERROR_CATALOG,
   REPORT_CYCLE_TYPES,
   REPORT_PERIOD_STATUS_VALUES,
   type ReportPeriodListQuery,
   type ReportPeriodStatsQuery,
+  type UpdateReportPeriodRequest,
+  createReportPeriodRequestSchema,
   reportPeriodListQuerySchema,
   reportPeriodStatsQuerySchema,
+  updateReportPeriodRequestSchema,
 } from '@ecopark-hub/api-contract';
 
 import type { UserRole } from '@generated/prisma/client.js';
@@ -41,10 +50,15 @@ import {
   ApiErrorResponse,
 } from '@shared/swagger/api-error-response.decorator.js';
 
-import { ReportPeriodsService } from './report-periods.service.js';
 import {
+  type ReportPeriodActor,
+  ReportPeriodsService,
+} from './report-periods.service.js';
+import {
+  CreateReportPeriodRequestDto,
   ReportPeriodResponseDto,
   ReportPeriodStatsResponseDto,
+  UpdateReportPeriodRequestDto,
 } from './report-periods.swagger.js';
 
 type AuthenticatedRequest = Request & {
@@ -163,6 +177,55 @@ export class ReportPeriodsController {
     return envelope(await this.periods.get(this.parsePeriodId(periodId), role));
   }
 
+  @Post()
+  @Roles('admin')
+  @ApiBody({ type: CreateReportPeriodRequestDto })
+  @ApiCreatedResponse({
+    schema: {
+      properties: { data: { $ref: getSchemaPath(ReportPeriodResponseDto) } },
+    },
+  })
+  @ApiErrorResponse({
+    status: 409,
+    code: ErrorCode.PERIOD_OVERLAP,
+    description: ERROR_CATALOG.PERIOD_OVERLAP.message,
+  })
+  async create(
+    @Req() request: AuthenticatedRequest,
+    @Body({ schema: createReportPeriodRequestSchema })
+    input: CreateReportPeriodRequest,
+  ) {
+    return envelope(
+      await this.periods.create(input, this.requireActor(request)),
+    );
+  }
+
+  @Patch(':periodId')
+  @Roles('admin')
+  @ApiParam({ name: 'periodId', type: Number })
+  @ApiBody({ type: UpdateReportPeriodRequestDto })
+  @ApiOkResponse({
+    schema: {
+      properties: { data: { $ref: getSchemaPath(ReportPeriodResponseDto) } },
+    },
+  })
+  @ApiErrorResponse({
+    status: 409,
+    code: ErrorCode.PERIOD_IN_USE,
+    description: `${ERROR_CATALOG.PERIOD_IN_USE.message} Also PERIOD_OVERLAP or PERIOD_ARCHIVED.`,
+  })
+  async update(
+    @Req() request: AuthenticatedRequest,
+    @Param('periodId') periodId: string,
+    @Body({ schema: updateReportPeriodRequestSchema })
+    input: UpdateReportPeriodRequest,
+  ) {
+    const actor = this.requireActor(request);
+    return envelope(
+      await this.periods.update(this.parsePeriodId(periodId), input, actor),
+    );
+  }
+
   // The contract maps malformed ids to NOT_FOUND rather than a validation error.
   private parsePeriodId(raw: string): number {
     const id = /^\d{1,10}$/.test(raw) ? Number(raw) : 0;
@@ -186,5 +249,17 @@ export class ReportPeriodsController {
       });
     }
     return role as UserRole;
+  }
+
+  private requireActor(request: AuthenticatedRequest): ReportPeriodActor {
+    const id = request.user?.sub;
+    if (!id) {
+      throw new AppError({
+        code: ErrorCode.UNAUTHORIZED,
+        message: ERROR_CATALOG.UNAUTHORIZED.message,
+        status: 401,
+      });
+    }
+    return { id, role: this.requireRole(request) };
   }
 }

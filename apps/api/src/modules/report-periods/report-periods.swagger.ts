@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 import {
   REPORT_CYCLE_TYPES,
@@ -50,4 +50,45 @@ export class ReportPeriodStatsResponseDto {
   @ApiProperty() configurationRequired!: number;
   @ApiProperty() archived!: number;
   @ApiProperty() closedThisYear!: number;
+}
+
+export class CreateReportPeriodRequestDto {
+  @ApiProperty({ example: 'Năm 2026 - Quý 1', minLength: 3, maxLength: 100 })
+  name!: string;
+  @ApiProperty({ enum: REPORT_CYCLE_TYPES }) cycleType!: string;
+  @ApiProperty({ format: 'date', example: '2026-01-01' }) startDate!: string;
+  @ApiProperty({
+    format: 'date',
+    example: '2026-03-31',
+    description: 'Must not be before startDate.',
+  })
+  endDate!: string;
+  @ApiPropertyOptional({
+    format: 'date',
+    example: '2026-04-15',
+    description:
+      'Last submission day in Asia/Ho_Chi_Minh; defaults to endDate and must not be before it.',
+  })
+  submissionDeadlineDate?: string;
+}
+
+export class UpdateReportPeriodRequestDto {
+  @ApiPropertyOptional({
+    example: 'Năm 2026 - Quý 1',
+    minLength: 3,
+    maxLength: 100,
+  })
+  name?: string;
+  @ApiPropertyOptional({
+    format: 'date',
+    description: 'Requires a period without reports.',
+  })
+  startDate?: string;
+  @ApiPropertyOptional({
+    format: 'date',
+    description:
+      'Requires a period without reports. A deadline equal to the old default moves with it.',
+  })
+  endDate?: string;
+  @ApiPropertyOptional({ format: 'date' }) submissionDeadlineDate?: string;
 }

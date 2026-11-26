@@ -15,7 +15,7 @@ import {
   vi,
 } from 'vitest';
 
-import type { Prisma } from '../src/generated/prisma/client.js';
+import { Prisma } from '../src/generated/prisma/client.js';
 import { AuditLogService } from '../src/infrastructure/audit/audit-log.service.js';
 import { LoggerModule } from '../src/infrastructure/logger/logger.module.js';
 import { EmailDeliveryService } from '../src/infrastructure/mail/email-delivery.service.js';
@@ -53,13 +53,18 @@ const record: ReportPeriodRecord = {
 };
 
 const prisma = {
+  $transaction: vi.fn(),
   user: { findFirst: vi.fn() },
+  reportCycleType: { findUnique: vi.fn() },
   reportPeriod: {
     findMany: vi.fn(),
     findUnique: vi.fn(),
     count: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
   },
 };
+const audit = { recordInTransaction: vi.fn() };
 const sessions = { verify: vi.fn() };
 
 class TestInfrastructure {}
@@ -69,7 +74,7 @@ const testInfrastructure: DynamicModule = {
   providers: [
     { provide: PrismaService, useValue: prisma },
     { provide: SESSION_VERIFIER, useValue: sessions },
-    { provide: AuditLogService, useValue: {} },
+    { provide: AuditLogService, useValue: audit },
     { provide: EmailDeliveryService, useValue: {} },
     { provide: MailTemplateService, useValue: {} },
   ],
@@ -453,5 +458,436 @@ describe('report-periods read endpoints', () => {
 
   it('rejects status on the stats endpoint', async () => {
     await get('/stats?status=open', 'viewer').expect(400);
+  });
+});
+
+describe('report-periods create and update endpoints', () => {
+  let app: INestApplication<App>;
+  let token: string;
+
+  const deadlineOf = (isoDate: string) =>
+    new Date(`${isoDate}T23:59:59.999+07:00`);
+  const quarterlyType = { id: 3, code: 'quarterly' };
+  const supplementaryType = { id: 7, code: 'supplementary' };
+
+  type Candidate = {
+    id: number;
+    name: string;
+    cycleTypeId: number;
+    startDate: Date;
+    endDate: Date;
+    archivedAt: Date | null;
+  };
+  const candidate = (overrides: Partial<Candidate>): Candidate => ({
+    id: 12,
+    name: 'Năm 2026 - Quý 1',
+    cycleTypeId: quarterlyType.id,
+    startDate: new Date('2026-01-01'),
+    endDate: new Date('2026-03-31'),
+    archivedAt: null,
+    ...overrides,
+  });
+
+  const stored = (overrides: Record<string, unknown> = {}) => ({
+    ...record,
+    id: 20,
+    cycleTypeId: quarterlyType.id,
+    cycleType: { code: 'quarterly' },
+    ...overrides,
+  });
+
+  const validCreate = {
+    name: 'Năm 2026 - Quý 2',
+    cycleType: 'quarterly',
+    startDate: '2026-04-01',
+    endDate: '2026-06-30',
+  };
+
+  beforeAll(async () => {
+    app = await NestFactory.create<INestApplication<App>>(testModule, {
+      logger: false,
+      abortOnError: false,
+    });
+    app.setGlobalPrefix('api');
+    await app.init();
+    token = new JwtService({
+      secret: signingSecret,
+      signOptions: { expiresIn: 900 },
+    }).sign({ sub: 42, sid: 9, role: 'admin', iat: now.getTime() / 1000 });
+  });
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.spyOn(Date, 'now').mockReturnValue(now.getTime());
+    prisma.$transaction.mockImplementation(
+      (run: (tx: typeof prisma) => unknown) => run(prisma),
+    );
+    prisma.reportCycleType.findUnique.mockImplementation(
+      ({ where }: { where: { code: string } }) =>
+        Promise.resolve(
+          where.code === 'supplementary' ? supplementaryType : quarterlyType,
+        ),
+    );
+    prisma.reportPeriod.findMany.mockResolvedValue([]);
+    prisma.reportPeriod.create.mockImplementation(
+      ({ data }: { data: Record<string, unknown> }) =>
+        Promise.resolve(stored({ ...data, id: 30 })),
+    );
+    prisma.reportPeriod.update.mockImplementation(
+      ({ data }: { data: Record<string, unknown> }) =>
+        Promise.resolve(stored(data)),
+    );
+    audit.recordInTransaction.mockResolvedValue(undefined);
+  });
+
+  afterAll(async () => {
+    vi.restoreAllMocks();
+    await app?.close();
+  });
+
+  function send(
+    method: 'post' | 'patch',
+    path: string,
+    body: object,
+    role = 'admin',
+  ) {
+    sessions.verify.mockResolvedValue({
+      id: 42,
+      role,
+      status: 'active',
+      businessId: null,
+    });
+    return request(app.getHttpServer())
+      [method](`/api/report-periods${path}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send(body);
+  }
+
+  describe('POST /api/report-periods', () => {
+    it('forbids non-admin roles', async () => {
+      await send('post', '', validCreate, 'officer').expect(403);
+      expect(prisma.reportPeriod.create).not.toHaveBeenCalled();
+    });
+
+    it('defaults the deadline to the end of endDate in Vietnam time', async () => {
+      const response = await send('post', '', validCreate).expect(201);
+      const args = prisma.reportPeriod.create.mock.calls[0]?.[0];
+      expect(args.data).toMatchObject({
+        name: 'Năm 2026 - Quý 2',
+        cycleTypeId: quarterlyType.id,
+        startDate: new Date('2026-04-01T00:00:00.000Z'),
+        endDate: new Date('2026-06-30T00:00:00.000Z'),
+        submissionDeadline: deadlineOf('2026-06-30'),
+      });
+      expect(response.body.data).toMatchObject({
+        id: 30,
+        cycleType: 'quarterly',
+        submissionDeadline: '2026-06-30T16:59:59.999Z',
+      });
+      expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+        isolationLevel: 'Serializable',
+      });
+    });
+
+    it('rejects a deadline before endDate on the submissionDeadlineDate path', async () => {
+      const response = await send('post', '', {
+        ...validCreate,
+        submissionDeadlineDate: '2026-06-29',
+      }).expect(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+      expect(response.body.error.details.issues).toContainEqual(
+        expect.objectContaining({ path: 'submissionDeadlineDate' }),
+      );
+      expect(prisma.reportPeriod.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects an overlapping range of the same recurring cycle', async () => {
+      prisma.reportPeriod.findMany.mockResolvedValue([
+        candidate({
+          id: 12,
+          name: 'Năm 2026 - Quý 2 cũ',
+          startDate: new Date('2026-03-01'),
+          endDate: new Date('2026-05-31'),
+        }),
+      ]);
+      const response = await send('post', '', validCreate).expect(409);
+      expect(response.body.error.code).toBe('PERIOD_OVERLAP');
+      expect(response.body.error.details.conflicts).toEqual([
+        { id: 12, name: 'Năm 2026 - Quý 2 cũ', reason: 'date_range' },
+      ]);
+      expect(prisma.reportPeriod.create).not.toHaveBeenCalled();
+      expect(audit.recordInTransaction).not.toHaveBeenCalled();
+    });
+
+    it('rejects the start date of an archived period of the same cycle', async () => {
+      prisma.reportPeriod.findMany.mockResolvedValue([
+        candidate({
+          id: 15,
+          name: 'Kỳ đã lưu trữ',
+          startDate: new Date('2026-04-01'),
+          endDate: new Date('2026-06-30'),
+          archivedAt: new Date('2026-05-01T00:00:00.000Z'),
+        }),
+      ]);
+      const response = await send('post', '', validCreate).expect(409);
+      expect(response.body.error.code).toBe('PERIOD_OVERLAP');
+      expect(response.body.error.details.conflicts[0]).toEqual({
+        id: 15,
+        name: 'Kỳ đã lưu trữ',
+        reason: 'start_date',
+      });
+      const where = prisma.reportPeriod.findMany.mock.calls[0]?.[0].where;
+      expect(where.OR).toContainEqual({
+        cycleTypeId: quarterlyType.id,
+        startDate: new Date('2026-04-01T00:00:00.000Z'),
+      });
+    });
+
+    it('ignores archived periods for the range and name rules', async () => {
+      prisma.reportPeriod.findMany.mockResolvedValue([
+        candidate({
+          id: 16,
+          name: 'Năm 2026 - Quý 2',
+          startDate: new Date('2026-03-01'),
+          endDate: new Date('2026-05-31'),
+          archivedAt: new Date('2026-05-01T00:00:00.000Z'),
+        }),
+      ]);
+      await send('post', '', validCreate).expect(201);
+    });
+
+    it('lets a supplementary period overlap recurring and supplementary periods', async () => {
+      prisma.reportPeriod.findMany.mockResolvedValue([
+        candidate({
+          id: 12,
+          name: 'Năm 2026 - Quý 2 khác',
+          startDate: new Date('2026-04-01'),
+          endDate: new Date('2026-06-30'),
+        }),
+        candidate({
+          id: 13,
+          name: 'Đợt bổ sung 1',
+          cycleTypeId: supplementaryType.id,
+          startDate: new Date('2026-04-10'),
+          endDate: new Date('2026-05-10'),
+        }),
+      ]);
+      await send('post', '', {
+        name: 'Đợt bổ sung 2',
+        cycleType: 'supplementary',
+        startDate: '2026-04-15',
+        endDate: '2026-05-15',
+      }).expect(201);
+      const where = prisma.reportPeriod.findMany.mock.calls[0]?.[0].where;
+      expect(where.OR).toHaveLength(2);
+    });
+
+    it('rejects a duplicate name ignoring case and surrounding spaces', async () => {
+      prisma.reportPeriod.findMany.mockResolvedValue([
+        candidate({
+          id: 12,
+          name: 'Năm 2026 - Quý 1',
+          cycleTypeId: 99,
+        }),
+      ]);
+      const response = await send('post', '', {
+        ...validCreate,
+        name: ' năm 2026 - quý 1 ',
+      }).expect(409);
+      expect(response.body.error.details.conflicts).toEqual([
+        { id: 12, name: 'Năm 2026 - Quý 1', reason: 'name' },
+      ]);
+      const where = prisma.reportPeriod.findMany.mock.calls[0]?.[0].where;
+      expect(where.OR).toContainEqual({
+        archivedAt: null,
+        name: { equals: 'năm 2026 - quý 1', mode: 'insensitive' },
+      });
+    });
+
+    it('reports one entry per period with start_date taking precedence', async () => {
+      prisma.reportPeriod.findMany.mockResolvedValue([
+        candidate({
+          id: 12,
+          name: 'Năm 2026 - Quý 2',
+          startDate: new Date('2026-04-01'),
+          endDate: new Date('2026-06-30'),
+        }),
+      ]);
+      const response = await send('post', '', validCreate).expect(409);
+      expect(response.body.error.details.conflicts).toEqual([
+        { id: 12, name: 'Năm 2026 - Quý 2', reason: 'start_date' },
+      ]);
+    });
+
+    it('maps a unique violation to PERIOD_OVERLAP', async () => {
+      prisma.reportPeriod.create.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+          code: 'P2002',
+          clientVersion: 'test',
+        }),
+      );
+      const response = await send('post', '', validCreate).expect(409);
+      expect(response.body.error.code).toBe('PERIOD_OVERLAP');
+    });
+
+    it('retries once on a serialization failure, then returns PERIOD_OVERLAP', async () => {
+      prisma.$transaction.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('Serialization failure', {
+          code: 'P2034',
+          clientVersion: 'test',
+        }),
+      );
+      const response = await send('post', '', validCreate).expect(409);
+      expect(response.body.error.code).toBe('PERIOD_OVERLAP');
+      expect(prisma.$transaction).toHaveBeenCalledTimes(2);
+    });
+
+    it('writes a report_period.created audit row in the transaction', async () => {
+      await send('post', '', {
+        ...validCreate,
+        submissionDeadlineDate: '2026-07-15',
+      }).expect(201);
+      expect(audit.recordInTransaction).toHaveBeenCalledWith(prisma, {
+        actorId: 42,
+        action: 'report_period.created',
+        entityType: 'report_period',
+        entityId: 30,
+        metadata: {
+          name: 'Năm 2026 - Quý 2',
+          cycleType: 'quarterly',
+          startDate: '2026-04-01',
+          endDate: '2026-06-30',
+          submissionDeadline: '2026-07-15T16:59:59.999Z',
+        },
+      });
+    });
+  });
+
+  describe('PATCH /api/report-periods/:periodId', () => {
+    const q1 = () =>
+      stored({
+        id: 20,
+        name: 'Năm 2026 - Quý 1',
+        startDate: new Date('2026-01-01'),
+        endDate: new Date('2026-03-31'),
+        submissionDeadline: deadlineOf('2026-03-31'),
+        _count: { reports: 0 },
+      });
+
+    it('forbids non-admin roles', async () => {
+      await send('patch', '/20', { name: 'Kỳ mới' }, 'data_entry').expect(403);
+    });
+
+    it('rejects an empty patch', async () => {
+      const response = await send('patch', '/20', {}).expect(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    });
+
+    it('rejects date changes on a period with reports', async () => {
+      prisma.reportPeriod.findUnique.mockResolvedValue({
+        ...q1(),
+        _count: { reports: 2 },
+      });
+      const response = await send('patch', '/20', {
+        startDate: '2026-01-02',
+      }).expect(409);
+      expect(response.body.error.code).toBe('PERIOD_IN_USE');
+      expect(prisma.reportPeriod.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects edits to an archived period', async () => {
+      prisma.reportPeriod.findUnique.mockResolvedValue({
+        ...q1(),
+        archivedAt: new Date('2026-05-01T00:00:00.000Z'),
+      });
+      const response = await send('patch', '/20', { name: 'Kỳ mới' }).expect(
+        409,
+      );
+      expect(response.body.error.code).toBe('PERIOD_ARCHIVED');
+      expect(prisma.reportPeriod.update).not.toHaveBeenCalled();
+    });
+
+    it('returns 404 for an unknown period', async () => {
+      prisma.reportPeriod.findUnique.mockResolvedValue(null);
+      await send('patch', '/999', { name: 'Kỳ mới' }).expect(404);
+    });
+
+    it('moves a default deadline with a new endDate and audits changed keys', async () => {
+      prisma.reportPeriod.findUnique.mockResolvedValue(q1());
+      const response = await send('patch', '/20', {
+        endDate: '2026-04-30',
+      }).expect(200);
+      const args = prisma.reportPeriod.update.mock.calls[0]?.[0];
+      expect(args.where).toEqual({ id: 20 });
+      expect(args.data).toEqual({
+        endDate: new Date('2026-04-30T00:00:00.000Z'),
+        submissionDeadline: deadlineOf('2026-04-30'),
+      });
+      expect(response.body.data).toMatchObject({
+        endDate: '2026-04-30',
+        submissionDeadline: '2026-04-30T16:59:59.999Z',
+      });
+      expect(audit.recordInTransaction).toHaveBeenCalledWith(prisma, {
+        actorId: 42,
+        action: 'report_period.updated',
+        entityType: 'report_period',
+        entityId: 20,
+        metadata: {
+          before: {
+            endDate: '2026-03-31',
+            submissionDeadline: '2026-03-31T16:59:59.999Z',
+          },
+          after: {
+            endDate: '2026-04-30',
+            submissionDeadline: '2026-04-30T16:59:59.999Z',
+          },
+        },
+      });
+      const where = prisma.reportPeriod.findMany.mock.calls[0]?.[0].where;
+      expect(where.id).toEqual({ not: 20 });
+    });
+
+    it('keeps a custom deadline and rejects it when it falls before the new endDate', async () => {
+      prisma.reportPeriod.findUnique.mockResolvedValue({
+        ...q1(),
+        submissionDeadline: deadlineOf('2026-04-15'),
+      });
+      const response = await send('patch', '/20', {
+        endDate: '2026-04-30',
+      }).expect(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+      expect(response.body.error.details.issues).toContainEqual(
+        expect.objectContaining({ path: 'submissionDeadlineDate' }),
+      );
+      expect(prisma.reportPeriod.update).not.toHaveBeenCalled();
+      expect(audit.recordInTransaction).not.toHaveBeenCalled();
+    });
+
+    it('rejects a renamed period that clashes with another name', async () => {
+      prisma.reportPeriod.findUnique.mockResolvedValue(q1());
+      prisma.reportPeriod.findMany.mockResolvedValue([
+        candidate({ id: 21, name: 'Năm 2026 - Quý 2', cycleTypeId: 99 }),
+      ]);
+      const response = await send('patch', '/20', {
+        name: 'NĂM 2026 - QUÝ 2',
+      }).expect(409);
+      expect(response.body.error.details.conflicts).toEqual([
+        { id: 21, name: 'Năm 2026 - Quý 2', reason: 'name' },
+      ]);
+    });
+
+    it('changes only the deadline on a period with reports', async () => {
+      prisma.reportPeriod.findUnique.mockResolvedValue({
+        ...q1(),
+        _count: { reports: 2 },
+      });
+      await send('patch', '/20', {
+        submissionDeadlineDate: '2026-04-10',
+      }).expect(200);
+      expect(prisma.reportPeriod.update.mock.calls[0]?.[0].data).toEqual({
+        submissionDeadline: deadlineOf('2026-04-10'),
+      });
+      expect(prisma.reportPeriod.findMany).not.toHaveBeenCalled();
+    });
   });
 });
