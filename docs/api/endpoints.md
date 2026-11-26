@@ -54,6 +54,7 @@ is active and not deleted.
 | Reports         | `GET /reports/setup`                              | Yes  | `business`, `data_entry`, `officer`                    |
 | Reports         | `POST /reports/drafts`                            | Yes  | `business`, `data_entry`, `officer`                    |
 | Reports         | `GET /reports/:reportId`                          | Yes  | `admin`, `data_entry`, `officer`, `viewer`, `business` |
+| Reports         | `GET /reports/review-queue`                       | Yes  | `admin`, `data_entry`, `officer`                       |
 | Reports         | `PATCH /reports/:reportId/steps/:stepKey`         | Yes  | `business`, `data_entry`, `officer`                    |
 | Reports         | `POST /reports/:reportId/steps/:stepKey/complete` | Yes  | `business`, `data_entry`, `officer`                    |
 | Reports         | `POST /reports/:reportId/submit`                  | Yes  | `business`, `data_entry`, `officer`                    |
@@ -124,6 +125,12 @@ must be `under_review`; rejection requires a non-empty comment. See
 [report-review-decision.md](report-review-decision.md) for the role matrix,
 concurrency behavior, and error contract.
 
+`GET /reports/review-queue` returns paginated `under_review` reports visible to
+the current reviewer. It uses the same data-entry self-submission exclusion as
+the review mutation. See
+[report-review-queue-contract.md](report-review-queue-contract.md) for query,
+response, and dashboard-preview behavior.
+
 `GET /businesses` supports lifecycle groups and detailed statuses for `status`:
 
 - Groups: `uninvited`, `pending` (`invited` + `expired`), `activated`
@@ -139,7 +146,7 @@ partition the base set: `total = uninvited + pending + activated + disabled`.
 
 ## Pagination
 
-`GET /businesses` and `GET /users` use offset pagination:
+`GET /businesses`, `GET /users`, and `GET /reports/review-queue` use offset pagination:
 
 ```text
 ?page=1&limit=20

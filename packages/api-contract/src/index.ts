@@ -72,3 +72,19 @@ export {
   type ReportStepStatus,
   type ReportSummary,
 } from './reports.js';
+export {
+  reportReviewQueueItemSchema,
+  reportReviewQueueListDataSchema,
+  reportReviewQueuePaginationSchema,
+  reportReviewQueuePersonSchema,
+  reportReviewQueueQuerySchema,
+  reportReviewQueueResponseSchema,
+} from './report-review-queue.js';
+export type {
+  ReportReviewQueueItem,
+  ReportReviewQueueListData,
+  ReportReviewQueuePagination,
+  ReportReviewQueuePerson,
+  ReportReviewQueueQuery,
+  ReportReviewQueueResponse,
+} from './report-review-queue.js';

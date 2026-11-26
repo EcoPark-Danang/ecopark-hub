@@ -1,8 +1,10 @@
 # Report review decision API
 
 This backend-only contract supports the reviewer decision after a report is
-submitted. There is no queue/list endpoint and no web implementation in this
-change; FE can call the stable detail mutation independently.
+submitted. Reviewer discovery is defined separately in
+[report-review-queue-contract.md](report-review-queue-contract.md). There is
+no web implementation in this change; FE can call the stable detail mutation
+independently.
 
 ## Endpoint
 
