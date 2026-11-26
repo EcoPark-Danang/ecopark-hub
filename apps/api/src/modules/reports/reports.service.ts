@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   ERROR_CATALOG,
   type ReportDetail,
+  type ReportHistoryQuery,
   type ReportReviewQueueQuery,
 } from '@ecopark-hub/api-contract';
 
@@ -57,6 +58,17 @@ function assertCanRead({ role }: ReportActor): void {
 
 function assertCanReadReviewQueue({ role }: ReportActor): void {
   if (role === 'admin' || role === 'officer' || role === 'data_entry') return;
+  throw new AppError({
+    code: ErrorCode.FORBIDDEN,
+    message: ERROR_CATALOG.FORBIDDEN.message,
+    status: ERROR_CATALOG.FORBIDDEN.status,
+  });
+}
+
+function assertCanReadCreatorHistory({ role }: ReportActor): void {
+  if (role === 'business' || role === 'data_entry' || role === 'officer') {
+    return;
+  }
   throw new AppError({
     code: ErrorCode.FORBIDDEN,
     message: ERROR_CATALOG.FORBIDDEN.message,
@@ -155,6 +167,23 @@ export class ReportsService {
         page: query.page,
         limit: query.limit,
       }),
+    };
+  }
+
+  async listHistory(query: ReportHistoryQuery, actor: ReportActor) {
+    assertCanReadCreatorHistory(actor);
+    if (actor.role === 'business' && query.businessId !== undefined) {
+      throw new AppError({
+        code: ErrorCode.FORBIDDEN,
+        message: ERROR_CATALOG.FORBIDDEN.message,
+        status: ERROR_CATALOG.FORBIDDEN.status,
+      });
+    }
+
+    const result = await this.repository.findHistoryPage(query, actor);
+    return {
+      data: { items: result.items, counts: result.counts },
+      pagination: buildOffsetPaginationMeta(result.total, query),
     };
   }
 

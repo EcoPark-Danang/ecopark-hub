@@ -9,7 +9,6 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 
 const listItem: ReportHistoryListItem = {
   id: 12,
-  reportCode: 'BC-2026-Q4-0012',
   business: { id: 14, name: 'Công ty TNHH Bao bì Thuận Phát' },
   period: { id: 5, name: 'Quý IV/2026' },
   submissionNumber: 2,

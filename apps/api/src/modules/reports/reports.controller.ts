@@ -30,6 +30,7 @@ import type { Request, Response } from 'express';
 
 import {
   ERROR_CATALOG,
+  REPORT_STATUS_VALUES,
   REPORT_STEP_KEYS,
   type ReportReviewQueueQuery,
   reportReviewQueueQuerySchema,
@@ -76,6 +77,10 @@ import {
   parseReportSubmitBody,
 } from './dto/report-submit.dto.js';
 import {
+  type ReportsHistoryQueryDto,
+  reportHistoryQuerySchema,
+} from './dto/reports-history-query.dto.js';
+import {
   type ReportsSetupQueryDto,
   reportsSetupQuerySchema,
 } from './dto/reports-setup-query.dto.js';
@@ -86,6 +91,7 @@ import {
   CreateReportDraftRequestDto,
   ReportDetailResponseDto,
   ReportDraftResponseDto,
+  ReportHistoryResponseDto,
   ReportReopenRequestDto,
   ReportReviewQueueResponseDto,
   ReportReviewRequestDto,
@@ -112,6 +118,7 @@ type Actor = { id: number; role: string };
   ReportReviewRequestDto,
   ReportSubmitRequestDto,
   ReportDraftResponseDto,
+  ReportHistoryResponseDto,
 )
 @ApiBearerAuth('accessToken')
 @ApiCommonErrorResponses()
@@ -156,12 +163,7 @@ export class ReportsController {
     default: 20,
   })
   @ApiQuery({ name: 'search', required: false, type: String })
-  @ApiQuery({
-    name: 'businessId',
-    required: false,
-    type: Number,
-    minimum: 1,
-  })
+  @ApiQuery({ name: 'businessId', required: false, type: Number, minimum: 1 })
   @ApiQuery({
     name: 'submittedFrom',
     required: false,
@@ -189,6 +191,37 @@ export class ReportsController {
       actor,
     );
     return envelope(data, { pagination });
+  }
+
+  @Get('history')
+  @Roles('business', 'data_entry', 'officer')
+  @ApiQuery({ name: 'page', required: false, type: Number, minimum: 1 })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    minimum: 1,
+    maximum: 100,
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    enum: [...REPORT_STATUS_VALUES],
+  })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ name: 'hasNewComments', required: false, type: Boolean })
+  @ApiQuery({ name: 'businessId', required: false, type: Number, minimum: 1 })
+  @ApiOkResponse({
+    description: 'Creator-scoped report history.',
+    type: ReportHistoryResponseDto,
+  })
+  async listHistory(
+    @Req() request: AuthenticatedRequest,
+    @Query({ schema: reportHistoryQuerySchema }) query: ReportsHistoryQueryDto,
+  ) {
+    const actor = this.requireActor(request);
+    const result = await this.reports.listHistory(query, actor);
+    return envelope(result.data, { pagination: result.pagination });
   }
 
   // Keep below the static GET routes, otherwise it captures `/reports/setup`.

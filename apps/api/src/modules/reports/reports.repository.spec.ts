@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ReportReviewQueueQuery } from '@ecopark-hub/api-contract';
+import type { ReportHistoryQuery } from '@ecopark-hub/api-contract';
 
 import { Prisma } from '@generated/prisma/client.js';
 import { AuditLogService } from '@infrastructure/audit/audit-log.service.js';
@@ -44,6 +45,125 @@ describe('ReportsRepository draft identity collision', () => {
         where: { businessId_periodId: { businessId: 101, periodId: 202 } },
       }),
     );
+  });
+});
+
+describe('ReportsRepository report history', () => {
+  const query = {
+    page: 1,
+    limit: 20,
+  } satisfies ReportHistoryQuery;
+
+  it('returns only reports created by the current actor and maps list fields', async () => {
+    const createdAt = new Date('2026-10-01T00:00:00.000Z');
+    const report = {
+      id: 12,
+      status: 'draft',
+      submittedAt: null,
+      updatedAt: createdAt,
+      reviewedAt: null,
+      reviewNote: null,
+      business: { id: 14, name: 'Công ty A' },
+      period: {
+        id: 5,
+        name: 'Quý IV/2026',
+      },
+      submittedBy: null,
+      reviewedBy: null,
+    };
+    const prisma = {
+      auditLog: {
+        findMany: vi
+          .fn()
+          .mockResolvedValue([
+            { entityId: 12, actor: { id: 42, fullName: 'Người tạo' } },
+          ]),
+      },
+      report: {
+        findMany: vi.fn().mockResolvedValue([report]),
+        count: vi.fn().mockResolvedValue(1),
+        groupBy: vi
+          .fn()
+          .mockResolvedValue([{ status: 'draft', _count: { _all: 1 } }]),
+      },
+      reportStatusHistory: {
+        groupBy: vi
+          .fn()
+          .mockResolvedValue([{ reportId: 12, _count: { _all: 2 } }]),
+      },
+    };
+    const repository = new ReportsRepository(
+      prisma as unknown as PrismaService,
+      new AuditLogService(prisma as unknown as PrismaService),
+    );
+
+    await expect(
+      repository.findHistoryPage(query, { id: 42, role: 'business' }),
+    ).resolves.toEqual({
+      items: [
+        {
+          id: 12,
+          business: { id: 14, name: 'Công ty A' },
+          period: { id: 5, name: 'Quý IV/2026' },
+          submissionNumber: 2,
+          createdBy: { id: 42, fullName: 'Người tạo' },
+          submittedAt: null,
+          status: 'draft',
+          review: null,
+          newCommentCount: 0,
+        },
+      ],
+      total: 1,
+      counts: {
+        all: 1,
+        draft: 1,
+        under_review: 0,
+        approved: 0,
+        rejected: 0,
+        overdue: 0,
+      },
+    });
+
+    expect(prisma.auditLog.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          actorId: 42,
+          action: 'report.created',
+          entityType: 'report',
+        },
+      }),
+    );
+  });
+
+  it('returns an empty result while comment records are not supported', async () => {
+    const prisma = {
+      auditLog: { findMany: vi.fn() },
+      report: { findMany: vi.fn(), count: vi.fn(), groupBy: vi.fn() },
+      reportStatusHistory: { groupBy: vi.fn() },
+    };
+    const repository = new ReportsRepository(
+      prisma as unknown as PrismaService,
+      new AuditLogService(prisma as unknown as PrismaService),
+    );
+
+    await expect(
+      repository.findHistoryPage(
+        { ...query, hasNewComments: true },
+        { id: 42, role: 'officer' },
+      ),
+    ).resolves.toEqual({
+      items: [],
+      total: 0,
+      counts: {
+        all: 0,
+        draft: 0,
+        under_review: 0,
+        approved: 0,
+        rejected: 0,
+        overdue: 0,
+      },
+    });
+    expect(prisma.auditLog.findMany).not.toHaveBeenCalled();
   });
 });
 
