@@ -76,6 +76,15 @@ export const reportPeriodSchema = z.strictObject({
 
 export type ReportPeriod = z.infer<typeof reportPeriodSchema>;
 
+export const reportCycleTypeOptionSchema = z.strictObject({
+  id: z.number().int().positive(),
+  code: reportCycleTypeSchema,
+  name: z.string().min(1),
+  monthCount: z.number().int().positive().nullable(),
+});
+
+export type ReportCycleTypeOption = z.infer<typeof reportCycleTypeOptionSchema>;
+
 export const reportPeriodListQuerySchema = z.strictObject({
   page: queryIntegerSchema(1).default(1),
   limit: queryIntegerSchema(1, 100).default(20),

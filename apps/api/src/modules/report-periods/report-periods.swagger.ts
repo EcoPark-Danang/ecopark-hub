@@ -44,6 +44,14 @@ export class ReportPeriodResponseDto {
   @ApiProperty() updatedAt!: string;
 }
 
+export class ReportCycleTypeOptionResponseDto {
+  @ApiProperty({ example: 4 }) id!: number;
+  @ApiProperty({ enum: REPORT_CYCLE_TYPES }) code!: string;
+  @ApiProperty({ example: '6 tháng/lần' }) name!: string;
+  @ApiProperty({ type: Number, nullable: true, example: 6 })
+  monthCount!: number | null;
+}
+
 export class ReportPeriodStatsResponseDto {
   @ApiProperty() open!: number;
   @ApiProperty() upcoming!: number;

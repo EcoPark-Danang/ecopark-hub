@@ -6,6 +6,7 @@ import {
   ERROR_CATALOG,
   type GenerateReportPeriodsRequest,
   type GenerateReportPeriodsResponse,
+  type ReportCycleTypeOption,
   type ReportPeriod,
   type ReportPeriodListQuery,
   type ReportPeriodStats,
@@ -22,6 +23,7 @@ import {
   endOfVnDay,
   parseIsoDate,
   toDbCycleCode,
+  toPublicCycleCode,
 } from '@shared/report-periods/period-rules.js';
 
 import { ReportPeriodsMapper } from './report-periods.mapper.js';
@@ -56,6 +58,16 @@ export class ReportPeriodsService {
       items: items.map((item) => this.mapper.toPeriod(item, now, actorRole)),
       pagination: buildOffsetPaginationMeta(total, query),
     };
+  }
+
+  async listCycleTypes(): Promise<ReportCycleTypeOption[]> {
+    const rows = await this.repository.listCycleTypes();
+    return rows.map((row) => ({
+      id: row.id,
+      code: toPublicCycleCode(row.code),
+      name: row.name,
+      monthCount: row.monthCount,
+    }));
   }
 
   stats(query: ReportPeriodStatsQuery): Promise<ReportPeriodStats> {

@@ -912,6 +912,13 @@ export class ReportPeriodsRepository {
     return { items, total };
   }
 
+  listCycleTypes() {
+    return this.prisma.reportCycleType.findMany({
+      orderBy: [{ monthCount: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }],
+      select: { id: true, code: true, name: true, monthCount: true },
+    });
+  }
+
   async stats(
     filter: ReportPeriodFilter,
     now: Date,

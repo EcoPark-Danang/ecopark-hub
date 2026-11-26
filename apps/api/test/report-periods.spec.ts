@@ -336,12 +336,15 @@ describe('report-periods read endpoints', () => {
     await get('').expect(401);
   });
 
-  it.each(['', '/stats', '/12'])('forbids business on GET %s', async (path) => {
-    await get(path, 'business').expect(403);
-    expect(prisma.reportPeriod.findMany).not.toHaveBeenCalled();
-    expect(prisma.reportPeriod.count).not.toHaveBeenCalled();
-    expect(prisma.reportPeriod.findUnique).not.toHaveBeenCalled();
-  });
+  it.each(['', '/stats', '/12', '/cycle-types'])(
+    'forbids business on GET %s',
+    async (path) => {
+      await get(path, 'business').expect(403);
+      expect(prisma.reportPeriod.findMany).not.toHaveBeenCalled();
+      expect(prisma.reportPeriod.count).not.toHaveBeenCalled();
+      expect(prisma.reportPeriod.findUnique).not.toHaveBeenCalled();
+    },
+  );
 
   it('lists non-archived periods with default pagination for a viewer', async () => {
     const response = await get('', 'viewer').expect(200);
@@ -464,6 +467,34 @@ describe('report-periods read endpoints', () => {
       expect(args.where.cycleType).toEqual({ code: 'monthly' });
     }
   });
+
+  it.each(['admin', 'officer', 'data_entry', 'viewer'])(
+    'lists cycle types for %s with public codes, ordered by month count then id',
+    async (role) => {
+      prisma.reportCycleType.findMany.mockResolvedValue([
+        { id: 1, code: 'monthly', name: 'Hàng tháng', monthCount: 1 },
+        { id: 4, code: 'semi_annual', name: '6 tháng/lần', monthCount: 6 },
+        { id: 7, code: 'supplementary', name: 'Bổ sung', monthCount: null },
+      ]);
+
+      const response = await get('/cycle-types', role).expect(200);
+
+      expect(response.body.data).toEqual([
+        { id: 1, code: 'monthly', name: 'Hàng tháng', monthCount: 1 },
+        { id: 4, code: 'biannual', name: '6 tháng/lần', monthCount: 6 },
+        { id: 7, code: 'supplementary', name: 'Bổ sung', monthCount: null },
+      ]);
+      expect(prisma.reportCycleType.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderBy: [
+            { monthCount: { sort: 'asc', nulls: 'last' } },
+            { id: 'asc' },
+          ],
+        }),
+      );
+      expect(prisma.reportPeriod.findUnique).not.toHaveBeenCalled();
+    },
+  );
 
   it('rejects status on the stats endpoint', async () => {
     await get('/stats?status=open', 'viewer').expect(400);
