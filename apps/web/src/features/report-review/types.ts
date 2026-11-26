@@ -124,21 +124,11 @@ export type ReviewWastewaterParameter = {
   effluent: number | null;
 };
 
-export type ReviewMonitoringFile = {
-  id: number;
-  fileName: string;
-  sizeBytes: number | null;
-  /** Download/preview URL; not in the step 3 contract yet. */
-  url: string | null;
-};
-
 /**
  * Step 3 view model, following
  * `docs/api/contracts/report-step-3-wastewater-reuse.md`.
  */
 export type ReviewStep3WastewaterReuseData = {
-  /** Reviewer-only label, e.g. `Q4/2026`. */
-  monitoringPeriodLabel: string | null;
   wastewater: {
     flowM3PerDay: number | null;
     /** Free text with unit, e.g. `12,800 VNĐ/m³` (contract Q3). */
@@ -151,12 +141,12 @@ export type ReviewStep3WastewaterReuseData = {
     systems: { name: string; capacityM3PerDay: number | null }[];
   };
   pollutants: ReviewWastewaterParameter[];
-  monitoringFiles: ReviewMonitoringFile[];
   reuse: {
     desiredVolumeM3PerDay: number | null;
     purposes: ReviewWaterReusePurpose[];
     purposeOther: string | null;
-    qualityTypes: ReviewWaterQualityType[];
+    /** Single choice, like the report form radio group. */
+    qualityType: ReviewWaterQualityType | null;
     quality: {
       pollutantParameters: string | null;
       industryStandard: string | null;

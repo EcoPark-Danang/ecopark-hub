@@ -127,7 +127,6 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
       },
       // Figma node 183:2052.
       'wastewater-reuse': {
-        monitoringPeriodLabel: 'Q4/2026',
         wastewater: {
           flowM3PerDay: 280,
           operatingCost: '12,800 VNĐ/m³',
@@ -192,19 +191,11 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
             effluent: 3.1,
           },
         ],
-        monitoringFiles: [
-          {
-            id: 901,
-            fileName: 'KQ_QuanTrac_Q4_2026.pdf',
-            sizeBytes: 3355443,
-            url: null,
-          },
-        ],
         reuse: {
           desiredVolumeM3PerDay: 180,
           purposes: ['floor_cleaning', 'cooling_tower', 'landscaping'],
           purposeOther: null,
-          qualityTypes: ['pollutant_parameters'],
+          qualityType: 'pollutant_parameters',
           quality: {
             pollutantParameters:
               'TSS ≤ 10 mg/L, BOD₅ ≤ 15 mg/L, COD ≤ 30 mg/L, pH 6.5 – 8.5, không mùi hóa chất (đáp ứng tương đương QCVN 40:2011/BTNMT Cột A)',
