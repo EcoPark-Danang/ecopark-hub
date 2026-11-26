@@ -47,12 +47,15 @@ export function ReportReviewFooter({
   stepIndex,
   visitedCount,
   noteCount,
+  canConclude = true,
   onOpenConclusion,
 }: {
   reportId: number;
   stepIndex: number;
   visitedCount: number;
   noteCount: number;
+  /** False for an already reviewed report, which is read-only. */
+  canConclude?: boolean;
   onOpenConclusion: () => void;
 }) {
   const total = REVIEW_STEPS.length;
@@ -98,14 +101,20 @@ export function ReportReviewFooter({
             />
           </div>
         </div>
-        <Button
-          className="h-8 shrink-0 gap-1.5 rounded-[4px] bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 has-[>svg]:px-4 [&_svg]:size-3.5"
-          onClick={onOpenConclusion}
-          type="button"
-        >
-          Kết luận thẩm định
-          <ChevronRight aria-hidden="true" />
-        </Button>
+        {canConclude ? (
+          <Button
+            className="h-8 shrink-0 gap-1.5 rounded-[4px] bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 has-[>svg]:px-4 [&_svg]:size-3.5"
+            onClick={onOpenConclusion}
+            type="button"
+          >
+            Kết luận thẩm định
+            <ChevronRight aria-hidden="true" />
+          </Button>
+        ) : (
+          <p className="shrink-0 text-xs font-medium leading-4 text-slate-500">
+            Báo cáo đã được thẩm định
+          </p>
+        )}
       </div>
     </footer>
   );

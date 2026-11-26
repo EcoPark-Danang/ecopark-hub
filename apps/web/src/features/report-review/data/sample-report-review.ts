@@ -7,6 +7,8 @@ import type { ReportReviewDetail } from '../types';
 export function createSampleReportReview(reportId: number): ReportReviewDetail {
   return {
     id: reportId,
+    status: 'under_review',
+    version: 1,
     statusLabel: 'Chờ thẩm định',
     periodLabel: 'Đợt định kỳ Q4/2026',
     businessName: 'Công ty Cổ phần Thép Dana-Ý',

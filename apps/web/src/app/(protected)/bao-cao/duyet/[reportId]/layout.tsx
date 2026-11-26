@@ -7,6 +7,8 @@ import { SessionUnavailable } from '@/components/shared/SessionUnavailable';
 import {
   ReportReviewShell,
   ReportReviewSkeleton,
+  ReportReviewUnavailable,
+  getReviewAccess,
 } from '@/features/report-review';
 import { getReportReview } from '@/features/report-review/server';
 
@@ -32,6 +34,10 @@ export default function ReportReviewLayout({
         }
 
         const { detail } = result;
+
+        if (getReviewAccess(detail.status) === 'not_submitted') {
+          return <ReportReviewUnavailable statusLabel={detail.statusLabel} />;
+        }
 
         return (
           <ReportReviewShell detail={detail}>{children}</ReportReviewShell>

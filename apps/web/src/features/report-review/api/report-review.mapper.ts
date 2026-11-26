@@ -70,6 +70,8 @@ export function toReportReviewDetail(
 
   return {
     id: response.id,
+    status: response.status,
+    version: response.version,
     statusLabel: STATUS_LABELS[response.status],
     periodLabel: response.periodSnapshot?.name ?? '',
     businessName: step1.business.name,

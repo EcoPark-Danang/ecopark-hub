@@ -23,6 +23,7 @@ function response(
   return {
     id: 148,
     status: 'under_review',
+    version: 3,
     progress,
     businessSnapshot: {
       name: 'Công ty Thép',

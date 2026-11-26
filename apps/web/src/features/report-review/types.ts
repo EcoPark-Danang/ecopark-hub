@@ -1,4 +1,4 @@
-import type { ReportStepKey } from '@ecopark-hub/api-contract';
+import type { ReportStatus, ReportStepKey } from '@ecopark-hub/api-contract';
 
 export type ReviewStepNote = {
   id: string;
@@ -289,6 +289,9 @@ export type ReviewStep6EmissionsData = {
 
 export type ReportReviewDetail = {
   id: number;
+  status: ReportStatus;
+  /** Sent as `If-Match` with the review decision. */
+  version: number;
   statusLabel: string;
   periodLabel: string;
   businessName: string;

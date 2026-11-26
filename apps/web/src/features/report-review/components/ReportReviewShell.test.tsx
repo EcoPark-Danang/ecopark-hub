@@ -256,7 +256,7 @@ describe('ReportReviewShell', () => {
     });
   });
 
-  describe('step content', () => {
+  describe('report status', () => {
     it('renders step content from the loaded detail', () => {
       render(
         <ReportReviewShell detail={createSampleReportReview(148)}>
@@ -265,6 +265,32 @@ describe('ReportReviewShell', () => {
       );
 
       expect(screen.getAllByText('Nguyễn Văn An').length).toBeGreaterThan(0);
+    });
+
+    it('shows a reviewed report read-only', () => {
+      render(
+        <ReportReviewShell
+          detail={{ ...createSampleReportReview(148), status: 'approved' }}
+        >
+          <p>Nội dung bước</p>
+        </ReportReviewShell>,
+      );
+
+      expect(
+        screen.queryByRole('button', { name: 'Kết luận thẩm định' }),
+      ).toBeNull();
+      expect(screen.getByText('Báo cáo đã được thẩm định')).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          'Đề nghị bổ sung hoá đơn điện mặt trời để đối chiếu 12.000 kWh.',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Xóa ghi chú/ })).toBeNull();
+      expect(
+        screen.queryByRole('textbox', {
+          name: 'Nội dung ghi chú cho bước này',
+        }),
+      ).toBeNull();
     });
   });
 });

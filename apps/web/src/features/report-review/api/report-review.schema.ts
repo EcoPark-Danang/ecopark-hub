@@ -20,6 +20,7 @@ function stepRecord<T extends z.ZodType>(item: T) {
 export const reportReviewResponseSchema = z.object({
   id: z.number().int().positive(),
   status: reportStatusSchema,
+  version: z.number().int().positive(),
   progress: stepRecord(
     z.object({
       status: reportStepStatusSchema,

@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 
 import type { ReportStepKey } from '@ecopark-hub/api-contract';
 
+import { getReviewAccess } from '../config/review-access';
 import { REVIEW_STEPS, findReviewStepBySegment } from '../config/review-steps';
 import type {
   ReportReviewDetail,
@@ -67,6 +68,7 @@ export function ReportReviewShell({
     setVisitedSteps((previous) => new Set(previous).add(currentStep.key));
   }
 
+  const canReview = getReviewAccess(detail.status) === 'review';
   const noteSummary = countNotes(notes);
   const currentNotes = currentStep ? (notes[currentStep.key] ?? []) : [];
   const stepUpdatedAt = currentStep
@@ -156,6 +158,7 @@ export function ReportReviewShell({
                 notes={currentNotes}
                 onAdd={addNote}
                 onRemove={removeNote}
+                readOnly={!canReview}
               />
             </article>
           ) : (
@@ -164,22 +167,25 @@ export function ReportReviewShell({
         </div>
 
         <ReportReviewFooter
+          canConclude={canReview}
           noteCount={noteSummary.total}
           onOpenConclusion={() => setConclusionOpen(true)}
           reportId={detail.id}
           stepIndex={stepIndex}
           visitedCount={visitedSteps.size}
         />
-        <ReviewConclusionDrawer
-          noteCounts={noteSummary.counts}
-          initialComment={detail.reviewComment}
-          notes={notes}
-          onOpenChange={setConclusionOpen}
-          onSaveDraft={saveConclusionDraft}
-          onSubmit={submitConclusion}
-          open={conclusionOpen}
-          reportId={detail.id}
-        />
+        {canReview ? (
+          <ReviewConclusionDrawer
+            noteCounts={noteSummary.counts}
+            initialComment={detail.reviewComment}
+            notes={notes}
+            onOpenChange={setConclusionOpen}
+            onSaveDraft={saveConclusionDraft}
+            onSubmit={submitConclusion}
+            open={conclusionOpen}
+            reportId={detail.id}
+          />
+        ) : null}
       </div>
     </ReportReviewProvider>
   );
