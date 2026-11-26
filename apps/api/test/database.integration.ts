@@ -61,7 +61,16 @@ describe('API database readiness and seed', () => {
       }),
     ]);
 
-    expect(cycleTypes).toBe(5);
+    expect(cycleTypes).toBe(7);
+    const cycleRows = await prisma.reportCycleType.findMany({
+      select: { code: true, monthCount: true },
+    });
+    expect(cycleRows).toEqual(
+      expect.arrayContaining([
+        { code: 'bimonthly', monthCount: 2 },
+        { code: 'supplementary', monthCount: null },
+      ]),
+    );
     expect(zones).toBe(2);
     expect(options).toBeGreaterThan(0);
     expect(seedAdmins).toBe(1);

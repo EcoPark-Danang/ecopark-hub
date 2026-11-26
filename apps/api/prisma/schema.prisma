@@ -59,10 +59,12 @@ enum ReportStatus {
 
 enum ReportCycleCode {
   monthly
+  bimonthly
   quarterly
   every_4_months
   semi_annual
   annual
+  supplementary
 
   @@map("report_cycle_code")
 }
@@ -273,7 +275,7 @@ model ReportCycleType {
   id         Int             @id @default(autoincrement())
   code       ReportCycleCode @unique
   name       String          @db.VarChar(100)
-  monthCount Int             @map("month_count") @db.SmallInt
+  monthCount Int?            @map("month_count") @db.SmallInt
   createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt  DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 
