@@ -656,32 +656,33 @@ export class ReportPeriodsRepository {
     );
   }
 
+  /**
+   * Archives with a conditional `updateMany` so two concurrent archives cannot
+   * both succeed: the row lock makes the second see `archivedAt` set and
+   * update nothing, leaving exactly one audit row.
+   */
   async archiveWithAudit(
     id: number,
     actorId: number,
     reason?: string,
   ): Promise<ReportPeriodRecord> {
     return this.prisma.$transaction(async (tx) => {
-      const current = await tx.reportPeriod.findUnique({
-        where: { id },
-        select: { archivedAt: true },
+      const { count } = await tx.reportPeriod.updateMany({
+        where: { id, archivedAt: null },
+        data: { archivedAt: new Date(Date.now()), archivedById: actorId },
       });
-      if (!current) throw notFoundError();
-      if (current.archivedAt !== null) {
+      if (count === 0) {
+        const existing = await tx.reportPeriod.findUnique({
+          where: { id },
+          select: { id: true },
+        });
+        if (!existing) throw notFoundError();
         throw new AppError({
           code: ErrorCode.PERIOD_ARCHIVED,
           message: ERROR_CATALOG.PERIOD_ARCHIVED.message,
           status: 409,
         });
       }
-      const period = await tx.reportPeriod.update({
-        where: { id },
-        data: {
-          archivedAt: new Date(Date.now()),
-          archivedBy: { connect: { id: actorId } },
-        },
-        include: REPORT_PERIOD_INCLUDE,
-      });
       await this.audit.recordInTransaction(tx, {
         actorId,
         action: 'report_period.archived',
@@ -689,6 +690,11 @@ export class ReportPeriodsRepository {
         entityId: id,
         metadata: { reason: reason ?? null },
       });
+      const period = await tx.reportPeriod.findUnique({
+        where: { id },
+        include: REPORT_PERIOD_INCLUDE,
+      });
+      if (!period) throw notFoundError();
       return period;
     });
   }
@@ -747,9 +753,12 @@ export class ReportPeriodsRepository {
 
   /**
    * Hard-deletes a period without reports. A report inserted after the count
-   * fails the foreign key (P2003) and is reported as PERIOD_IN_USE too.
+   * makes the period delete fail its foreign key (P2003), which is reported
+   * as PERIOD_IN_USE too; only that call is mapped, so a foreign key failure
+   * from the audit insert surfaces unchanged.
    */
   async deleteWithAudit(id: number, actorId: number): Promise<void> {
+    let reportInsertedConcurrently = false;
     try {
       await this.prisma.$transaction(async (tx) => {
         const current = await tx.reportPeriod.findUnique({
@@ -760,7 +769,14 @@ export class ReportPeriodsRepository {
         if (current._count.reports > 0) {
           throw inUseError(current._count.reports);
         }
-        await tx.reportPeriod.delete({ where: { id } });
+        try {
+          await tx.reportPeriod.delete({ where: { id } });
+        } catch (error) {
+          reportInsertedConcurrently =
+            error instanceof Prisma.PrismaClientKnownRequestError &&
+            error.code === 'P2003';
+          throw error;
+        }
         await this.audit.recordInTransaction(tx, {
           actorId,
           action: 'report_period.deleted',
@@ -773,10 +789,7 @@ export class ReportPeriodsRepository {
         });
       });
     } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2003'
-      ) {
+      if (reportInsertedConcurrently) {
         const latest = await this.findById(id);
         throw inUseError(Math.max(latest?._count.reports ?? 0, 1));
       }

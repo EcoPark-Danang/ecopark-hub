@@ -1734,6 +1734,80 @@ describe('API database readiness and seed', () => {
       }
     });
 
+    it('lets only one of two concurrent archives succeed', async () => {
+      const database = prisma();
+      const quarterly = await cycleId('quarterly');
+      await removePeriodsInYears([2093]);
+
+      try {
+        const period = await database.reportPeriod.create({
+          data: {
+            name: 'Năm 2093 - Quý 1',
+            cycleTypeId: quarterly,
+            startDate: day('2093-01-01'),
+            endDate: day('2093-03-31'),
+            submissionDeadline: endOfDay('2093-03-31'),
+          },
+        });
+        const repository = app.get(ReportPeriodsRepository);
+
+        const results = await Promise.allSettled([
+          repository.archiveWithAudit(period.id, 1, 'first'),
+          repository.archiveWithAudit(period.id, 1, 'second'),
+        ]);
+
+        expect(
+          results.filter((result) => result.status === 'fulfilled'),
+        ).toHaveLength(1);
+        const rejected = results.find((result) => result.status === 'rejected');
+        expect(rejected?.reason).toMatchObject({ code: 'PERIOD_ARCHIVED' });
+        await expect(
+          database.auditLog.count({
+            where: {
+              entityType: 'report_period',
+              entityId: period.id,
+              action: 'report_period.archived',
+            },
+          }),
+        ).resolves.toBe(1);
+        await expect(
+          repository.archiveWithAudit(period.id + 1_000_000, 1),
+        ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      } finally {
+        await removePeriodsInYears([2093]);
+      }
+    });
+
+    it('does not report an audit foreign key failure on delete as PERIOD_IN_USE', async () => {
+      const database = prisma();
+      const quarterly = await cycleId('quarterly');
+      await removePeriodsInYears([2092]);
+
+      try {
+        const period = await database.reportPeriod.create({
+          data: {
+            name: 'Năm 2092 - Quý 1',
+            cycleTypeId: quarterly,
+            startDate: day('2092-01-01'),
+            endDate: day('2092-03-31'),
+            submissionDeadline: endOfDay('2092-03-31'),
+          },
+        });
+
+        // A missing actor fails the audit_logs actor foreign key (P2003).
+        const error: unknown = await app
+          .get(ReportPeriodsRepository)
+          .deleteWithAudit(period.id, 2_000_000_000)
+          .catch((caught: unknown) => caught);
+        expect(error).toMatchObject({ code: 'P2003' });
+        await expect(
+          database.reportPeriod.count({ where: { id: period.id } }),
+        ).resolves.toBe(1);
+      } finally {
+        await removePeriodsInYears([2092]);
+      }
+    });
+
     it('refuses to delete a period that has a report', async () => {
       const database = prisma();
       const quarterly = await cycleId('quarterly');
