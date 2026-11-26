@@ -72,3 +72,21 @@ export {
   type ReportStepStatus,
   type ReportSummary,
 } from './reports.js';
+export {
+  reportHistoryCountsSchema,
+  reportHistoryListDataSchema,
+  reportHistoryListItemSchema,
+  reportHistoryListResponseSchema,
+  reportHistoryPaginationSchema,
+  reportHistoryPersonSchema,
+  reportHistoryQuerySchema,
+} from './report-history.js';
+export type {
+  ReportHistoryCounts,
+  ReportHistoryListData,
+  ReportHistoryListItem,
+  ReportHistoryListResponse,
+  ReportHistoryPagination,
+  ReportHistoryPerson,
+  ReportHistoryQuery,
+} from './report-history.js';
