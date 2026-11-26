@@ -33,3 +33,16 @@ export type ReportingPeriodSummary = {
   averageIntakeDays: number;
   completedThisYear: number;
 };
+
+// Contract types. The legacy `Reporting*` types above remain only until the
+// UI components migrate to these (removed in a follow-up task).
+export type {
+  CreateReportPeriodRequest,
+  GenerateReportPeriodsRequest,
+  GenerateReportPeriodsResponse,
+  ReportCycleType,
+  ReportPeriod,
+  ReportPeriodStats,
+  ReportPeriodStatus,
+  UpdateReportPeriodRequest,
+} from '@ecopark-hub/api-contract';

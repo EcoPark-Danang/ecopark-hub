@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { ApiError } from './errors';
-import { serverFetch, serverFetchPaginated } from './server';
+import {
+  serverFetch,
+  serverFetchPaginated,
+  serverFetchWithStatus,
+} from './server';
 
 const userSchema = z.object({ id: z.number(), email: z.email() });
 const usersListSchema = z.object({
@@ -187,5 +191,28 @@ describe('serverFetch', () => {
       status: 502,
       code: 'INVALID_RESPONSE',
     });
+  });
+});
+
+describe('serverFetchWithStatus', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it('returns validated data together with the upstream status', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ data: { id: 1, email: 'a@b.co' } }), {
+          status: 201,
+        }),
+      ),
+    );
+    vi.stubEnv('API_INTERNAL_URL', 'http://localhost:3000/api');
+
+    await expect(
+      serverFetchWithStatus('/x', { method: 'POST', schema: userSchema }),
+    ).resolves.toEqual({ data: { id: 1, email: 'a@b.co' }, status: 201 });
   });
 });
