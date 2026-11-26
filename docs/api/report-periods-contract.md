@@ -239,6 +239,7 @@ editable until its deadline.
 ```text
 GET    /api/report-periods
 GET    /api/report-periods/stats
+GET    /api/report-periods/cycle-types
 GET    /api/report-periods/:periodId
 POST   /api/report-periods
 POST   /api/report-periods/generate
@@ -252,6 +253,7 @@ DELETE /api/report-periods/:periodId
 | -------- | ----------------------------------------- | ----------------------------------------------- | ------------------------------------------ |
 | `GET`    | `/api/report-periods`                     | Paginated, filterable list.                     | `admin`, `officer`, `data_entry`, `viewer` |
 | `GET`    | `/api/report-periods/stats`               | Counts for the KPI cards.                       | `admin`, `officer`, `data_entry`, `viewer` |
+| `GET`    | `/api/report-periods/cycle-types`         | Cycle type options with their database ids.     | `admin`, `officer`, `data_entry`, `viewer` |
 | `GET`    | `/api/report-periods/:periodId`           | One period with report counts.                  | `admin`, `officer`, `data_entry`, `viewer` |
 | `POST`   | `/api/report-periods`                     | Create one period (recurring or supplementary). | `admin`                                    |
 | `POST`   | `/api/report-periods/generate`            | Preview or create recurring periods of a year.  | `admin`                                    |
@@ -541,6 +543,26 @@ hoàn thành năm nay" (`closedThisYear`).
 
 Returns `{ "data": ReportPeriod }`. Unknown or invalid ID returns `NOT_FOUND`/404.
 
+### 3.10 `GET /api/report-periods/cycle-types`
+
+```ts
+type ReportCycleTypeOption = {
+  id: number; // report_cycle_types.id
+  code: ReportCycleType; // public code, e.g. biannual (DB semi_annual)
+  name: string; // e.g. "2 tháng/lần", "Bổ sung"
+  monthCount: number | null; // null only for supplementary
+};
+```
+
+Returns `{ "data": ReportCycleTypeOption[] }` with every cycle type, ordered by
+`monthCount` ascending with `NULL` (`supplementary`) last. Not paginated.
+
+It exists because `report_cycle_types` ids come from the seed or the data
+migration and differ between environments, while business requests still send
+`reportCycleTypeId`. Admin business forms load their options here, map ids by
+`code`, and drop `supplementary`. Static routes `stats` and `cycle-types` are
+registered before `:periodId`.
+
 ## 4. Error codes
 
 New codes to add to `packages/api-contract/src/error-catalog.ts` and
@@ -569,6 +591,7 @@ Add `packages/api-contract/src/report-periods.ts` and export it from `index.ts`:
 - `createReportPeriodRequestSchema`, `updateReportPeriodRequestSchema`,
   `generateReportPeriodsRequestSchema`, `archiveReportPeriodRequestSchema`
 - `reportPeriodStatsSchema`
+- `reportCycleTypeOptionSchema` (response of 3.10)
 - `buildAnnualReportPeriods(year, cycleTypes)`, a pure function moved from
   `apps/web/src/features/reporting-periods/utils.ts`
 
@@ -648,7 +671,8 @@ No email or other external side effect is triggered by period changes in the MVP
   "Xóa" based on `permissions`.
 - Remove the "Thời gian tiếp nhận trung bình" card and `averageIntakeDays`.
 - Business forms (`CreateBusinessForm`, `EditBusinessDialog`,
-  `BusinessOnboardingForm`): offer `bimonthly`, never `supplementary`. When
+  `BusinessOnboardingForm`): load options from `GET /api/report-periods/cycle-types`
+  (3.10), offer `bimonthly`, never `supplementary`. When
   `reportCycleLockedYear` is set, disable the cycle select and show "Chu kỳ báo
   cáo năm {year} đã cố định, có thể đổi từ 01/01/{year + 1}"; map
   `CYCLE_LOCKED_FOR_YEAR` to the same message.
@@ -722,7 +746,11 @@ Web (Vitest + RTL):
    - make `report_cycle_types.month_count` nullable and replace the CHECK
      constraint `month_count IN (1, 3, 4, 6, 12)` with
      `month_count IS NULL OR month_count IN (1, 2, 3, 4, 6, 12)`;
-   - seed `bimonthly` ("2 tháng/lần", 2) and `supplementary` ("Bổ sung", `NULL`).
+   - insert the `bimonthly` ("2 tháng/lần", 2) and `supplementary` ("Bổ sung",
+     `NULL`) rows in a second data migration with `ON CONFLICT (code) DO NOTHING`.
+     PostgreSQL cannot use a new enum value in the transaction that added it, and
+     existing environments run only `migrate deploy`, so the rows cannot come from
+     the seed alone. The seed adds the same rows for fresh databases.
 2. `api-contract`: schemas, error codes, shared `buildAnnualReportPeriods`.
 3. Reports, businesses, and portal modules: the changes listed in 6 (shared cycle
    mapping and status, eligibility with `cyclesOfYear`, per-year lock, onboarding
