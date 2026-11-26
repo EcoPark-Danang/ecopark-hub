@@ -1,9 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 
-import { ERROR_CATALOG, type ReportDetail } from '@ecopark-hub/api-contract';
+import {
+  ERROR_CATALOG,
+  type ReportDetail,
+  type ReportHistoryQuery,
+} from '@ecopark-hub/api-contract';
 
 import { AppError } from '@shared/errors/app-error.js';
 import { ErrorCode } from '@shared/errors/error-code.js';
+import { buildOffsetPaginationMeta } from '@shared/pagination/pagination.helpers.js';
 import { cycleScopeWhere } from '@shared/report-periods/cycle-lock.js';
 import { reportCalendarDate } from '@shared/report-periods/period-rules.js';
 
@@ -45,6 +50,17 @@ function isBusinessActor({ role }: ReportActor): boolean {
 // Reading is wider than isBusinessActor, which guards setup and draft creation.
 function assertCanRead({ role }: ReportActor): void {
   if (REPORT_READER_ROLES.some((reader) => reader === role)) return;
+  throw new AppError({
+    code: ErrorCode.FORBIDDEN,
+    message: ERROR_CATALOG.FORBIDDEN.message,
+    status: ERROR_CATALOG.FORBIDDEN.status,
+  });
+}
+
+function assertCanReadCreatorHistory({ role }: ReportActor): void {
+  if (role === 'business' || role === 'data_entry' || role === 'officer') {
+    return;
+  }
   throw new AppError({
     code: ErrorCode.FORBIDDEN,
     message: ERROR_CATALOG.FORBIDDEN.message,
@@ -121,6 +137,23 @@ export class ReportsService {
     if (!report) throw reportNotFound();
 
     return this.mapper.toDetail(report);
+  }
+
+  async listHistory(query: ReportHistoryQuery, actor: ReportActor) {
+    assertCanReadCreatorHistory(actor);
+    if (actor.role === 'business' && query.businessId !== undefined) {
+      throw new AppError({
+        code: ErrorCode.FORBIDDEN,
+        message: ERROR_CATALOG.FORBIDDEN.message,
+        status: ERROR_CATALOG.FORBIDDEN.status,
+      });
+    }
+
+    const result = await this.repository.findHistoryPage(query, actor);
+    return {
+      data: { items: result.items, counts: result.counts },
+      pagination: buildOffsetPaginationMeta(result.total, query),
+    };
   }
 
   async createOrResumeDraft(input: CreateReportDraftDto, actor: ReportActor) {
