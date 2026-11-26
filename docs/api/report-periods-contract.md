@@ -132,7 +132,7 @@ Period status is separate from report status. Marking individual reports
 
 | Rule                                                                                         | Error                  |
 | -------------------------------------------------------------------------------------------- | ---------------------- |
-| `(cycleType, startDate)` is unique (DB constraint).                                          | `PERIOD_OVERLAP` / 409 |
+| `(cycleType, startDate)` is unique (DB constraint), **including archived periods**.          | `PERIOD_OVERLAP` / 409 |
 | Two non-archived **recurring** periods of the same cycle type may not overlap in date range. | `PERIOD_OVERLAP` / 409 |
 | `name` is unique among non-archived periods, case-insensitive, trimmed.                      | `PERIOD_OVERLAP` / 409 |
 | A period with at least one report cannot change `cycleType`, `startDate`, `endDate`.         | `PERIOD_IN_USE` / 409  |
@@ -141,6 +141,10 @@ Period status is separate from report status. Marking individual reports
 `supplementary` periods are exempt from the date-range overlap rule. Several
 supplementary rounds may run at the same time, and they may overlap recurring
 periods. They still follow the unique start date and unique name rules.
+
+Only the start-date rule sees archived periods, because the DB constraint does.
+Creating a period whose cycle type and start date match an archived one returns
+`PERIOD_OVERLAP` with reason `start_date`; the admin unarchives it instead.
 
 Overlap is checked inside the write transaction (see 7) so concurrent creates
 cannot both succeed.
@@ -408,7 +412,8 @@ type GenerateReportPeriodsResponse = {
     endDate: string;
     submissionDeadline: string; // always end of endDate (2.1)
     outcome: 'create' | 'skip_existing';
-    conflictWithId: number | null;
+    skipReason: 'date_range' | 'start_date' | 'name' | null; // null when outcome is 'create'
+    conflictWithId: number | null; // the existing period that caused the skip
   }>;
 };
 ```
@@ -429,13 +434,38 @@ Naming follows the current UI:
 
 Behaviour:
 
-- `skipExisting: true` — planned periods that overlap an existing non-archived
-  period of the same cycle are marked `skip_existing`; the rest are created.
-- `skipExisting: false` — any overlap fails the whole request with
-  `PERIOD_OVERLAP`; nothing is created.
-- All creates and their audit records run in one transaction (all or nothing).
+- `skipExisting: true` (default) — a planned period that conflicts with an
+  existing one under any rule of 2.5 is marked `skip_existing` with its
+  `skipReason` and `conflictWithId`; the rest are created. This covers:
+  - a non-archived period of the same cycle whose range overlaps (`date_range`);
+  - an **archived** period of the same cycle and start date (`start_date`),
+    which would otherwise violate the DB unique constraint;
+  - any non-archived period with the same name (`name`).
+- `skipExisting: false` — any conflict fails the whole request with
+  `PERIOD_OVERLAP` (`details.conflicts` as in 3.3); nothing is created.
+- `dryRun: true` runs the same checks and returns `planned` without writing, so
+  the preview shows exactly which periods will be created and which skipped.
 - Response `201` when at least one period is created, `200` for `dryRun` or when
-  everything was skipped.
+  everything was skipped (`created: []`).
+
+Write strategy:
+
+- One request, one transaction: all periods and their audit records commit
+  together or not at all. FE never creates periods one request at a time.
+- Inside the transaction the server writes in batches, not one row at a time
+  (up to 28 periods when all six cycles are selected):
+  1. one query loads every existing period that could conflict with the planned
+     set (same cycle types, ranges inside the year, archived included for the
+     start-date rule, plus name matches);
+  2. `reportPeriod.createManyAndReturn` inserts the remaining periods;
+  3. `auditLog.createMany` writes one `report_period.created` row per period.
+- **Concurrent change during generate.** If another admin creates a conflicting
+  period between the check and the insert, the Serializable transaction fails
+  (Prisma `P2034`) or the DB unique constraint fires (`P2002`). With
+  `skipExisting: true` the server retries the whole transaction **once**: it
+  re-runs the conflict check, skips the newly created period, and creates the
+  rest. If the retry fails again, it returns `PERIOD_OVERLAP`. With
+  `skipExisting: false` there is no retry.
 
 ### 3.5 `PATCH /api/report-periods/:periodId`
 
@@ -590,9 +620,12 @@ the domain write and the audit insert in one repository transaction.
 | Cycle change (businesses, portal) | existing business update transaction | `business.cycle_changed`   | `business`      | `{ from, to }`                              |
 
 The overlap check, the report-count check, and the cycle lock check (2.7) run
-inside the same transaction as the write. Use `SERIALIZABLE` isolation (or a `SELECT ... FOR UPDATE` on the
-cycle type row) so two concurrent creates of overlapping periods cannot both
-commit.
+inside the same transaction as the write. Use `SERIALIZABLE` isolation so two
+concurrent creates of overlapping periods cannot both commit.
+
+`AuditLogService` gains `recordManyInTransaction(transaction, events)` so
+`generateWithAudit` writes all audit rows with one `createMany`; it reuses the
+same metadata conversion as `recordInTransaction`.
 
 No email or other external side effect is triggered by period changes in the MVP.
 
@@ -608,7 +641,9 @@ No email or other external side effect is triggered by period changes in the MVP
   show a hint that the round applies to all businesses.
 - `GenerateAnnualReportingPeriodsDialog`: call `generate` with `dryRun: true` to
   render the preview, then without it to commit. Keep `bimonthly`; never offer
-  `supplementary`. No deadline input: deadlines follow `endDate`.
+  `supplementary`. No deadline input: deadlines follow `endDate`. The preview
+  marks skipped periods ("Đã tồn tại, bỏ qua"); after commit, show
+  "Đã tạo {created} kỳ, bỏ qua {skipped} kỳ đã tồn tại".
 - Status filter adds "Đã lưu trữ"; enable row actions "Chỉnh sửa", "Lưu trữ",
   "Xóa" based on `permissions`.
 - Remove the "Thời gian tiếp nhận trung bình" card and `averageIntakeDays`.
@@ -649,7 +684,11 @@ API (Vitest + Supertest, PostgreSQL integration where noted):
   (23:59:59.999 Asia/Ho_Chi_Minh); deadline before `endDate` rejected; overlap by
   range, by start date, by name; supplementary may overlap other periods.
 - Generate: all six recurring cycles; `supplementary` rejected; `dryRun` writes
-  nothing; `skipExisting` true/false; all-or-nothing on failure; leap-year February.
+  nothing; `skipExisting` true/false; all-or-nothing on failure; leap-year February;
+  an archived period with the same start date is skipped with reason
+  `start_date`; 28 periods are written with one period insert and one audit
+  insert; a conflicting period created during the transaction (integration) is
+  skipped after one retry and the rest are created.
 - Update: date change blocked when reports exist; default deadline follows a new
   `endDate`; deadline extension reopens a closed period in `GET /reports/setup`.
 - Setup eligibility: a business sees its recurring period plus open supplementary
