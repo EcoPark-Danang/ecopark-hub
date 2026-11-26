@@ -383,26 +383,22 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
           flowRateNm3PerHour: 32500,
         },
         pollutants: [
-          { parameter: 'Bụi tổng (TSP)', concentration: 68.4, standard: 200 },
+          { parameter: 'Bụi tổng (TSP)', concentration: 68.4 },
           {
             parameter: 'Lưu huỳnh đioxit (SO₂)',
             concentration: 142,
-            standard: 500,
           },
           {
             parameter: 'Nitơ oxit (NOx tính theo NO₂)',
             concentration: 285.6,
-            standard: 850,
           },
           {
             parameter: 'Cacbon monoxit (CO)',
             concentration: 310.2,
-            standard: 1000,
           },
           {
             parameter: 'Hợp chất hữu cơ dễ bay hơi (VOC tổng)',
             concentration: 18.5,
-            standard: null,
           },
         ],
         treatment: {

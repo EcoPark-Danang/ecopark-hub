@@ -264,8 +264,6 @@ export type ReviewPollutant = {
   parameter: string;
   /** mg/Nm³ */
   concentration: number | null;
-  /** QCVN 19 (Cột B) limit, mg/Nm³. */
-  standard: number | null;
 };
 
 /**
