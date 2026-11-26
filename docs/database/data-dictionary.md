@@ -134,16 +134,16 @@ Ràng buộc `CHECK`: `month_count IS NULL OR month_count IN (1, 2, 3, 4, 6, 12)
 
 Một kỳ báo cáo cụ thể theo thời gian thực (VD: 'Tháng 3/2026', 'Quý 1/2026').
 
-| Tên cột (EN)          | Kiểu dữ liệu     | Ràng buộc                                 | Mô tả (VN)                                                      |
-| :-------------------- | :--------------- | :---------------------------------------- | :-------------------------------------------------------------- |
-| `id`                  | `serial`         | PK                                        | Khóa chính tự tăng                                              |
-| `cycle_type_id`       | `int`            | FK → `report_cycle_types.id`              | Kỳ này thuộc loại chu kỳ nào                                    |
-| `name`                | `varchar(100)`   | NOT NULL                                  | Tên hiển thị của kỳ                                             |
-| `start_date`          | `date`           | NOT NULL                                  | Ngày bắt đầu kỳ                                                 |
-| `end_date`            | `date`           | NOT NULL                                  | Ngày kết thúc kỳ                                                |
-| `submission_deadline` | `timestamptz(3)` | NULL                                      | Hạn nộp; mặc định (khi `NULL`) là cuối ngày `end_date` (giờ VN) |
-| `archived_at`         | `timestamptz(3)` | NULL                                      | Thời điểm lưu trữ kỳ; `NULL` nếu chưa lưu trữ                   |
-| `archived_by_id`      | `int`            | FK → `users.id`, NULL, ON DELETE SET NULL | Người lưu trữ kỳ                                                |
+| Tên cột (EN)          | Kiểu dữ liệu     | Ràng buộc                                 | Mô tả (VN)                                                                                                                                                                         |
+| :-------------------- | :--------------- | :---------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                  | `serial`         | PK                                        | Khóa chính tự tăng                                                                                                                                                                 |
+| `cycle_type_id`       | `int`            | FK → `report_cycle_types.id`              | Kỳ này thuộc loại chu kỳ nào                                                                                                                                                       |
+| `name`                | `varchar(100)`   | NOT NULL                                  | Tên hiển thị của kỳ                                                                                                                                                                |
+| `start_date`          | `date`           | NOT NULL                                  | Ngày bắt đầu kỳ                                                                                                                                                                    |
+| `end_date`            | `date`           | NOT NULL                                  | Ngày kết thúc kỳ                                                                                                                                                                   |
+| `submission_deadline` | `timestamptz(3)` | NULL                                      | Hạn nộp; API luôn lưu giá trị cụ thể (mặc định 23:59:59.999 giờ VN của `end_date`). `NULL` chỉ có ở dữ liệu cũ và nghĩa là kỳ ở trạng thái `configuration_required` (chưa thể nộp) |
+| `archived_at`         | `timestamptz(3)` | NULL                                      | Thời điểm lưu trữ kỳ; `NULL` nếu chưa lưu trữ                                                                                                                                      |
+| `archived_by_id`      | `int`            | FK → `users.id`, NULL, ON DELETE SET NULL | Người lưu trữ kỳ                                                                                                                                                                   |
 
 ### 2.6. `option_lists`
 
