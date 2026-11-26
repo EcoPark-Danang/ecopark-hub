@@ -64,8 +64,14 @@ export function CreateBusinessForm() {
   );
 
   const createMutation = useCreateBusiness();
-  const { options: cycleOptions, defaultOptionId } = useBusinessCycleOptions();
+  const {
+    options: cycleOptions,
+    defaultOptionId,
+    isLoading: cyclesLoading,
+    isError: cyclesFailed,
+  } = useBusinessCycleOptions();
   const selectedCycleId = formData.reportCycleTypeId ?? defaultOptionId;
+  const cycleUnresolved = selectedCycleId === undefined;
 
   const handleFieldChange = (
     field: keyof CreateBusinessInput,
@@ -317,6 +323,7 @@ export function CreateBusinessForm() {
                   value={
                     selectedCycleId === undefined ? '' : String(selectedCycleId)
                   }
+                  disabled={cyclesLoading || cycleUnresolved}
                   onValueChange={(value) =>
                     handleFieldChange('reportCycleTypeId', Number(value))
                   }
@@ -332,6 +339,11 @@ export function CreateBusinessForm() {
                     ))}
                   </SelectContent>
                 </Select>
+                {cyclesFailed ? (
+                  <p className="text-xs text-destructive">
+                    Không tải được danh sách chu kỳ báo cáo.
+                  </p>
+                ) : null}
               </div>
             </div>
           </CardContent>
@@ -436,7 +448,7 @@ export function CreateBusinessForm() {
           <Button
             type="button"
             variant="secondary"
-            disabled={createMutation.isPending}
+            disabled={createMutation.isPending || cycleUnresolved}
             onClick={() => handleSubmit('save_and_add')}
             className="gap-2"
           >
@@ -455,7 +467,7 @@ export function CreateBusinessForm() {
 
           <Button
             type="button"
-            disabled={createMutation.isPending}
+            disabled={createMutation.isPending || cycleUnresolved}
             onClick={() => handleSubmit('save')}
             className="gap-2"
           >

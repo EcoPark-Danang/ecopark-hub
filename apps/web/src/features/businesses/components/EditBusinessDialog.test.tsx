@@ -182,4 +182,47 @@ describe('EditBusinessDialog', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /Bổ sung/ })).toBeNull();
   });
+
+  it('omits reportCycleTypeId when the cycle is unchanged', () => {
+    const onSubmitAction = vi.fn();
+    renderDialog(
+      <EditBusinessDialog
+        business={{ ...business, reportCycleTypeId: 12 }}
+        open
+        onOpenChangeAction={vi.fn()}
+        onSubmitAction={onSubmitAction}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+
+    expect(onSubmitAction.mock.calls[0]?.[0]).not.toHaveProperty(
+      'reportCycleTypeId',
+    );
+  });
+
+  it('hides a lock error once the user changes the cycle select', async () => {
+    renderDialog(
+      <EditBusinessDialog
+        business={{ ...business, reportCycleTypeId: 12 }}
+        open
+        onOpenChangeAction={vi.fn()}
+        onSubmitAction={vi.fn()}
+        submitError={
+          new ApiError({
+            status: 409,
+            code: 'CYCLE_LOCKED_FOR_YEAR',
+            message: 'x',
+            details: { year: 2026, changeAllowedFrom: '2027-01-01' },
+          })
+        }
+      />,
+    );
+    expect(screen.getByText(/đã cố định/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText('Chu kỳ báo cáo'));
+    fireEvent.click(await screen.findByRole('option', { name: '2 tháng/lần' }));
+
+    expect(screen.queryByText(/đã cố định/)).not.toBeInTheDocument();
+  });
 });

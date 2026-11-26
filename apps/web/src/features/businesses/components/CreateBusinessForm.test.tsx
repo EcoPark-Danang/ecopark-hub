@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { fetchReportCycleTypes } from '@/features/reporting-periods/api/report-periods.api';
+
 import { createBusiness } from '../api/businesses.api';
 import { CreateBusinessForm } from './CreateBusinessForm';
 
@@ -24,6 +26,7 @@ vi.mock('../api/businesses.api', () => ({
 }));
 
 const createBusinessMock = vi.mocked(createBusiness);
+const fetchCycleTypesMock = vi.mocked(fetchReportCycleTypes);
 
 function renderForm() {
   const queryClient = new QueryClient({
@@ -46,6 +49,7 @@ describe('CreateBusinessForm', () => {
     renderForm();
 
     const submitBtn = screen.getByRole('button', { name: /Lưu doanh nghiệp/i });
+    await waitFor(() => expect(submitBtn).toBeEnabled());
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
@@ -94,6 +98,7 @@ describe('CreateBusinessForm', () => {
     });
 
     const submitBtn = screen.getByRole('button', { name: /Lưu doanh nghiệp/i });
+    await waitFor(() => expect(submitBtn).toBeEnabled());
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
@@ -131,10 +136,58 @@ describe('CreateBusinessForm', () => {
         'Hàng quý (Mặc định)',
       ),
     );
+
+    fireEvent.change(screen.getByLabelText(/Tên doanh nghiệp/i), {
+      target: { value: 'Công ty Test Đà Nẵng' },
+    });
+    fireEvent.change(screen.getByLabelText(/Mã số thuế/i), {
+      target: { value: '0409999999' },
+    });
+    fireEvent.change(screen.getByLabelText(/Email nhận thông báo/i), {
+      target: { value: 'test@danang.vn' },
+    });
+    fireEvent.change(screen.getByLabelText(/Số điện thoại/i), {
+      target: { value: '0905123456' },
+    });
+    fireEvent.change(screen.getByLabelText(/Địa chỉ cơ sở/i), {
+      target: { value: 'KCN Hòa Khánh, Đà Nẵng' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Lưu doanh nghiệp/i }));
+
+    await waitFor(() =>
+      expect(createBusinessMock).toHaveBeenCalledWith(
+        expect.objectContaining({ reportCycleTypeId: 12 }),
+      ),
+    );
+  });
+
+  it('blocks submit while the cycle options are loading', () => {
+    fetchCycleTypesMock.mockReturnValueOnce(new Promise(() => undefined));
+    renderForm();
+
+    expect(
+      screen.getByRole('button', { name: /Lưu doanh nghiệp/i }),
+    ).toBeDisabled();
+    expect(screen.getByLabelText('Chu kỳ báo cáo')).toBeDisabled();
+  });
+
+  it('shows an error and blocks submit when the cycle options fail to load', async () => {
+    fetchCycleTypesMock.mockRejectedValueOnce(new Error('network'));
+    renderForm();
+
+    expect(
+      await screen.findByText('Không tải được danh sách chu kỳ báo cáo.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Lưu doanh nghiệp/i }),
+    ).toBeDisabled();
   });
 
   it('offers bimonthly and never the supplementary report cycle', async () => {
     renderForm();
+    await waitFor(() =>
+      expect(screen.getByLabelText('Chu kỳ báo cáo')).toBeEnabled(),
+    );
 
     fireEvent.click(screen.getByLabelText('Chu kỳ báo cáo'));
 

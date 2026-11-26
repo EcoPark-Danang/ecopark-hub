@@ -82,13 +82,16 @@ export function EditBusinessDialog({
     business ? initialForm(business) : null,
   );
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [errorDismissed, setErrorDismissed] = useState(false);
   const { options: cycleOptions } = useBusinessCycleOptions();
 
   if (!business || !form) return null;
 
   const lockedYear = business.reportCycleLockedYear ?? null;
   const cycleLocked = lockedYear !== null;
-  const errorYear = cycleLockedYearFromError(submitError, lockedYear);
+  const errorYear = errorDismissed
+    ? null
+    : cycleLockedYearFromError(submitError, lockedYear);
   const cycleMessageYear = cycleLocked ? lockedYear : errorYear;
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -100,7 +103,9 @@ export function EditBusinessDialog({
       address: form.address.trim() || null,
       operatingStatus: form.operatingStatus,
       isFdi: form.isFdi,
-      ...(form.reportCycleTypeId && !cycleLocked
+      ...(form.reportCycleTypeId &&
+      !cycleLocked &&
+      form.reportCycleTypeId !== initialForm(business).reportCycleTypeId
         ? { reportCycleTypeId: Number(form.reportCycleTypeId) }
         : {}),
     });
@@ -114,6 +119,7 @@ export function EditBusinessDialog({
       setFieldErrors(errors);
       return;
     }
+    setErrorDismissed(false);
     onSubmitAction(parsed.data);
   };
 
@@ -259,9 +265,10 @@ export function EditBusinessDialog({
             <Select
               value={form.reportCycleTypeId}
               disabled={isPending || cycleLocked}
-              onValueChange={(value) =>
-                setForm({ ...form, reportCycleTypeId: value })
-              }
+              onValueChange={(value) => {
+                setErrorDismissed(true);
+                setForm({ ...form, reportCycleTypeId: value });
+              }}
             >
               <SelectTrigger id="edit-business-cycle">
                 <SelectValue placeholder="Chọn chu kỳ" />

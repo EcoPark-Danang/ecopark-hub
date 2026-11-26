@@ -26,8 +26,9 @@ export function useBusinessCycleOptions(): {
   options: BusinessCycleOption[];
   defaultOptionId: number | undefined;
   isLoading: boolean;
+  isError: boolean;
 } {
-  const { data, isLoading } = useReportCycleTypes();
+  const { data, isLoading, isError } = useReportCycleTypes();
 
   return useMemo(() => {
     const options: BusinessCycleOption[] = [];
@@ -49,6 +50,7 @@ export function useBusinessCycleOptions(): {
         (option) => option.code === DEFAULT_REPORT_CYCLE_CODE,
       )?.id,
       isLoading,
+      isError,
     };
-  }, [data, isLoading]);
+  }, [data, isLoading, isError]);
 }

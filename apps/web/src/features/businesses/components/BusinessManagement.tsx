@@ -333,6 +333,7 @@ export function BusinessManagement({
         }
         onEditClickAction={(business) => {
           setSelectedBusinessForDrawer(null);
+          updateBusinessMutation.reset();
           setBusinessToEdit(business);
         }}
         onDeleteClickAction={(business) => {
@@ -346,7 +347,10 @@ export function BusinessManagement({
         business={businessToEdit}
         open={Boolean(businessToEdit)}
         onOpenChangeAction={(open) => {
-          if (!open) setBusinessToEdit(null);
+          if (!open) {
+            updateBusinessMutation.reset();
+            setBusinessToEdit(null);
+          }
         }}
         onSubmitAction={handleUpdateBusiness}
         isPending={updateBusinessMutation.isPending}
