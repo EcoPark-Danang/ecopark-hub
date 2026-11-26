@@ -14,6 +14,8 @@ import { REPORT_MESSAGES } from './reports.messages.js';
 import type { ReportStepMutationRecord } from './reports.repository.js';
 import { ReportsService, ReportsStepsService } from './reports.service.js';
 
+const noReportedCycles = () => vi.fn().mockResolvedValue([]);
+
 describe('ReportsService', () => {
   const mapper = new ReportsMapper();
 
@@ -320,7 +322,11 @@ describe('ReportsService', () => {
       const findOwnSetupBusiness = vi.fn().mockResolvedValue(businessRecord);
       const listSetupPeriods = vi.fn().mockResolvedValue([periodRecord]);
       const service = new ReportsService(
-        { findOwnSetupBusiness, listSetupPeriods } as never,
+        {
+          findOwnSetupBusiness,
+          listSetupPeriods,
+          findReportedCyclesByYear: noReportedCycles(),
+        } as never,
         mapper,
       );
 
@@ -333,7 +339,12 @@ describe('ReportsService', () => {
       expect(listSetupPeriods).toHaveBeenCalledWith(
         expect.objectContaining({
           businessId: 101,
-          cycleTypeId: 6,
+          cycleScope: {
+            OR: [
+              { cycleType: { is: { code: 'supplementary' } } },
+              { cycleTypeId: 6 },
+            ],
+          },
           includeClosed: false,
         }),
       );
@@ -346,7 +357,11 @@ describe('ReportsService', () => {
       const findSetupBusiness = vi.fn().mockResolvedValue(businessRecord);
       const listSetupPeriods = vi.fn().mockResolvedValue([periodRecord]);
       const service = new ReportsService(
-        { findSetupBusiness, listSetupPeriods } as never,
+        {
+          findSetupBusiness,
+          listSetupPeriods,
+          findReportedCyclesByYear: noReportedCycles(),
+        } as never,
         mapper,
       );
 
@@ -359,7 +374,12 @@ describe('ReportsService', () => {
       expect(listSetupPeriods).toHaveBeenCalledWith(
         expect.objectContaining({
           businessId: 101,
-          cycleTypeId: 6,
+          cycleScope: {
+            OR: [
+              { cycleType: { is: { code: 'supplementary' } } },
+              { cycleTypeId: 6 },
+            ],
+          },
           includeClosed: true,
         }),
       );
@@ -409,6 +429,7 @@ describe('ReportsService', () => {
           findOwnSetupBusiness,
           findEligiblePeriod,
           createOrFindDraftWithAudit,
+          findReportedCyclesByYear: noReportedCycles(),
         } as never,
         mapper,
       );
@@ -456,7 +477,11 @@ describe('ReportsService', () => {
       const findSetupBusiness = vi.fn().mockResolvedValue(businessRecord);
       const findEligiblePeriod = vi.fn().mockResolvedValue(null);
       const service = new ReportsService(
-        { findSetupBusiness, findEligiblePeriod } as never,
+        {
+          findSetupBusiness,
+          findEligiblePeriod,
+          findReportedCyclesByYear: noReportedCycles(),
+        } as never,
         mapper,
       );
 
@@ -484,6 +509,7 @@ describe('ReportsService', () => {
           findSetupBusiness,
           findEligiblePeriod,
           createOrFindDraftWithAudit,
+          findReportedCyclesByYear: noReportedCycles(),
         } as never,
         mapper,
       );
@@ -512,6 +538,7 @@ describe('ReportsService', () => {
           findSetupBusiness,
           findEligiblePeriod,
           createOrFindDraftWithAudit,
+          findReportedCyclesByYear: noReportedCycles(),
         } as never,
         mapper,
       );

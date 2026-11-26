@@ -49,11 +49,22 @@ const period = {
   cycleType: { code: 'semi_annual' as const },
   reports: [],
 };
+const supplementaryPeriod = {
+  ...period,
+  id: 302,
+  name: 'Bổ sung 2026',
+  startDate: new Date('2026-06-15'),
+  endDate: new Date('2026-07-15'),
+  submissionDeadline: new Date('2026-07-15T16:59:59.999Z'),
+  cycleType: { code: 'supplementary' as const },
+};
+const supplementaryScope = { cycleType: { is: { code: 'supplementary' } } };
 
 const prisma = {
   user: { findFirst: vi.fn() },
   business: { findFirst: vi.fn(), findMany: vi.fn() },
   reportPeriod: { findMany: vi.fn() },
+  report: { findMany: vi.fn() },
   $transaction: vi.fn(),
 };
 const sessions = { verify: vi.fn() };
@@ -142,6 +153,7 @@ describe('GET /api/reports/setup', () => {
     );
     prisma.business.findMany.mockResolvedValue([business, otherBusiness]);
     prisma.reportPeriod.findMany.mockResolvedValue([period]);
+    prisma.report.findMany.mockResolvedValue([]);
   });
 
   afterAll(async () => {
@@ -237,19 +249,84 @@ describe('GET /api/reports/setup', () => {
     expect(prisma.reportPeriod.findMany).not.toHaveBeenCalled();
   });
 
-  it('returns the selected business with no periods when its cycle is unconfigured', async () => {
+  it('returns only supplementary periods when the selected business has no cycle', async () => {
     prisma.business.findFirst.mockResolvedValue({
       ...business,
       reportCycleTypeId: null,
     });
+    prisma.reportPeriod.findMany.mockResolvedValue([supplementaryPeriod]);
     const response = await setup('officer', '?businessId=101').expect(200);
-    expect(response.body).toEqual({
+    expect(response.body).toMatchObject({
       data: {
         businesses: [{ id: 101, name: 'Company A', taxCode: '0101234567' }],
-        periods: [],
+        periods: [{ id: 302, cycleType: 'supplementary', status: 'open' }],
       },
     });
-    expect(prisma.reportPeriod.findMany).not.toHaveBeenCalled();
+    expect(response.body.data.periods).toHaveLength(1);
+    expect(prisma.reportPeriod.findMany).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          AND: [{ OR: [supplementaryScope] }],
+        }),
+      }),
+    );
+  });
+
+  it('shows a business its open recurring period and an open supplementary period', async () => {
+    prisma.reportPeriod.findMany.mockResolvedValue([
+      period,
+      supplementaryPeriod,
+    ]);
+    const response = await setup('business').expect(200);
+    expect(response.body).toMatchObject({
+      data: {
+        periods: [
+          { id: 301, cycleType: 'biannual', status: 'open' },
+          { id: 302, cycleType: 'supplementary', status: 'open' },
+        ],
+      },
+    });
+    expect(prisma.report.findMany).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ businessId: 101 }),
+      }),
+    );
+    expect(prisma.reportPeriod.findMany).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        where: {
+          archivedAt: null,
+          startDate: { lte: new Date('2026-07-01') },
+          submissionDeadline: { gte: now },
+          AND: [{ OR: [supplementaryScope, { cycleTypeId: 6 }] }],
+        },
+      }),
+    );
+  });
+
+  it('keeps the reported cycle for a past year after the business switched cycles', async () => {
+    prisma.report.findMany.mockResolvedValue([
+      { period: { startDate: new Date('2025-10-01'), cycleTypeId: 3 } },
+    ]);
+    await setup('data_entry', '?businessId=101').expect(200);
+    const year2025 = {
+      gte: new Date('2025-01-01T00:00:00.000Z'),
+      lt: new Date('2026-01-01T00:00:00.000Z'),
+    };
+    expect(prisma.reportPeriod.findMany).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          AND: [
+            {
+              OR: [
+                supplementaryScope,
+                { cycleTypeId: { in: [3] }, startDate: year2025 },
+                { cycleTypeId: 6, NOT: [{ startDate: year2025 }] },
+              ],
+            },
+          ],
+        }),
+      }),
+    );
   });
 
   it('uses the persisted user business instead of query or session business IDs', async () => {
@@ -283,10 +360,10 @@ describe('GET /api/reports/setup', () => {
       expect(prisma.reportPeriod.findMany).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({
           where: {
-            cycleTypeId: 6,
             archivedAt: null,
             startDate: { lte: new Date('2026-07-01') },
             submissionDeadline: deadline,
+            AND: [{ OR: [supplementaryScope, { cycleTypeId: 6 }] }],
           },
           select: {
             id: true,

@@ -10,6 +10,7 @@ import {
   isSerializationConflict,
   isUniqueViolationOn,
 } from '@shared/prisma/prisma-errors.js';
+import { findReportedCyclesByYear } from '@shared/report-periods/cycle-lock.js';
 import { reportCalendarDate } from '@shared/report-periods/period-rules.js';
 
 import type { CreateReportDraftDto } from './dto/create-report-draft.dto.js';
@@ -352,7 +353,7 @@ export type ReportSetupPeriodRecord = Prisma.ReportPeriodGetPayload<{
 }>;
 
 type PeriodEligibility = {
-  cycleTypeId: number;
+  cycleScope: Prisma.ReportPeriodWhereInput;
   includeClosed: boolean;
   now: Date;
   calendarDate: Date;
@@ -362,12 +363,13 @@ function eligiblePeriodWhere(
   input: PeriodEligibility,
 ): Prisma.ReportPeriodWhereInput {
   return {
-    cycleTypeId: input.cycleTypeId,
     archivedAt: null,
     startDate: { lte: input.calendarDate },
     submissionDeadline: input.includeClosed
       ? { not: null }
       : { gte: input.now },
+    // Wrapped in AND: the cycle scope filters startDate by year itself.
+    AND: [input.cycleScope],
   };
 }
 
@@ -450,6 +452,10 @@ export class ReportsRepository {
     });
 
     return user?.business ?? null;
+  }
+
+  findReportedCyclesByYear(businessId: number) {
+    return findReportedCyclesByYear(this.prisma, businessId);
   }
 
   listSetupPeriods(input: PeriodEligibility & { businessId: number }) {

@@ -4,6 +4,7 @@ import { ERROR_CATALOG, type ReportDetail } from '@ecopark-hub/api-contract';
 
 import { AppError } from '@shared/errors/app-error.js';
 import { ErrorCode } from '@shared/errors/error-code.js';
+import { cycleScopeWhere } from '@shared/report-periods/cycle-lock.js';
 import { reportCalendarDate } from '@shared/report-periods/period-rules.js';
 
 import type { CreateReportDraftDto } from './dto/create-report-draft.dto.js';
@@ -91,17 +92,13 @@ export class ReportsService {
     }
 
     const now = new Date(Date.now());
-    const calendarDate = reportCalendarDate(now);
-    const periods =
-      business.reportCycleTypeId === null
-        ? []
-        : await this.repository.listSetupPeriods({
-            businessId: business.id,
-            cycleTypeId: business.reportCycleTypeId,
-            includeClosed: !ownBusinessOnly,
-            now,
-            calendarDate,
-          });
+    const periods = await this.repository.listSetupPeriods({
+      businessId: business.id,
+      cycleScope: await this.cycleScopeOf(business),
+      includeClosed: !ownBusinessOnly,
+      now,
+      calendarDate: reportCalendarDate(now),
+    });
 
     return {
       businesses: [this.mapper.toSetupBusiness(business)],
@@ -148,15 +145,12 @@ export class ReportsService {
     }
 
     const now = new Date(Date.now());
-    const period =
-      business.reportCycleTypeId === null
-        ? null
-        : await this.repository.findEligiblePeriod(input.periodId, {
-            cycleTypeId: business.reportCycleTypeId,
-            includeClosed: !ownBusinessOnly,
-            now,
-            calendarDate: reportCalendarDate(now),
-          });
+    const period = await this.repository.findEligiblePeriod(input.periodId, {
+      cycleScope: await this.cycleScopeOf(business),
+      includeClosed: !ownBusinessOnly,
+      now,
+      calendarDate: reportCalendarDate(now),
+    });
     if (!period) {
       const code = ErrorCode.PERIOD_NOT_ELIGIBLE;
       throw new AppError({ code, ...ERROR_CATALOG[code] });
@@ -370,6 +364,16 @@ export class ReportsService {
     }
 
     return detailOnly(await this.getDetail(command.reportId, actor));
+  }
+
+  private async cycleScopeOf(business: {
+    id: number;
+    reportCycleTypeId: number | null;
+  }) {
+    const reported = await this.repository.findReportedCyclesByYear(
+      business.id,
+    );
+    return cycleScopeWhere(business.reportCycleTypeId, reported);
   }
 }
 

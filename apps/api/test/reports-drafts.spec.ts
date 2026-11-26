@@ -52,7 +52,7 @@ const prisma = {
   user: { findFirst: vi.fn() },
   business: { findFirst: vi.fn() },
   reportPeriod: { findFirst: vi.fn() },
-  report: { findUnique: vi.fn() },
+  report: { findUnique: vi.fn(), findMany: vi.fn() },
   $transaction: vi.fn(),
 };
 const sessions = { verify: vi.fn() };
@@ -121,6 +121,7 @@ describe('POST /api/reports/drafts', () => {
     prisma.user.findFirst.mockResolvedValue({ business });
     prisma.business.findFirst.mockResolvedValue(business);
     prisma.reportPeriod.findFirst.mockResolvedValue({ id: input.periodId });
+    prisma.report.findMany.mockResolvedValue([]);
     prisma.$transaction.mockImplementation(
       (run: (tx: typeof transaction) => unknown) => run(transaction),
     );
@@ -189,16 +190,34 @@ describe('POST /api/reports/drafts', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it('rejects a business with an unconfigured cycle', async () => {
+  it('opens a supplementary period for a business with no cycle', async () => {
+    prisma.user.findFirst.mockResolvedValue({
+      business: { ...business, reportCycleTypeId: null },
+    });
+    await create('business').expect(201);
+    expect(prisma.reportPeriod.findFirst).toHaveBeenCalledExactlyOnceWith({
+      where: {
+        id: 202,
+        archivedAt: null,
+        startDate: { lte: new Date('2026-11-20') },
+        submissionDeadline: { gte: now },
+        AND: [{ OR: [{ cycleType: { is: { code: 'supplementary' } } }] }],
+      },
+      select: { id: true },
+    });
+    expect(prisma.$transaction).toHaveBeenCalledOnce();
+  });
+
+  it('rejects an ineligible period for a business with no cycle', async () => {
     prisma.business.findFirst.mockResolvedValue({
       ...business,
       reportCycleTypeId: null,
     });
+    prisma.reportPeriod.findFirst.mockResolvedValue(null);
     const response = await create('officer').expect(409);
     expect(response.body).toMatchObject({
       error: { code: 'PERIOD_NOT_ELIGIBLE' },
     });
-    expect(prisma.reportPeriod.findFirst).not.toHaveBeenCalled();
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
@@ -217,10 +236,17 @@ describe('POST /api/reports/drafts', () => {
       expect(prisma.reportPeriod.findFirst).toHaveBeenCalledExactlyOnceWith({
         where: {
           id: 202,
-          cycleTypeId: 6,
           archivedAt: null,
           startDate: { lte: new Date('2026-11-20') },
           submissionDeadline,
+          AND: [
+            {
+              OR: [
+                { cycleType: { is: { code: 'supplementary' } } },
+                { cycleTypeId: 6 },
+              ],
+            },
+          ],
         },
         select: { id: true },
       });

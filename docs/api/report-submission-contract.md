@@ -12,7 +12,7 @@ submission flow. FE and BE should implement against this document.
 There are two supported flows:
 
 1. A `business` user creates a report for their own business and may select
-   only the current open period.
+   only open periods (its recurring period plus any open supplementary rounds).
 2. A `data_entry` or `officer` selects a business and may create a report for
    the current period or an earlier non-archived period.
 
@@ -74,7 +74,7 @@ permissions are only presentation behavior.
 
 | Role         | Allowed scope                                               |
 | ------------ | ----------------------------------------------------------- |
-| `business`   | Own business; current open period only                      |
+| `business`   | Own business; open periods only                             |
 | `data_entry` | Any business in MVP; current or earlier non-archived period |
 | `officer`    | Any business in MVP; current or earlier non-archived period |
 | `admin`      | Administrative operations, including reopen                 |
@@ -954,7 +954,7 @@ outside the transaction and are not part of this MVP contract.
 
 ## 10. Acceptance scenarios
 
-1. Business user sees only their own business and the current open period.
+1. Business user sees only their own business and its open periods.
 2. Data entry/officer can select any MVP business and an earlier non-archived
    period.
 3. Two users editing different steps do not overwrite each other's section;
