@@ -7,12 +7,22 @@ export type UniqueConstraint = {
   fields: readonly string[];
 };
 
-/** Serializable transaction aborted by PostgreSQL; safe to retry. */
+/**
+ * Serializable transaction aborted by PostgreSQL (SQLSTATE 40001/40P01);
+ * safe to retry. Prisma reports it as P2034 when a query fails, but a
+ * conflict raised by the interactive transaction's COMMIT surfaces as the
+ * raw `DriverAdapterError` from `@prisma/adapter-pg` with
+ * `cause.kind === 'TransactionWriteConflict'`.
+ */
 export function isSerializationConflict(error: unknown): boolean {
-  return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === 'P2034'
-  );
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    return error.code === 'P2034';
+  }
+  if (!(error instanceof Error) || error.name !== 'DriverAdapterError') {
+    return false;
+  }
+  const cause = error.cause as { kind?: unknown } | undefined;
+  return cause?.kind === 'TransactionWriteConflict';
 }
 
 /** True when the error is a P2002 raised by the given unique constraint. */

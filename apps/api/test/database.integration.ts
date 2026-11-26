@@ -1344,9 +1344,26 @@ describe('API database readiness and seed', () => {
 
     it('lets only one of two concurrent overlapping creates commit', async () => {
       const database = prisma();
-      const repository = app.get(ReportPeriodsRepository);
       const quarterly = await cycleId('quarterly');
       await removePeriodsInYears([2097]);
+
+      // Both first-attempt conflict reads wait for each other, so both
+      // SERIALIZABLE transactions read the empty year before either writes.
+      let bothRead = () => {};
+      const barrier = new Promise<void>((resolve) => {
+        bothRead = resolve;
+      });
+      let periodReads = 0;
+      const gated = interceptPeriodReads(database, async (count) => {
+        periodReads = count;
+        if (count > 2) return;
+        if (count === 2) bothRead();
+        await barrier;
+      });
+      const repository = new ReportPeriodsRepository(
+        gated,
+        new AuditLogService(database),
+      );
 
       try {
         const results = await Promise.allSettled([
@@ -1379,6 +1396,8 @@ describe('API database readiness and seed', () => {
         expect(fulfilled).toHaveLength(1);
         expect(rejected).toHaveLength(1);
         expect(rejected[0]?.reason).toMatchObject({ code: 'PERIOD_OVERLAP' });
+        // The loser hit the serialization failure and retried its read once.
+        expect(periodReads).toBe(3);
 
         const rows = await database.reportPeriod.findMany({
           where: yearWhere(2097),
