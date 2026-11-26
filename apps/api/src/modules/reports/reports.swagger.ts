@@ -183,3 +183,88 @@ export class ReportDetailResponseDto {
   @ApiProperty({ type: ReportDetailMetaDto, required: false })
   meta?: ReportDetailMetaDto;
 }
+
+export class ReportReviewQueuePersonDto {
+  @ApiProperty({ example: 62 })
+  id!: number;
+
+  @ApiProperty({ example: 'Trần Minh Quân' })
+  fullName!: string;
+}
+
+export class ReportReviewQueueBusinessDto {
+  @ApiProperty({ example: 14 })
+  id!: number;
+
+  @ApiProperty({ example: 'Công ty TNHH Bao bì Thuận Phát' })
+  name!: string;
+}
+
+export class ReportReviewQueuePeriodDto {
+  @ApiProperty({ example: 5 })
+  id!: number;
+
+  @ApiProperty({ example: 'Quý IV/2026' })
+  name!: string;
+}
+
+export class ReportReviewQueueItemDto {
+  @ApiProperty({ example: 12 })
+  id!: number;
+
+  @ApiProperty({ type: ReportReviewQueueBusinessDto })
+  business!: ReportReviewQueueBusinessDto;
+
+  @ApiProperty({ type: ReportReviewQueuePeriodDto })
+  period!: ReportReviewQueuePeriodDto;
+
+  @ApiProperty({ type: ReportReviewQueuePersonDto, nullable: true })
+  createdBy!: ReportReviewQueuePersonDto | null;
+
+  @ApiProperty({ type: ReportReviewQueuePersonDto })
+  submittedBy!: ReportReviewQueuePersonDto;
+
+  @ApiProperty({ format: 'date-time' })
+  submittedAt!: string;
+
+  @ApiProperty({ enum: ['under_review'], example: 'under_review' })
+  status!: 'under_review';
+
+  @ApiProperty({ example: 7 })
+  version!: number;
+}
+
+export class ReportReviewQueueListDataDto {
+  @ApiProperty({ type: ReportReviewQueueItemDto, isArray: true })
+  items!: ReportReviewQueueItemDto[];
+}
+
+export class ReportReviewQueuePaginationDto {
+  @ApiProperty({ example: 'offset', enum: ['offset'] })
+  type!: 'offset';
+
+  @ApiProperty({ example: 1 })
+  page!: number;
+
+  @ApiProperty({ example: 20 })
+  limit!: number;
+
+  @ApiProperty({ example: 8 })
+  total!: number;
+
+  @ApiProperty({ example: 1 })
+  totalPages!: number;
+}
+
+export class ReportReviewQueueMetaDto {
+  @ApiProperty({ type: ReportReviewQueuePaginationDto })
+  pagination!: ReportReviewQueuePaginationDto;
+}
+
+export class ReportReviewQueueResponseDto {
+  @ApiProperty({ type: ReportReviewQueueListDataDto })
+  data!: ReportReviewQueueListDataDto;
+
+  @ApiProperty({ type: ReportReviewQueueMetaDto })
+  meta!: ReportReviewQueueMetaDto;
+}
