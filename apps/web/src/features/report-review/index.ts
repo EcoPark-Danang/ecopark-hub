@@ -8,6 +8,7 @@ export { ReviewStep5ByproductExchange } from './components/ReviewStep5ByproductE
 export { ReviewStep6Emissions } from './components/ReviewStep6Emissions';
 // TEMPORARY: dev-only state preview for step 6.
 export { ReviewStep6EmissionsPreview } from './components/ReviewStep6EmissionsPreview';
+export { ReviewStepContent } from './components/ReviewStepContent';
 export { ReviewStepPlaceholder } from './components/ReviewStepPlaceholder';
 export {
   REVIEW_STEPS,

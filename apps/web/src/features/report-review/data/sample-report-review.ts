@@ -1,10 +1,8 @@
 import type { ReportReviewDetail } from '../types';
 
 /**
- * Sample review data mirroring the Figma design (node 172:789).
- *
- * `GET /api/reports/:reportId` still returns placeholder `sections`, so the
- * review screen renders this view model until the step readers land.
+ * Sample review view model mirroring the Figma design (node 172:789). Used by
+ * component tests; the review screen reads `GET /reports/:reportId`.
  */
 export function createSampleReportReview(reportId: number): ReportReviewDetail {
   return {

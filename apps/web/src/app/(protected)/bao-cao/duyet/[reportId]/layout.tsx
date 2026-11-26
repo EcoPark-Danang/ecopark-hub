@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
+import { SessionUnavailable } from '@/components/shared/SessionUnavailable';
 import {
   ReportReviewShell,
   ReportReviewSkeleton,
@@ -20,11 +21,17 @@ export default function ReportReviewLayout({
   return (
     <Suspense fallback={<ReportReviewSkeleton />}>
       {params.then(async ({ reportId }) => {
-        const detail = await getReportReview(reportId);
+        const result = await getReportReview(reportId);
 
-        if (!detail) {
+        if (result.status === 'session_unavailable') {
+          return <SessionUnavailable />;
+        }
+
+        if (result.status === 'not_found') {
           notFound();
         }
+
+        const { detail } = result;
 
         return (
           <ReportReviewShell detail={detail}>{children}</ReportReviewShell>

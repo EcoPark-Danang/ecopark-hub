@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createSampleReportReview } from '../data/sample-report-review';
 import { ReportReviewShell } from './ReportReviewShell';
+import { ReviewStepContent } from './ReviewStepContent';
 
 const navigation = vi.hoisted(() => ({ segment: '1' as string | null }));
 
@@ -252,6 +253,18 @@ describe('ReportReviewShell', () => {
 
       expect(comment.value).toContain(SAMPLE_NOTE);
       expect(comment.maxLength).toBe(comment.value.length + 500);
+    });
+  });
+
+  describe('step content', () => {
+    it('renders step content from the loaded detail', () => {
+      render(
+        <ReportReviewShell detail={createSampleReportReview(148)}>
+          <ReviewStepContent stepKey="general-production" />
+        </ReportReviewShell>,
+      );
+
+      expect(screen.getAllByText('Nguyễn Văn An').length).toBeGreaterThan(0);
     });
   });
 });
