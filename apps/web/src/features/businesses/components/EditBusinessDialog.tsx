@@ -28,10 +28,8 @@ import {
   cycleLockedYearFromError,
 } from '@/lib/api/error-presentation';
 
-import {
-  BUSINESS_OPERATING_STATUSES,
-  REPORT_CYCLE_OPTIONS,
-} from '../constants';
+import { BUSINESS_OPERATING_STATUSES } from '../constants';
+import { useBusinessCycleOptions } from '../hooks/useBusinessCycleOptions';
 import {
   type UpdateBusinessInput,
   updateBusinessInputSchema,
@@ -84,6 +82,7 @@ export function EditBusinessDialog({
     business ? initialForm(business) : null,
   );
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const { options: cycleOptions } = useBusinessCycleOptions();
 
   if (!business || !form) return null;
 
@@ -268,7 +267,7 @@ export function EditBusinessDialog({
                 <SelectValue placeholder="Chọn chu kỳ" />
               </SelectTrigger>
               <SelectContent>
-                {REPORT_CYCLE_OPTIONS.map((option) => (
+                {cycleOptions.map((option) => (
                   <SelectItem key={option.id} value={String(option.id)}>
                     {option.name}
                   </SelectItem>

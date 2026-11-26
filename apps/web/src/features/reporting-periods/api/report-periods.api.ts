@@ -4,11 +4,13 @@ import {
   type CreateReportPeriodRequest,
   type GenerateReportPeriodsRequest,
   type ReportCycleType,
+  type ReportCycleTypeOption,
   type ReportPeriod,
   type ReportPeriodStats,
   type ReportPeriodStatus,
   type UpdateReportPeriodRequest,
   generateReportPeriodsResponseSchema,
+  reportCycleTypeOptionSchema,
   reportPeriodSchema,
   reportPeriodStatsSchema,
 } from '@ecopark-hub/api-contract';
@@ -64,6 +66,14 @@ export async function fetchReportPeriods(
   );
 
   return { items: data, pagination };
+}
+
+export function fetchReportCycleTypes(): Promise<ReportCycleTypeOption[]> {
+  return apiFetch(
+    '/api/report-periods/cycle-types',
+    { method: 'GET' },
+    z.array(reportCycleTypeOptionSchema),
+  );
 }
 
 export function fetchReportPeriodStats(

@@ -19,6 +19,7 @@ import {
   archiveReportPeriod,
   createReportPeriod,
   deleteReportPeriod,
+  fetchReportCycleTypes,
   fetchReportPeriodStats,
   fetchReportPeriods,
   generateReportPeriods,
@@ -33,6 +34,16 @@ export function useReportPeriods(params: FetchReportPeriodsParams = {}) {
     queryKey: [...REPORT_PERIODS_QUERY_KEY, params],
     queryFn: () => fetchReportPeriods(params),
     placeholderData: keepPreviousData,
+  });
+}
+
+const CYCLE_TYPES_STALE_TIME_MS = 60 * 60 * 1000;
+
+export function useReportCycleTypes() {
+  return useQuery({
+    queryKey: [...REPORT_PERIODS_QUERY_KEY, 'cycle-types'],
+    queryFn: fetchReportCycleTypes,
+    staleTime: CYCLE_TYPES_STALE_TIME_MS,
   });
 }
 

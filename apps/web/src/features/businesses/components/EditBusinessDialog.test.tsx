@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -5,6 +6,15 @@ import { ApiError } from '@/lib/api/errors';
 
 import type { Business } from '../types';
 import { EditBusinessDialog } from './EditBusinessDialog';
+
+vi.mock('@/features/reporting-periods/api/report-periods.api', () => ({
+  fetchReportCycleTypes: vi.fn().mockResolvedValue([
+    { id: 11, code: 'monthly', name: 'Hàng tháng', monthCount: 1 },
+    { id: 17, code: 'bimonthly', name: '2 tháng/lần', monthCount: 2 },
+    { id: 12, code: 'quarterly', name: 'Hàng quý', monthCount: 3 },
+    { id: 19, code: 'supplementary', name: 'Bổ sung', monthCount: null },
+  ]),
+}));
 
 const business: Business = {
   id: 7,
@@ -21,25 +31,39 @@ const business: Business = {
   createdAt: '2026-11-09T00:00:00.000Z',
 };
 
+function wrap(ui: React.ReactNode) {
+  return (
+    <QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>
+  );
+}
+
+function renderDialog(ui: React.ReactNode) {
+  return render(wrap(ui));
+}
+
 describe('EditBusinessDialog', () => {
   it('initializes the form when a selected business arrives after mount', () => {
     const view = render(
-      <EditBusinessDialog
-        business={null}
-        open={false}
-        onOpenChangeAction={vi.fn()}
-        onSubmitAction={vi.fn()}
-      />,
+      wrap(
+        <EditBusinessDialog
+          business={null}
+          open={false}
+          onOpenChangeAction={vi.fn()}
+          onSubmitAction={vi.fn()}
+        />,
+      ),
     );
 
     view.rerender(
-      <EditBusinessDialog
-        key={business?.id ?? 'edit-business-dialog'}
-        business={business}
-        open
-        onOpenChangeAction={vi.fn()}
-        onSubmitAction={vi.fn()}
-      />,
+      wrap(
+        <EditBusinessDialog
+          key={business?.id ?? 'edit-business-dialog'}
+          business={business}
+          open
+          onOpenChangeAction={vi.fn()}
+          onSubmitAction={vi.fn()}
+        />,
+      ),
     );
 
     expect(screen.getByLabelText('Tên doanh nghiệp')).toHaveValue('Công ty cũ');
@@ -47,7 +71,7 @@ describe('EditBusinessDialog', () => {
 
   it('keeps tax code and industrial zone read-only and submits editable fields', () => {
     const onSubmitAction = vi.fn();
-    render(
+    renderDialog(
       <EditBusinessDialog
         business={business}
         open
@@ -77,7 +101,7 @@ describe('EditBusinessDialog', () => {
 
   it('disables the cycle select and explains the lock when the cycle is locked', () => {
     const onSubmitAction = vi.fn();
-    render(
+    renderDialog(
       <EditBusinessDialog
         business={{
           ...business,
@@ -104,7 +128,7 @@ describe('EditBusinessDialog', () => {
   });
 
   it('keeps the cycle select enabled when no cycle is locked', () => {
-    render(
+    renderDialog(
       <EditBusinessDialog
         business={{ ...business, reportCycleLockedYear: null }}
         open
@@ -118,7 +142,7 @@ describe('EditBusinessDialog', () => {
   });
 
   it('shows the lock message from a CYCLE_LOCKED_FOR_YEAR error by code', () => {
-    render(
+    renderDialog(
       <EditBusinessDialog
         business={business}
         open
@@ -143,7 +167,7 @@ describe('EditBusinessDialog', () => {
   });
 
   it('never offers the supplementary cycle', async () => {
-    render(
+    renderDialog(
       <EditBusinessDialog
         business={business}
         open
@@ -153,7 +177,9 @@ describe('EditBusinessDialog', () => {
     );
 
     fireEvent.click(screen.getByLabelText('Chu kỳ báo cáo'));
-    expect(await screen.findAllByRole('option')).not.toHaveLength(0);
+    expect(
+      await screen.findByRole('option', { name: '2 tháng/lần' }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: /Bổ sung/ })).toBeNull();
   });
 });

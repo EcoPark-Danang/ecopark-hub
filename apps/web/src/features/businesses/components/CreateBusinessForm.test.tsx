@@ -3,12 +3,20 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createBusiness } from '../api/businesses.api';
-import { REPORT_CYCLE_OPTIONS } from '../constants';
 import { CreateBusinessForm } from './CreateBusinessForm';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push }),
+}));
+
+vi.mock('@/features/reporting-periods/api/report-periods.api', () => ({
+  fetchReportCycleTypes: vi.fn().mockResolvedValue([
+    { id: 11, code: 'monthly', name: 'Hàng tháng', monthCount: 1 },
+    { id: 17, code: 'bimonthly', name: '2 tháng/lần', monthCount: 2 },
+    { id: 12, code: 'quarterly', name: 'Hàng quý', monthCount: 3 },
+    { id: 19, code: 'supplementary', name: 'Bổ sung', monthCount: null },
+  ]),
 }));
 
 vi.mock('../api/businesses.api', () => ({
@@ -105,9 +113,34 @@ describe('CreateBusinessForm', () => {
     });
   });
 
-  it('never offers the supplementary report cycle', () => {
-    const labels = REPORT_CYCLE_OPTIONS.map((option) => option.name);
+  it('defaults to the quarterly cycle id loaded from the API', async () => {
+    createBusinessMock.mockResolvedValueOnce({
+      id: 99,
+      name: 'Công ty Test Đà Nẵng',
+      taxCode: '0409999999',
+      email: 'test@danang.vn',
+      phone: '0905123456',
+      address: 'KCN Hòa Khánh, Đà Nẵng',
+      zoneId: 1,
+      operatingStatus: 'active',
+      createdAt: new Date().toISOString(),
+    });
+    renderForm();
+    await waitFor(() =>
+      expect(screen.getByLabelText('Chu kỳ báo cáo')).toHaveTextContent(
+        'Hàng quý (Mặc định)',
+      ),
+    );
+  });
 
-    expect(labels.join(' ')).not.toMatch(/Bổ sung/);
+  it('offers bimonthly and never the supplementary report cycle', async () => {
+    renderForm();
+
+    fireEvent.click(screen.getByLabelText('Chu kỳ báo cáo'));
+
+    expect(
+      await screen.findByRole('option', { name: /2 tháng\/lần/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Bổ sung/ })).toBeNull();
   });
 });

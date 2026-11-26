@@ -36,10 +36,8 @@ import {
 import { INVITATION_EXPIRY_HOURS } from '@/config/invitation';
 import { INDUSTRIAL_ZONES } from '@/config/zones';
 
-import {
-  BUSINESS_OPERATING_STATUSES,
-  REPORT_CYCLE_OPTIONS,
-} from '../constants';
+import { BUSINESS_OPERATING_STATUSES } from '../constants';
+import { useBusinessCycleOptions } from '../hooks/useBusinessCycleOptions';
 import { useCreateBusiness } from '../hooks/useBusinesses';
 import {
   type CreateBusinessInput,
@@ -55,7 +53,6 @@ const INITIAL_FORM: CreateBusinessInput = {
   zoneId: 1,
   operatingStatus: 'active',
   isFdi: false,
-  reportCycleTypeId: 2,
 };
 
 export function CreateBusinessForm() {
@@ -67,6 +64,8 @@ export function CreateBusinessForm() {
   );
 
   const createMutation = useCreateBusiness();
+  const { options: cycleOptions, defaultOptionId } = useBusinessCycleOptions();
+  const selectedCycleId = formData.reportCycleTypeId ?? defaultOptionId;
 
   const handleFieldChange = (
     field: keyof CreateBusinessInput,
@@ -105,20 +104,28 @@ export function CreateBusinessForm() {
     }
 
     setSaveAction(action);
-    createMutation.mutate(formData, {
-      onSuccess: () => {
-        setSaveAction(null);
-        if (action === 'save_and_add') {
-          setFormData(INITIAL_FORM);
-          setFieldErrors({});
-        } else {
-          router.push('/quan-tri/doanh-nghiep');
-        }
+    createMutation.mutate(
+      {
+        ...formData,
+        ...(selectedCycleId === undefined
+          ? {}
+          : { reportCycleTypeId: selectedCycleId }),
       },
-      onError: () => {
-        setSaveAction(null);
+      {
+        onSuccess: () => {
+          setSaveAction(null);
+          if (action === 'save_and_add') {
+            setFormData(INITIAL_FORM);
+            setFieldErrors({});
+          } else {
+            router.push('/quan-tri/doanh-nghiep');
+          }
+        },
+        onError: () => {
+          setSaveAction(null);
+        },
       },
-    });
+    );
   };
 
   return (
@@ -307,7 +314,9 @@ export function CreateBusinessForm() {
                   Chu kỳ báo cáo
                 </Label>
                 <Select
-                  value={String(formData.reportCycleTypeId ?? 2)}
+                  value={
+                    selectedCycleId === undefined ? '' : String(selectedCycleId)
+                  }
                   onValueChange={(value) =>
                     handleFieldChange('reportCycleTypeId', Number(value))
                   }
@@ -316,7 +325,7 @@ export function CreateBusinessForm() {
                     <SelectValue placeholder="Chọn chu kỳ báo cáo" />
                   </SelectTrigger>
                   <SelectContent>
-                    {REPORT_CYCLE_OPTIONS.map((cycle) => (
+                    {cycleOptions.map((cycle) => (
                       <SelectItem key={cycle.id} value={String(cycle.id)}>
                         {cycle.name} - {cycle.description}
                       </SelectItem>
