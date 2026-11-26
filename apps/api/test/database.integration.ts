@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 
 import type { INestApplication } from '@nestjs/common';
 
@@ -85,6 +87,40 @@ describe('API database readiness and seed', () => {
     expect(zones).toBe(2);
     expect(options).toBeGreaterThan(0);
     expect(seedAdmins).toBe(1);
+  });
+
+  it('inserts the bimonthly and supplementary cycle rows in an idempotent data migration', async () => {
+    const prisma = app.get(PrismaService);
+    const migrationName =
+      '20261127100000_report_cycle_types_bimonthly_supplementary_rows';
+    const applied = await prisma.$queryRaw<{ finished: boolean }[]>`
+      SELECT finished_at IS NOT NULL AS finished
+      FROM _prisma_migrations
+      WHERE migration_name = ${migrationName} AND rolled_back_at IS NULL`;
+    expect(applied).toEqual([{ finished: true }]);
+
+    const migrationSql = await readFile(
+      fileURLToPath(
+        new URL(
+          `../prisma/migrations/${migrationName}/migration.sql`,
+          import.meta.url,
+        ),
+      ),
+      'utf8',
+    );
+    // Re-running over existing rows must neither fail nor duplicate them.
+    await prisma.$executeRawUnsafe(migrationSql);
+
+    const rows = await prisma.reportCycleType.findMany({
+      where: { code: { in: ['bimonthly', 'supplementary'] } },
+      select: { code: true, name: true, monthCount: true },
+      orderBy: { code: 'asc' },
+    });
+    expect(rows).toEqual([
+      { code: 'bimonthly', name: '2 tháng/lần', monthCount: 2 },
+      { code: 'supplementary', name: 'Bổ sung', monthCount: null },
+    ]);
+    await expect(prisma.reportCycleType.count()).resolves.toBe(7);
   });
 
   it('lists portal cycle types without supplementary and bimonthly second', async () => {
