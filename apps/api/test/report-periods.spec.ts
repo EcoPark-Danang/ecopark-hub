@@ -1356,6 +1356,39 @@ describe('report-periods create and update endpoints', () => {
         );
       });
 
+      it('accepts a request with no body and no content type', async () => {
+        prisma.reportPeriod.findUnique.mockResolvedValue(active());
+        prisma.reportPeriod.update.mockResolvedValue(archived());
+        sessions.verify.mockResolvedValue({
+          id: 42,
+          role: 'admin',
+          status: 'active',
+          businessId: null,
+        });
+        await request(app.getHttpServer())
+          .post('/api/report-periods/20/archive')
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200);
+        expect(audit.recordInTransaction.mock.calls[0]?.[1].metadata).toEqual({
+          reason: null,
+        });
+      });
+
+      it('accepts an unarchive request with no body', async () => {
+        prisma.reportPeriod.findUnique.mockResolvedValue(archived());
+        prisma.reportPeriod.update.mockResolvedValue(active());
+        sessions.verify.mockResolvedValue({
+          id: 42,
+          role: 'admin',
+          status: 'active',
+          businessId: null,
+        });
+        await request(app.getHttpServer())
+          .post('/api/report-periods/20/unarchive')
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200);
+      });
+
       it('audits a null reason when omitted', async () => {
         prisma.reportPeriod.findUnique.mockResolvedValue(active());
         prisma.reportPeriod.update.mockResolvedValue(archived());

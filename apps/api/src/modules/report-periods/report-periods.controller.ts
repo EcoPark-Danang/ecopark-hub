@@ -27,6 +27,7 @@ import {
 } from '@nestjs/swagger';
 
 import type { Request, Response } from 'express';
+import { z } from 'zod';
 
 import {
   type ArchiveReportPeriodRequest,
@@ -75,6 +76,12 @@ import {
 type AuthenticatedRequest = Request & {
   user?: { sub?: number; role?: string };
 };
+
+// A body-less POST leaves req.body undefined; the reason is optional.
+const archiveBodySchema = z.preprocess(
+  (body) => body ?? {},
+  archiveReportPeriodRequestSchema,
+);
 
 const MAX_POSTGRES_INT = 2_147_483_647;
 
@@ -297,7 +304,7 @@ export class ReportPeriodsController {
   async archive(
     @Req() request: AuthenticatedRequest,
     @Param('periodId') periodId: string,
-    @Body({ schema: archiveReportPeriodRequestSchema })
+    @Body({ schema: archiveBodySchema })
     input: ArchiveReportPeriodRequest,
   ) {
     const actor = this.requireActor(request);
