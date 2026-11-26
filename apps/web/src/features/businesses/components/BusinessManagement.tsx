@@ -350,6 +350,7 @@ export function BusinessManagement({
         }}
         onSubmitAction={handleUpdateBusiness}
         isPending={updateBusinessMutation.isPending}
+        submitError={updateBusinessMutation.error}
       />
 
       <DeleteBusinessDialog

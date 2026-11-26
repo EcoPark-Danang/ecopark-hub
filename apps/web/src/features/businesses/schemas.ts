@@ -33,6 +33,7 @@ export const businessSchema = z.object({
   operatingStatus: businessOperatingStatusSchema,
   isFdi: z.boolean(),
   reportCycleTypeId: z.number().int().nullable().optional(),
+  reportCycleLockedYear: z.number().int().nullable().optional(),
   invitationStatus: businessInvitationStatusSchema,
   invitedAt: z.string().nullable().optional(),
   onboardedAt: z.string().nullable().optional(),
@@ -143,6 +144,7 @@ export const businessMutationResponseSchema = z.object({
   operatingStatus: businessOperatingStatusSchema,
   isFdi: z.boolean(),
   reportCycleTypeId: z.number().int().nullable().optional(),
+  reportCycleLockedYear: z.number().int().nullable().optional(),
   invitationStatus: businessInvitationStatusSchema.optional(),
   invitedAt: z.string().nullable().optional(),
   onboardedAt: z.string().nullable().optional(),
@@ -165,6 +167,7 @@ export const createBusinessResponseSchema = z.object({
   operatingStatus: businessOperatingStatusSchema,
   isFdi: z.boolean().optional(),
   reportCycleTypeId: z.number().nullable().optional(),
+  reportCycleLockedYear: z.number().int().nullable().optional(),
   createdAt: z.string(),
 });
 

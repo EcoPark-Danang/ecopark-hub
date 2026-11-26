@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { ApiError } from '@/lib/api/errors';
+
 import type { Business } from '../types';
 import { EditBusinessDialog } from './EditBusinessDialog';
 
@@ -71,5 +73,87 @@ describe('EditBusinessDialog', () => {
     expect(submitted).toBeDefined();
     expect(submitted).not.toHaveProperty('taxCode');
     expect(submitted).not.toHaveProperty('zoneId');
+  });
+
+  it('disables the cycle select and explains the lock when the cycle is locked', () => {
+    const onSubmitAction = vi.fn();
+    render(
+      <EditBusinessDialog
+        business={{
+          ...business,
+          reportCycleTypeId: 2,
+          reportCycleLockedYear: 2026,
+        }}
+        open
+        onOpenChangeAction={vi.fn()}
+        onSubmitAction={onSubmitAction}
+      />,
+    );
+
+    expect(screen.getByLabelText('Chu kỳ báo cáo')).toBeDisabled();
+    expect(
+      screen.getByText(
+        'Chu kỳ báo cáo năm 2026 đã cố định, có thể đổi từ 01/01/2027',
+      ),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+    expect(onSubmitAction.mock.calls[0]?.[0]).not.toHaveProperty(
+      'reportCycleTypeId',
+    );
+  });
+
+  it('keeps the cycle select enabled when no cycle is locked', () => {
+    render(
+      <EditBusinessDialog
+        business={{ ...business, reportCycleLockedYear: null }}
+        open
+        onOpenChangeAction={vi.fn()}
+        onSubmitAction={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByLabelText('Chu kỳ báo cáo')).toBeEnabled();
+    expect(screen.queryByText(/đã cố định/)).not.toBeInTheDocument();
+  });
+
+  it('shows the lock message from a CYCLE_LOCKED_FOR_YEAR error by code', () => {
+    render(
+      <EditBusinessDialog
+        business={business}
+        open
+        onOpenChangeAction={vi.fn()}
+        onSubmitAction={vi.fn()}
+        submitError={
+          new ApiError({
+            status: 409,
+            code: 'CYCLE_LOCKED_FOR_YEAR',
+            message: 'anything',
+            details: { year: 2026, changeAllowedFrom: '2027-01-01' },
+          })
+        }
+      />,
+    );
+
+    expect(
+      screen.getByText(
+        'Chu kỳ báo cáo năm 2026 đã cố định, có thể đổi từ 01/01/2027',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('never offers the supplementary cycle', async () => {
+    render(
+      <EditBusinessDialog
+        business={business}
+        open
+        onOpenChangeAction={vi.fn()}
+        onSubmitAction={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByLabelText('Chu kỳ báo cáo'));
+    expect(await screen.findAllByRole('option')).not.toHaveLength(0);
+    expect(screen.queryByRole('option', { name: /Bổ sung/ })).toBeNull();
   });
 });

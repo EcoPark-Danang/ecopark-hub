@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createBusiness } from '../api/businesses.api';
+import { REPORT_CYCLE_OPTIONS } from '../constants';
 import { CreateBusinessForm } from './CreateBusinessForm';
 
 const push = vi.fn();
@@ -102,5 +103,11 @@ describe('CreateBusinessForm', () => {
     await waitFor(() => {
       expect(push).toHaveBeenCalledWith('/quan-tri/doanh-nghiep');
     });
+  });
+
+  it('never offers the supplementary report cycle', () => {
+    const labels = REPORT_CYCLE_OPTIONS.map((option) => option.name);
+
+    expect(labels.join(' ')).not.toMatch(/Bổ sung/);
   });
 });

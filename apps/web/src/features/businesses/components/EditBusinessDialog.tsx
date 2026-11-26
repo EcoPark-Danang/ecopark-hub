@@ -23,6 +23,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  cycleLockedMessage,
+  cycleLockedYearFromError,
+} from '@/lib/api/error-presentation';
 
 import {
   BUSINESS_OPERATING_STATUSES,
@@ -40,6 +44,7 @@ type EditBusinessDialogProps = {
   onOpenChangeAction: (open: boolean) => void;
   onSubmitAction: (data: UpdateBusinessInput) => void;
   isPending?: boolean;
+  submitError?: unknown;
 };
 
 type FormState = {
@@ -73,6 +78,7 @@ export function EditBusinessDialog({
   onOpenChangeAction,
   onSubmitAction,
   isPending = false,
+  submitError,
 }: EditBusinessDialogProps) {
   const [form, setForm] = useState<FormState | null>(() =>
     business ? initialForm(business) : null,
@@ -80,6 +86,11 @@ export function EditBusinessDialog({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   if (!business || !form) return null;
+
+  const lockedYear = business.reportCycleLockedYear ?? null;
+  const cycleLocked = lockedYear !== null;
+  const errorYear = cycleLockedYearFromError(submitError, lockedYear);
+  const cycleMessageYear = cycleLocked ? lockedYear : errorYear;
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -90,7 +101,7 @@ export function EditBusinessDialog({
       address: form.address.trim() || null,
       operatingStatus: form.operatingStatus,
       isFdi: form.isFdi,
-      ...(form.reportCycleTypeId
+      ...(form.reportCycleTypeId && !cycleLocked
         ? { reportCycleTypeId: Number(form.reportCycleTypeId) }
         : {}),
     });
@@ -248,7 +259,7 @@ export function EditBusinessDialog({
             <Label htmlFor="edit-business-cycle">Chu kỳ báo cáo</Label>
             <Select
               value={form.reportCycleTypeId}
-              disabled={isPending}
+              disabled={isPending || cycleLocked}
               onValueChange={(value) =>
                 setForm({ ...form, reportCycleTypeId: value })
               }
@@ -264,6 +275,17 @@ export function EditBusinessDialog({
                 ))}
               </SelectContent>
             </Select>
+            {cycleMessageYear === null ? null : (
+              <p
+                className={
+                  cycleLocked
+                    ? 'text-[11px] text-muted-foreground'
+                    : 'text-xs text-destructive'
+                }
+              >
+                {cycleLockedMessage(cycleMessageYear)}
+              </p>
+            )}
           </div>
 
           <DialogFooter className="gap-2 pt-2 sm:col-span-2">

@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ApiError } from '@/lib/api/errors';
+
 import { confirmBusinessOnboarding } from '../api/business-profile.api';
 import { BusinessOnboardingForm } from './BusinessOnboardingForm';
 
@@ -33,13 +35,14 @@ const business = {
     { id: 1, name: 'Hàng tháng' },
     { id: 2, name: 'Hàng quý' },
   ],
+  reportCycleLockedYear: null as number | null,
   onboardedAt: null,
 };
 
-function renderForm() {
+function renderForm(overrides: Partial<typeof business> = {}) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <BusinessOnboardingForm business={business} />
+      <BusinessOnboardingForm business={{ ...business, ...overrides }} />
     </QueryClientProvider>,
   );
 }
@@ -87,5 +90,49 @@ describe('BusinessOnboardingForm', () => {
     );
     expect(replace).toHaveBeenCalledWith('/doanh-nghiep');
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it('disables the cycle select and explains the lock', () => {
+    renderForm({ reportCycleLockedYear: 2026 });
+
+    expect(
+      screen.getByRole('combobox', { name: 'Chu kỳ báo cáo' }),
+    ).toBeDisabled();
+    expect(
+      screen.getByText(
+        'Chu kỳ báo cáo năm 2026 đã cố định, có thể đổi từ 01/01/2027',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps the cycle select enabled when not locked', () => {
+    renderForm();
+
+    expect(
+      screen.getByRole('combobox', { name: 'Chu kỳ báo cáo' }),
+    ).toBeEnabled();
+    expect(screen.queryByText(/đã cố định/)).not.toBeInTheDocument();
+  });
+
+  it('maps CYCLE_LOCKED_FOR_YEAR by code to the lock message', async () => {
+    confirmMock.mockRejectedValue(
+      new ApiError({
+        status: 409,
+        code: 'CYCLE_LOCKED_FOR_YEAR',
+        message: 'ignored',
+        details: { year: 2026, changeAllowedFrom: '2027-01-01' },
+      }),
+    );
+    renderForm();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận thông tin' }));
+
+    expect(
+      (
+        await screen.findAllByText(
+          'Chu kỳ báo cáo năm 2026 đã cố định, có thể đổi từ 01/01/2027',
+        )
+      ).length,
+    ).toBeGreaterThan(0);
   });
 });
