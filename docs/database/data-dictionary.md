@@ -121,24 +121,29 @@ Tài khoản đăng nhập hệ thống — dùng chung cho cả 5 vai trò.
 
 Danh mục loại chu kỳ báo cáo định kỳ.
 
-| Tên cột (EN)  | Kiểu dữ liệu   | Ràng buộc        | Mô tả (VN)                                                                |
-| :------------ | :------------- | :--------------- | :------------------------------------------------------------------------ |
-| `id`          | `serial`       | PK               | Khóa chính tự tăng                                                        |
-| `code`        | `enum`         | UNIQUE, NOT NULL | `monthly` \| `quarterly` \| `every_4_months` \| `semi_annual` \| `annual` |
-| `name`        | `varchar(100)` | NOT NULL         | Tên hiển thị (VD: Hàng tháng, Hàng quý...)                                |
-| `month_count` | `smallint`     | NOT NULL         | Số tháng tương ứng (1/3/4/6/12) — dùng để quy đổi                         |
+| Tên cột (EN)  | Kiểu dữ liệu   | Ràng buộc        | Mô tả (VN)                                                                                                  |
+| :------------ | :------------- | :--------------- | :---------------------------------------------------------------------------------------------------------- |
+| `id`          | `serial`       | PK               | Khóa chính tự tăng                                                                                          |
+| `code`        | `enum`         | UNIQUE, NOT NULL | `monthly` \| `bimonthly` \| `quarterly` \| `every_4_months` \| `semi_annual` \| `annual` \| `supplementary` |
+| `name`        | `varchar(100)` | NOT NULL         | Tên hiển thị (VD: Hàng tháng, Hàng quý...)                                                                  |
+| `month_count` | `smallint`     | NULL, CHECK      | Số tháng tương ứng (1/2/3/4/6/12); `NULL` cho kỳ bổ sung (`supplementary`)                                  |
+
+Ràng buộc `CHECK`: `month_count IS NULL OR month_count IN (1, 2, 3, 4, 6, 12)`. API công khai ánh xạ `semi_annual` ⇄ `biannual`.
 
 ### 2.5. `report_periods`
 
 Một kỳ báo cáo cụ thể theo thời gian thực (VD: 'Tháng 3/2026', 'Quý 1/2026').
 
-| Tên cột (EN)    | Kiểu dữ liệu   | Ràng buộc                    | Mô tả (VN)                          |
-| :-------------- | :------------- | :--------------------------- | :---------------------------------- |
-| `id`            | `serial`       | PK                           | Khóa chính tự tăng                  |
-| `cycle_type_id` | `int`          | FK → `report_cycle_types.id` | Kỳ này thuộc loại chu kỳ nào        |
-| `name`          | `varchar(100)` | NOT NULL                     | Tên hiển thị của kỳ                 |
-| `start_date`    | `date`         | NOT NULL                     | Ngày bắt đầu kỳ                     |
-| `end_date`      | `date`         | NOT NULL                     | Ngày kết thúc kỳ (xác định quá hạn) |
+| Tên cột (EN)          | Kiểu dữ liệu     | Ràng buộc                                 | Mô tả (VN)                                                      |
+| :-------------------- | :--------------- | :---------------------------------------- | :-------------------------------------------------------------- |
+| `id`                  | `serial`         | PK                                        | Khóa chính tự tăng                                              |
+| `cycle_type_id`       | `int`            | FK → `report_cycle_types.id`              | Kỳ này thuộc loại chu kỳ nào                                    |
+| `name`                | `varchar(100)`   | NOT NULL                                  | Tên hiển thị của kỳ                                             |
+| `start_date`          | `date`           | NOT NULL                                  | Ngày bắt đầu kỳ                                                 |
+| `end_date`            | `date`           | NOT NULL                                  | Ngày kết thúc kỳ                                                |
+| `submission_deadline` | `timestamptz(3)` | NULL                                      | Hạn nộp; mặc định (khi `NULL`) là cuối ngày `end_date` (giờ VN) |
+| `archived_at`         | `timestamptz(3)` | NULL                                      | Thời điểm lưu trữ kỳ; `NULL` nếu chưa lưu trữ                   |
+| `archived_by_id`      | `int`            | FK → `users.id`, NULL, ON DELETE SET NULL | Người lưu trữ kỳ                                                |
 
 ### 2.6. `option_lists`
 

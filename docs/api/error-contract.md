@@ -35,18 +35,23 @@ second local error catalog.
 
 ## Canonical decision table
 
-| Situation                           | Code                    | HTTP status | Required UI behavior                                                             |
-| ----------------------------------- | ----------------------- | ----------: | -------------------------------------------------------------------------------- |
-| Login information is wrong          | `INVALID_CREDENTIALS`   |         401 | Show `Email hoặc mật khẩu không đúng.` only in login context.                    |
-| Session/token is invalid or expired | `UNAUTHORIZED`          |         401 | Refresh once where allowed, otherwise request login; never show credential copy. |
-| Validation failed                   | `VALIDATION_ERROR`      |         400 | Map `details.issues[]` to fields; use generic fallback only for unbound issues.  |
-| Account is locked                   | `ACCOUNT_LOCKED`        |         423 | Show retry duration from structured metadata.                                    |
-| Too many requests                   | `RATE_LIMITED`          |         429 | Show retry duration and respect `Retry-After`.                                   |
-| Browser/BFF cannot connect          | `NETWORK_ERROR`         |  503 at BFF | Show connection guidance and retry action.                                       |
-| Upstream is unavailable             | `SERVICE_UNAVAILABLE`   |         503 | Show temporary-system message and retry action.                                  |
-| Request exceeded timeout            | `TIMEOUT`               |         504 | Show slow-response message and retry action.                                     |
-| Upstream response is malformed      | `INVALID_RESPONSE`      |         502 | Show safe system-data message; log diagnostic context server-side.               |
-| Unhandled server failure            | `INTERNAL_SERVER_ERROR` |         500 | Show generic incident message; never leak exception text.                        |
+| Situation                           | Code                    | HTTP status | Required UI behavior                                                                   |
+| ----------------------------------- | ----------------------- | ----------: | -------------------------------------------------------------------------------------- |
+| Login information is wrong          | `INVALID_CREDENTIALS`   |         401 | Show `Email hoặc mật khẩu không đúng.` only in login context.                          |
+| Session/token is invalid or expired | `UNAUTHORIZED`          |         401 | Refresh once where allowed, otherwise request login; never show credential copy.       |
+| Validation failed                   | `VALIDATION_ERROR`      |         400 | Map `details.issues[]` to fields; use generic fallback only for unbound issues.        |
+| Account is locked                   | `ACCOUNT_LOCKED`        |         423 | Show retry duration from structured metadata.                                          |
+| Too many requests                   | `RATE_LIMITED`          |         429 | Show retry duration and respect `Retry-After`.                                         |
+| Browser/BFF cannot connect          | `NETWORK_ERROR`         |  503 at BFF | Show connection guidance and retry action.                                             |
+| Upstream is unavailable             | `SERVICE_UNAVAILABLE`   |         503 | Show temporary-system message and retry action.                                        |
+| Request exceeded timeout            | `TIMEOUT`               |         504 | Show slow-response message and retry action.                                           |
+| Upstream response is malformed      | `INVALID_RESPONSE`      |         502 | Show safe system-data message; log diagnostic context server-side.                     |
+| Unhandled server failure            | `INTERNAL_SERVER_ERROR` |         500 | Show generic incident message; never leak exception text.                              |
+| Period overlaps an existing period  | `PERIOD_OVERLAP`        |         409 | Show `Kỳ báo cáo bị trùng với kỳ đã có.` and list `details.conflicts`.                 |
+| Period already has reports          | `PERIOD_IN_USE`         |         409 | Show `Kỳ báo cáo đã có báo cáo, không thể thay đổi.`; offer archive instead of delete. |
+| Period is archived                  | `PERIOD_ARCHIVED`       |         409 | Show `Kỳ báo cáo đã được lưu trữ.`; offer unarchive.                                   |
+| Period status forbids the action    | `PERIOD_STATUS_INVALID` |         409 | Show `Trạng thái kỳ báo cáo không cho phép thao tác này.`                              |
+| Business cycle is locked this year  | `CYCLE_LOCKED_FOR_YEAR` |         409 | Show `Chu kỳ báo cáo năm nay đã cố định.`; use `details.changeAllowedFrom`.            |
 
 The current system uses 400 for validation. Do not introduce 422 in an
 individual endpoint. If the product later adopts 422, update the shared
