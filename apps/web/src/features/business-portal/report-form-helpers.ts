@@ -47,9 +47,15 @@ export function isAllowedReportFile(file: File): boolean {
   );
 }
 
-// TODO: replace with POST /reports/:reportId/submit once the API exists.
-export function simulateReportSubmit(): Promise<void> {
-  return new Promise((resolve) => {
-    window.setTimeout(resolve, 300);
-  });
+/**
+ * First step named by submit issues: `steps.<key>` for `REPORT_NOT_READY`,
+ * `sections.<key>.…` for `VALIDATION_ERROR` (contract 4.6).
+ */
+export function firstIssueStep(
+  issues: readonly { path: string }[],
+): ReportStepKey | undefined {
+  const keys = new Set(
+    issues.map(({ path }) => path.split('.')[1]).filter(Boolean),
+  );
+  return REPORT_STEP_KEYS.find((key) => keys.has(key));
 }

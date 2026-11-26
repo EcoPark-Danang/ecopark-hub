@@ -38,6 +38,29 @@ export function saveReportStepDraft(
   );
 }
 
+/**
+ * "Nộp báo cáo": revalidates all six steps and moves the report to
+ * `under_review` (contract 4.6).
+ */
+export function submitReport({
+  reportId,
+  version,
+}: {
+  reportId: number;
+  /** Report version after step 6 was completed, sent as `If-Match`. */
+  version: number;
+}): Promise<ReportDetail> {
+  return apiFetch(
+    `/api/reports/${reportId}/submit`,
+    {
+      method: 'POST',
+      body: { confirmation: true },
+      headers: ifMatch(version),
+    },
+    reportDetailSchema,
+  );
+}
+
 /** "Tiếp tục": validates and completes the step (contract 4.5). */
 export function completeReportStep(
   mutation: ReportStepMutation,
