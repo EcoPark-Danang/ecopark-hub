@@ -20,6 +20,16 @@ export function toVietnamDate(isoDateTime: string | null): string {
   return shifted.toISOString().slice(0, 10);
 }
 
+const VIETNAM_YEAR_FORMAT = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  year: 'numeric',
+});
+
+/** Asia/Ho_Chi_Minh calendar year of an instant (default: now). */
+export function vietnamYear(instant: Date = new Date()): number {
+  return Number(VIETNAM_YEAR_FORMAT.format(instant));
+}
+
 const conflictsSchema = z.array(
   z.object({
     id: z.number(),

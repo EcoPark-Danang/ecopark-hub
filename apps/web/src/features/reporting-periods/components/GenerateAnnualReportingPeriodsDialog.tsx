@@ -28,7 +28,7 @@ import { cn } from '@/lib/utils';
 import { RECURRING_CYCLE_TYPES, REPORTING_CYCLE_CONFIG } from '../constants';
 import { useReportPeriodMutations } from '../hooks/useReportPeriods';
 import type { PlannedReportPeriod, RecurringReportCycleType } from '../types';
-import { describePeriodError, formatDate } from '../utils';
+import { describePeriodError, formatDate, vietnamYear } from '../utils';
 import { FormError, RequiredMark } from './FormParts';
 
 type CycleSelection = 'all' | RecurringReportCycleType;
@@ -53,7 +53,7 @@ function yearLabel(year: number, currentYear: number) {
 export function GenerateAnnualReportingPeriodsDialog({
   open,
   onOpenChangeAction,
-  currentYear = new Date().getFullYear(),
+  currentYear = vietnamYear(),
 }: GenerateAnnualReportingPeriodsDialogProps) {
   const { mutateAsync: generate } = useReportPeriodMutations().generate;
   const [year, setYear] = useState(currentYear);

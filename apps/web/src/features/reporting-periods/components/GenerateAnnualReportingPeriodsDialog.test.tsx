@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/lib/api/errors';
 
@@ -159,5 +159,43 @@ describe('GenerateAnnualReportingPeriodsDialog', () => {
       expect.objectContaining({ skipExisting: false, dryRun: true }),
     );
     expect(confirm()).toBeDisabled();
+  });
+
+  describe('default year', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+    });
+
+    it.each([
+      // 00:30 on 1 January 2027 in Vietnam, still 2026 in New York.
+      ['2026-12-31T17:30:00.000Z', 2027],
+      // 23:30 on 31 December 2026 in Vietnam, already 2027 in UTC+14.
+      ['2026-12-31T16:30:00.000Z', 2026],
+    ])(
+      'previews the Vietnam calendar year at %s',
+      async (instant, expectedYear) => {
+        // Node applies a TZ change at runtime: run with a non-Vietnam zone.
+        vi.stubEnv(
+          'TZ',
+          expectedYear === 2027 ? 'America/New_York' : 'Pacific/Kiritimati',
+        );
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(instant));
+
+        render(
+          <GenerateAnnualReportingPeriodsDialog
+            open
+            onOpenChangeAction={vi.fn()}
+          />,
+        );
+
+        await waitFor(() =>
+          expect(mocks.generate).toHaveBeenCalledWith(
+            expect.objectContaining({ year: expectedYear, dryRun: true }),
+          ),
+        );
+      },
+    );
   });
 });

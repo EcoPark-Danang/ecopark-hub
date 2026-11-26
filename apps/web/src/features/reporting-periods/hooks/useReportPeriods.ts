@@ -29,6 +29,12 @@ import {
 
 export const REPORT_PERIODS_QUERY_KEY = ['report-periods'] as const;
 
+/**
+ * Cycle types are reference data, kept outside the `['report-periods']` prefix
+ * so period mutations do not refetch them.
+ */
+export const REPORT_CYCLE_TYPES_QUERY_KEY = ['report-cycle-types'] as const;
+
 export function useReportPeriods(params: FetchReportPeriodsParams = {}) {
   return useQuery({
     queryKey: [...REPORT_PERIODS_QUERY_KEY, params],
@@ -41,7 +47,7 @@ const CYCLE_TYPES_STALE_TIME_MS = 60 * 60 * 1000;
 
 export function useReportCycleTypes() {
   return useQuery({
-    queryKey: [...REPORT_PERIODS_QUERY_KEY, 'cycle-types'],
+    queryKey: REPORT_CYCLE_TYPES_QUERY_KEY,
     queryFn: fetchReportCycleTypes,
     staleTime: CYCLE_TYPES_STALE_TIME_MS,
   });
@@ -59,7 +65,8 @@ export function useReportPeriodStats(
 
 /**
  * Mutations for report periods. Each one invalidates the `['report-periods']`
- * prefix, which covers both the list and the stats queries.
+ * prefix, which covers both the list and the stats queries; a dry-run
+ * generate changes nothing, so it invalidates nothing.
  */
 export function useReportPeriodMutations() {
   const queryClient = useQueryClient();
@@ -85,7 +92,7 @@ export function useReportPeriodMutations() {
     generate: useMutation({
       mutationFn: (input: GenerateReportPeriodsRequest) =>
         generateReportPeriods(input),
-      onSuccess,
+      onSuccess: (_result, input) => (input.dryRun ? undefined : onSuccess()),
     }),
     archive: useMutation({
       mutationFn: ({ id, reason }: { id: number; reason?: string }) =>

@@ -53,10 +53,13 @@ describe('report period archive BFF route', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('rejects a malformed period id with 400 before forwarding', async () => {
+  it('returns 404 NOT_FOUND for a malformed period id before forwarding', async () => {
     const response = await POST(request(), ctx('nope'));
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: 'NOT_FOUND' },
+    });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

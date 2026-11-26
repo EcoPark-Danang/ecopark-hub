@@ -32,13 +32,16 @@ describe('report period item BFF route', () => {
     });
   });
 
-  it('rejects an invalid period id before forwarding', async () => {
+  it('returns 404 NOT_FOUND for a malformed period id before forwarding', async () => {
     const response = await DELETE(
       new Request('http://localhost:3001/api/report-periods/nope'),
       ctx('nope'),
     );
 
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toMatchObject({
+      error: { code: 'NOT_FOUND' },
+    });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
