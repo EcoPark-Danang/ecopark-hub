@@ -58,7 +58,6 @@ describe('ReportsRepository report history', () => {
     const report = {
       id: 12,
       status: 'draft',
-      version: 2,
       submittedAt: null,
       updatedAt: createdAt,
       reviewedAt: null,
@@ -67,8 +66,6 @@ describe('ReportsRepository report history', () => {
       period: {
         id: 5,
         name: 'Quý IV/2026',
-        startDate: new Date('2026-10-01T00:00:00.000Z'),
-        cycleType: { code: 'quarterly' },
       },
       submittedBy: null,
       reviewedBy: null,
@@ -105,7 +102,6 @@ describe('ReportsRepository report history', () => {
       items: [
         {
           id: 12,
-          reportCode: 'BC-2026-Q4-0012',
           business: { id: 14, name: 'Công ty A' },
           period: { id: 5, name: 'Quý IV/2026' },
           submissionNumber: 2,

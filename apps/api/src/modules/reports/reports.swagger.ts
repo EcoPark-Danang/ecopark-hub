@@ -214,9 +214,6 @@ export class ReportHistoryItemResponseDto {
   @ApiProperty({ example: 12 })
   id!: ReportHistoryListItem['id'];
 
-  @ApiProperty({ example: 'BC-2026-Q4-0012' })
-  reportCode!: ReportHistoryListItem['reportCode'];
-
   @ApiProperty({
     type: 'object',
     required: ['id', 'name'],

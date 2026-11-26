@@ -285,21 +285,13 @@ const reportReviewSelect = {
 const reportHistorySelect = {
   id: true,
   status: true,
-  version: true,
   submittedAt: true,
-  updatedAt: true,
   reviewedAt: true,
   reviewNote: true,
   business: { select: { id: true, name: true } },
   period: {
-    select: {
-      id: true,
-      name: true,
-      startDate: true,
-      cycleType: { select: { code: true } },
-    },
+    select: { id: true, name: true },
   },
-  submittedBy: { select: { id: true, fullName: true } },
   reviewedBy: { select: { id: true, fullName: true } },
 } satisfies Prisma.ReportSelect;
 
@@ -438,26 +430,6 @@ function reviewReportScope(actor: ReportActor): Prisma.ReportWhereInput {
         }
       : {}),
   };
-}
-
-function reportCode(record: Pick<ReportHistoryRecord, 'id' | 'period'>) {
-  const year = record.period.startDate.getUTCFullYear();
-  const month = record.period.startDate.getUTCMonth();
-  const cycle = record.period.cycleType.code;
-  const segment =
-    cycle === 'quarterly'
-      ? `Q${Math.floor(month / 3) + 1}`
-      : cycle === 'monthly'
-        ? `M${month + 1}`
-        : cycle === 'semi_annual'
-          ? `H${month < 6 ? 1 : 2}`
-          : cycle === 'annual'
-            ? 'N'
-            : cycle === 'every_4_months'
-              ? `P${Math.floor(month / 4) + 1}`
-              : cycle;
-
-  return `BC-${year}-${segment}-${String(record.id).padStart(4, '0')}`;
 }
 
 function reportCodeId(search: string | undefined): number | undefined {
@@ -655,7 +627,6 @@ export class ReportsRepository {
     return {
       items: reports.map((report) => ({
         id: report.id,
-        reportCode: reportCode(report),
         business: report.business,
         period: { id: report.period.id, name: report.period.name },
         submissionNumber: Math.max(

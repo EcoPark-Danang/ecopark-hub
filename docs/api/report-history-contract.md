@@ -84,7 +84,6 @@ filters.
   "items": [
     {
       "id": 12,
-      "reportCode": "BC-2026-Q4-0012",
       "business": { "id": 14, "name": "Công ty TNHH Bao bì Thuận Phát" },
       "period": { "id": 5, "name": "Quý IV/2026" },
       "submissionNumber": 2,
@@ -125,8 +124,6 @@ global review queue.
   `submittedById`.
 - `submissionNumber` is derived by counting transitions into `under_review`,
   with a minimum display value of `1` for an unsent draft.
-- `reportCode` must have a deterministic server-side derivation or a dedicated
-  domain field before runtime implementation is merged.
 - The current schema has no comment/read-state model. `newCommentCount` must
   come from a future comment/read source or explicitly remain `0`; it must not
   be inferred from `reviewNote`.

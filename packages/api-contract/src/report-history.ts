@@ -36,7 +36,6 @@ export type ReportHistoryPerson = z.infer<typeof reportHistoryPersonSchema>;
 
 export const reportHistoryListItemSchema = z.strictObject({
   id: z.number().int().positive(),
-  reportCode: z.string().trim().min(1),
   business: z.strictObject({
     id: z.number().int().positive(),
     name: z.string().trim().min(1),

@@ -531,7 +531,6 @@ describe('ReportsService history list', () => {
   it('returns creator-scoped history items with offset pagination', async () => {
     const item = {
       id: 12,
-      reportCode: 'BC-2026-Q4-0012',
       business: { id: 14, name: 'Công ty A' },
       period: { id: 5, name: 'Quý IV/2026' },
       submissionNumber: 2,
