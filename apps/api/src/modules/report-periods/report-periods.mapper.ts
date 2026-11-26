@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 
-import type { ReportPeriod } from '@ecopark-hub/api-contract';
+import type {
+  PlannedReportPeriod,
+  ReportPeriod,
+} from '@ecopark-hub/api-contract';
 
 import type { UserRole } from '@generated/prisma/client.js';
 import {
@@ -9,7 +12,10 @@ import {
   toPublicCycleCode,
 } from '@shared/report-periods/period-rules.js';
 
-import type { ReportPeriodRecord } from './report-periods.repository.js';
+import type {
+  PlannedOutcome,
+  ReportPeriodRecord,
+} from './report-periods.repository.js';
 
 @Injectable()
 export class ReportPeriodsMapper {
@@ -42,6 +48,19 @@ export class ReportPeriodsMapper {
       },
       createdAt: record.createdAt.toISOString(),
       updatedAt: record.updatedAt.toISOString(),
+    };
+  }
+
+  toPlanned(planned: PlannedOutcome): PlannedReportPeriod {
+    return {
+      name: planned.name,
+      cycleType: planned.cycleType,
+      startDate: formatIsoDate(planned.startDate),
+      endDate: formatIsoDate(planned.endDate),
+      submissionDeadline: planned.submissionDeadline.toISOString(),
+      outcome: planned.outcome,
+      skipReason: planned.skipReason,
+      conflictWithId: planned.conflictWithId,
     };
   }
 }

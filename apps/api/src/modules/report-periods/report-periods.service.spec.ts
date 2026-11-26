@@ -7,6 +7,7 @@ import {
   type ReportPeriodRecord,
   type ReportPeriodsRepository,
   classifyPeriodConflict,
+  classifyPlanned,
   planPeriodUpdate,
 } from './report-periods.repository.js';
 import { ReportPeriodsService } from './report-periods.service.js';
@@ -46,6 +47,8 @@ describe('ReportPeriodsService', () => {
       findCycleType: vi.fn().mockResolvedValue({ id: 3 }),
       createWithAudit: vi.fn().mockResolvedValue(record),
       updateWithAudit: vi.fn().mockResolvedValue(record),
+      findCycleTypes: vi.fn(),
+      generateWithAudit: vi.fn(),
     };
     const service = new ReportPeriodsService(
       repository as unknown as ReportPeriodsRepository,
@@ -116,6 +119,79 @@ describe('ReportPeriodsService', () => {
       details: { issues: [{ path: 'cycleType' }] },
     });
     expect(repository.createWithAudit).not.toHaveBeenCalled();
+  });
+
+  it('plans generated periods with resolved cycle ids and default deadlines', async () => {
+    const { repository, service } = setup();
+    repository.findCycleTypes.mockResolvedValue([
+      { id: 5, code: 'semi_annual' },
+    ]);
+    repository.generateWithAudit.mockImplementation(
+      (_input: unknown, planned: Array<Record<string, unknown>>) =>
+        Promise.resolve({
+          created: [],
+          planned: planned.map((item) => ({
+            ...item,
+            outcome: 'create',
+            skipReason: null,
+            conflictWithId: null,
+          })),
+        }),
+    );
+    const input = {
+      year: 2027,
+      cycleTypes: ['biannual' as const],
+      skipExisting: true,
+      dryRun: true,
+    };
+    const result = await service.generate(input, { id: 42, role: 'admin' });
+    expect(repository.findCycleTypes).toHaveBeenCalledWith(['semi_annual']);
+    expect(repository.generateWithAudit).toHaveBeenCalledWith(
+      input,
+      [
+        {
+          name: 'Năm 2027 - Bán niên 1',
+          cycleType: 'biannual',
+          cycleTypeId: 5,
+          startDate: new Date('2027-01-01T00:00:00.000Z'),
+          endDate: new Date('2027-06-30T00:00:00.000Z'),
+          submissionDeadline: deadlineOf('2027-06-30'),
+        },
+        expect.objectContaining({ name: 'Năm 2027 - Bán niên 2' }),
+      ],
+      42,
+    );
+    expect(result.status).toBe(200);
+    expect(result.body.planned[1]).toEqual({
+      name: 'Năm 2027 - Bán niên 2',
+      cycleType: 'biannual',
+      startDate: '2027-07-01',
+      endDate: '2027-12-31',
+      submissionDeadline: '2027-12-31T16:59:59.999Z',
+      outcome: 'create',
+      skipReason: null,
+      conflictWithId: null,
+    });
+  });
+
+  it('returns 201 when generate creates a period', async () => {
+    const { repository, service } = setup();
+    repository.findCycleTypes.mockResolvedValue([{ id: 3, code: 'quarterly' }]);
+    repository.generateWithAudit.mockResolvedValue({
+      created: [record],
+      planned: [],
+    });
+    const result = await service.generate(
+      {
+        year: 2026,
+        cycleTypes: ['quarterly'],
+        skipExisting: true,
+        dryRun: false,
+      },
+      { id: 42, role: 'admin' },
+    );
+    expect(result.status).toBe(201);
+    expect(result.body.created[0]?.id).toBe(20);
   });
 
   it('delegates updates to the repository', async () => {
@@ -223,6 +299,122 @@ describe('classifyPeriodConflict', () => {
         input,
       ),
     ).toBe('name');
+  });
+});
+
+describe('classifyPlanned', () => {
+  const planned = {
+    name: 'Năm 2027 - Quý 2',
+    cycleType: 'quarterly' as const,
+    cycleTypeId: 3,
+    startDate: new Date('2027-04-01'),
+    endDate: new Date('2027-06-30'),
+    submissionDeadline: deadlineOf('2027-06-30'),
+  };
+  const existing = {
+    id: 12,
+    name: 'Khác',
+    cycleTypeId: 3,
+    startDate: new Date('2027-01-01'),
+    endDate: new Date('2027-03-31'),
+    archivedAt: null,
+  };
+
+  it('creates a period without conflicts', () => {
+    expect(classifyPlanned([planned], [existing])).toEqual([
+      {
+        ...planned,
+        outcome: 'create',
+        skipReason: null,
+        conflictWithId: null,
+      },
+    ]);
+  });
+
+  it('skips a non-archived overlapping range of the same cycle', () => {
+    const [outcome] = classifyPlanned(
+      [planned],
+      [{ ...existing, endDate: new Date('2027-04-15') }],
+    );
+    expect(outcome).toMatchObject({
+      outcome: 'skip_existing',
+      skipReason: 'date_range',
+      conflictWithId: 12,
+    });
+  });
+
+  it('skips an archived period with the same cycle and start date', () => {
+    const [outcome] = classifyPlanned(
+      [planned],
+      [
+        {
+          ...existing,
+          startDate: planned.startDate,
+          archivedAt: new Date('2026-12-01'),
+        },
+      ],
+    );
+    expect(outcome).toMatchObject({
+      skipReason: 'start_date',
+      conflictWithId: 12,
+    });
+  });
+
+  it('ignores an archived overlapping range and archived name', () => {
+    const [outcome] = classifyPlanned(
+      [planned],
+      [
+        {
+          ...existing,
+          name: planned.name,
+          endDate: new Date('2027-05-01'),
+          archivedAt: new Date('2026-12-01'),
+        },
+      ],
+    );
+    expect(outcome?.outcome).toBe('create');
+  });
+
+  it('skips a non-archived period with the same name in another cycle', () => {
+    const [outcome] = classifyPlanned(
+      [planned],
+      [{ ...existing, id: 13, cycleTypeId: 9, name: ' năm 2027 - quý 2 ' }],
+    );
+    expect(outcome).toMatchObject({ skipReason: 'name', conflictWithId: 13 });
+  });
+
+  it('prefers start_date over date_range across existing periods', () => {
+    const [outcome] = classifyPlanned(
+      [planned],
+      [
+        { ...existing, id: 14, endDate: new Date('2027-05-01') },
+        {
+          ...existing,
+          id: 15,
+          startDate: planned.startDate,
+          endDate: new Date('2027-04-10'),
+          archivedAt: new Date('2026-12-01'),
+        },
+      ],
+    );
+    expect(outcome).toMatchObject({
+      skipReason: 'start_date',
+      conflictWithId: 15,
+    });
+  });
+
+  it('prefers date_range over name across existing periods', () => {
+    const [outcome] = classifyPlanned(
+      [planned],
+      [
+        { ...existing, id: 16, cycleTypeId: 9, name: planned.name },
+        { ...existing, id: 17, endDate: new Date('2027-05-01') },
+      ],
+    );
+    expect(outcome).toMatchObject({
+      skipReason: 'date_range',
+      conflictWithId: 17,
+    });
   });
 });
 

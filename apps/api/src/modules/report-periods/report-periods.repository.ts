@@ -2,8 +2,11 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import {
   ERROR_CATALOG,
+  type GenerateReportPeriodsRequest,
+  type RecurringReportCycleType,
   type ReportCycleType,
   type ReportPeriodListQuery,
+  type ReportPeriodSkipReason,
   type ReportPeriodStats,
   type ReportPeriodStatus,
   type UpdateReportPeriodRequest,
@@ -15,6 +18,10 @@ import { PrismaService } from '@infrastructure/prisma/prisma.service.js';
 import { AppError } from '@shared/errors/app-error.js';
 import { ErrorCode } from '@shared/errors/error-code.js';
 import {
+  isSerializationConflict,
+  isUniqueViolationOn,
+} from '@shared/prisma/prisma-errors.js';
+import {
   endOfVnDay,
   formatIsoDate,
   parseIsoDate,
@@ -24,11 +31,22 @@ import {
   vnYear,
 } from '@shared/report-periods/period-rules.js';
 
-const REPORT_PERIOD_INCLUDE = {
+// createManyAndReturn cannot include `_count`; a new period has no reports.
+const REPORT_PERIOD_RELATIONS = {
   cycleType: { select: { code: true } },
   archivedBy: { select: { id: true, fullName: true } },
+} satisfies Prisma.ReportPeriodIncludeCreateManyAndReturn;
+
+const REPORT_PERIOD_INCLUDE = {
+  ...REPORT_PERIOD_RELATIONS,
   _count: { select: { reports: true } },
 } satisfies Prisma.ReportPeriodInclude;
+
+/** Raised when a concurrent write took the same cycle and start date. */
+const PERIOD_START_CONSTRAINT = {
+  index: 'report_periods_cycle_type_id_start_date_key',
+  fields: ['cycle_type_id', 'start_date'],
+} as const;
 
 export type ReportPeriodRecord = Prisma.ReportPeriodGetPayload<{
   include: typeof REPORT_PERIOD_INCLUDE;
@@ -317,19 +335,114 @@ export function planPeriodUpdate(
   };
 }
 
-function isUniqueViolation(error: unknown): boolean {
+export type ExistingPeriod = PeriodConflictCandidate;
+
+/** One period from the annual split, resolved to DB values. */
+export type PlannedPeriod = {
+  name: string;
+  cycleType: RecurringReportCycleType;
+  cycleTypeId: number;
+  startDate: Date;
+  endDate: Date;
+  submissionDeadline: Date;
+};
+
+export type PlannedOutcome = PlannedPeriod &
+  (
+    | { outcome: 'create'; skipReason: null; conflictWithId: null }
+    | {
+        outcome: 'skip_existing';
+        skipReason: ReportPeriodSkipReason;
+        conflictWithId: number;
+      }
+  );
+
+const REASON_PRECEDENCE: Record<PeriodConflictReason, number> = {
+  start_date: 0,
+  date_range: 1,
+  name: 2,
+};
+
+/**
+ * Applies `classifyPeriodConflict` to each planned period against the existing
+ * rows, keeping the strongest reason (start_date > date_range > name) and the
+ * first existing period that has it. Planned periods are not checked against
+ * each other: one annual split never overlaps within a cycle.
+ */
+export function classifyPlanned(
+  planned: PlannedPeriod[],
+  existing: ExistingPeriod[],
+): PlannedOutcome[] {
+  return planned.map((period): PlannedOutcome => {
+    const input: PeriodConflictInput = {
+      cycleTypeId: period.cycleTypeId,
+      isSupplementary: false,
+      startDate: period.startDate,
+      endDate: period.endDate,
+      name: period.name,
+    };
+    const conflict = existing.reduce<{
+      id: number;
+      reason: PeriodConflictReason;
+    } | null>((best, candidate) => {
+      const reason = classifyPeriodConflict(candidate, input);
+      if (!reason) return best;
+      if (best && REASON_PRECEDENCE[best.reason] <= REASON_PRECEDENCE[reason]) {
+        return best;
+      }
+      return { id: candidate.id, reason };
+    }, null);
+    return conflict
+      ? {
+          ...period,
+          outcome: 'skip_existing',
+          skipReason: conflict.reason,
+          conflictWithId: conflict.id,
+        }
+      : {
+          ...period,
+          outcome: 'create',
+          skipReason: null,
+          conflictWithId: null,
+        };
+  });
+}
+
+/** One `details.conflicts` entry per existing period that blocks the plan. */
+function plannedConflicts(
+  outcomes: PlannedOutcome[],
+  existing: ExistingPeriod[],
+): PeriodConflict[] {
+  const names = new Map(existing.map((period) => [period.id, period.name]));
+  const seen = new Set<number>();
+  return outcomes.flatMap((outcome) => {
+    if (outcome.outcome === 'create' || seen.has(outcome.conflictWithId)) {
+      return [];
+    }
+    seen.add(outcome.conflictWithId);
+    return [
+      {
+        id: outcome.conflictWithId,
+        name: names.get(outcome.conflictWithId) ?? '',
+        reason: outcome.skipReason,
+      },
+    ];
+  });
+}
+
+function isPeriodRace(error: unknown): boolean {
   return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === 'P2002'
+    isSerializationConflict(error) ||
+    isUniqueViolationOn(error, PERIOD_START_CONSTRAINT)
   );
 }
 
-function isSerializationConflict(error: unknown): boolean {
-  return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === 'P2034'
-  );
-}
+type SerializableOptions = {
+  /** Whether a race (P2034 or the start-date P2002) may be retried once. */
+  retry: (error: unknown) => boolean;
+  /** Conflicts reported with PERIOD_OVERLAP when the race is final. */
+  conflicts: () => Promise<PeriodConflict[]>;
+};
 
 @Injectable()
 export class ReportPeriodsRepository {
@@ -342,6 +455,45 @@ export class ReportPeriodsRepository {
     return this.prisma.reportCycleType.findUnique({
       where: { code },
       select: { id: true },
+    });
+  }
+
+  findCycleTypes(
+    codes: ReportCycleCode[],
+  ): Promise<Array<{ id: number; code: ReportCycleCode }>> {
+    return this.prisma.reportCycleType.findMany({
+      where: { code: { in: codes } },
+      select: { id: true, code: true },
+    });
+  }
+
+  /**
+   * Loads, in one query, every period a generate request could conflict with:
+   * periods of the requested cycles whose range touches the year (archived
+   * included, for the start-date rule) plus non-archived name matches.
+   */
+  findGenerateConflicts(
+    tx: Prisma.TransactionClient,
+    input: { year: number; cycleTypeIds: number[]; names: string[] },
+  ): Promise<ExistingPeriod[]> {
+    return tx.reportPeriod.findMany({
+      where: {
+        OR: [
+          {
+            cycleTypeId: { in: input.cycleTypeIds },
+            startDate: { lte: parseIsoDate(`${input.year}-12-31`) },
+            endDate: { gte: parseIsoDate(`${input.year}-01-01`) },
+          },
+          {
+            archivedAt: null,
+            OR: input.names.map((name) => ({
+              name: { equals: name.trim(), mode: 'insensitive' as const },
+            })),
+          },
+        ],
+      },
+      select: CONFLICT_CANDIDATE_SELECT,
+      orderBy: [{ startDate: 'asc' }, { id: 'asc' }],
     });
   }
 
@@ -396,7 +548,6 @@ export class ReportPeriodsRepository {
       name: data.name,
     };
     return this.runSerializable(
-      () => conflictInput,
       async (tx) => {
         const conflicts = await this.findConflicts(tx, conflictInput);
         if (conflicts.length > 0) throw overlapError(conflicts);
@@ -422,6 +573,10 @@ export class ReportPeriodsRepository {
         });
         return period;
       },
+      {
+        retry: isSerializationConflict,
+        conflicts: () => this.findConflicts(this.prisma, conflictInput),
+      },
     );
   }
 
@@ -432,7 +587,6 @@ export class ReportPeriodsRepository {
   ): Promise<ReportPeriodRecord> {
     let conflictInput: PeriodConflictInput | undefined;
     return this.runSerializable(
-      () => conflictInput,
       async (tx) => {
         const current = await tx.reportPeriod.findUnique({
           where: { id },
@@ -447,6 +601,8 @@ export class ReportPeriodsRepository {
           });
         }
         const plan = planPeriodUpdate(current, patch);
+        // A PATCH that restates the stored values is a no-op: no write, no audit.
+        if (Object.keys(plan.after).length === 0) return current;
         if (plan.checkConflicts) {
           conflictInput = {
             ...plan.conflictInput,
@@ -471,18 +627,105 @@ export class ReportPeriodsRepository {
         });
         return period;
       },
+      {
+        retry: isSerializationConflict,
+        conflicts: async () =>
+          conflictInput ? this.findConflicts(this.prisma, conflictInput) : [],
+      },
     );
   }
 
   /**
-   * Runs a period write under SERIALIZABLE isolation (contract 7), retrying
-   * once on a serialization failure. A unique violation or a second
-   * serialization failure means a concurrent write took the slot, so it is
-   * reported as PERIOD_OVERLAP with the conflicts visible now.
+   * Creates the non-conflicting planned periods and their audit rows in one
+   * SERIALIZABLE transaction (contract 3.4): one conflict query, one
+   * `createManyAndReturn`, one audit `createMany`. A dry run only classifies.
+   */
+  async generateWithAudit(
+    input: GenerateReportPeriodsRequest,
+    planned: PlannedPeriod[],
+    actorId: number,
+  ): Promise<{ created: ReportPeriodRecord[]; planned: PlannedOutcome[] }> {
+    const lookup = {
+      year: input.year,
+      cycleTypeIds: [...new Set(planned.map((period) => period.cycleTypeId))],
+      names: planned.map((period) => period.name),
+    };
+    const classify = async (client: Prisma.TransactionClient) => {
+      const existing = await this.findGenerateConflicts(client, lookup);
+      const outcomes = classifyPlanned(planned, existing);
+      const conflicts = plannedConflicts(outcomes, existing);
+      if (!input.skipExisting && conflicts.length > 0) {
+        throw overlapError(conflicts);
+      }
+      return outcomes;
+    };
+
+    if (input.dryRun) {
+      return { created: [], planned: await classify(this.prisma) };
+    }
+
+    return this.runSerializable(
+      async (tx) => {
+        const outcomes = await classify(tx);
+        const toCreate = outcomes.filter(
+          (outcome) => outcome.outcome === 'create',
+        );
+        if (toCreate.length === 0) return { created: [], planned: outcomes };
+        const rows = await tx.reportPeriod.createManyAndReturn({
+          data: toCreate.map((period) => ({
+            name: period.name,
+            cycleTypeId: period.cycleTypeId,
+            startDate: period.startDate,
+            endDate: period.endDate,
+            submissionDeadline: period.submissionDeadline,
+          })),
+          include: REPORT_PERIOD_RELATIONS,
+        });
+        const created: ReportPeriodRecord[] = rows.map((row) => ({
+          ...row,
+          _count: { reports: 0 },
+        }));
+        await this.audit.recordManyInTransaction(
+          tx,
+          created.map((period) => ({
+            actorId,
+            action: 'report_period.created',
+            entityType: 'report_period',
+            entityId: period.id,
+            metadata: {
+              ...snapshotOf(period),
+              cycleType: toPublicCycleCode(period.cycleType.code),
+              source: 'generate',
+              year: input.year,
+            },
+          })),
+        );
+        return { created, planned: outcomes };
+      },
+      {
+        // The retry re-runs the conflict query and skips the new period.
+        retry: () => input.skipExisting,
+        conflicts: async () => {
+          const existing = await this.findGenerateConflicts(
+            this.prisma,
+            lookup,
+          );
+          return plannedConflicts(classifyPlanned(planned, existing), existing);
+        },
+      },
+    );
+  }
+
+  /**
+   * Runs a period write under SERIALIZABLE isolation (contract 7). A
+   * serialization failure or a (cycle_type_id, start_date) unique violation
+   * means a concurrent write took the slot: it is retried once when
+   * `options.retry` allows, otherwise reported as PERIOD_OVERLAP with the
+   * conflicts visible now. Any other error is rethrown.
    */
   private async runSerializable<T>(
-    conflictInput: () => PeriodConflictInput | undefined,
     run: (tx: Prisma.TransactionClient) => Promise<T>,
+    options: SerializableOptions,
   ): Promise<T> {
     for (let attempt = 0; ; attempt += 1) {
       try {
@@ -490,14 +733,9 @@ export class ReportPeriodsRepository {
           isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
         });
       } catch (error) {
-        if (isSerializationConflict(error) && attempt === 0) continue;
-        if (!isSerializationConflict(error) && !isUniqueViolation(error)) {
-          throw error;
-        }
-        const input = conflictInput();
-        throw overlapError(
-          input ? await this.findConflicts(this.prisma, input) : [],
-        );
+        if (!isPeriodRace(error)) throw error;
+        if (attempt === 0 && options.retry(error)) continue;
+        throw overlapError(await options.conflicts());
       }
     }
   }

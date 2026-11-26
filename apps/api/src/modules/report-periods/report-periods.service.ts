@@ -3,11 +3,14 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   type CreateReportPeriodRequest,
   ERROR_CATALOG,
+  type GenerateReportPeriodsRequest,
+  type GenerateReportPeriodsResponse,
   type ReportPeriod,
   type ReportPeriodListQuery,
   type ReportPeriodStats,
   type ReportPeriodStatsQuery,
   type UpdateReportPeriodRequest,
+  buildAnnualReportPeriods,
 } from '@ecopark-hub/api-contract';
 
 import type { UserRole } from '@generated/prisma/client.js';
@@ -21,7 +24,19 @@ import {
 } from '@shared/report-periods/period-rules.js';
 
 import { ReportPeriodsMapper } from './report-periods.mapper.js';
-import { ReportPeriodsRepository } from './report-periods.repository.js';
+import {
+  type PlannedPeriod,
+  ReportPeriodsRepository,
+} from './report-periods.repository.js';
+
+function unknownCycleTypeError(path: string): AppError {
+  return new AppError({
+    code: ErrorCode.VALIDATION_ERROR,
+    message: ERROR_CATALOG.VALIDATION_ERROR.message,
+    status: 400,
+    details: { issues: [{ path, message: 'Unknown cycle type' }] },
+  });
+}
 
 export type ReportPeriodActor = { id: number; role: UserRole };
 
@@ -65,16 +80,7 @@ export class ReportPeriodsService {
     const cycleType = await this.repository.findCycleType(
       toDbCycleCode(input.cycleType),
     );
-    if (!cycleType) {
-      throw new AppError({
-        code: ErrorCode.VALIDATION_ERROR,
-        message: ERROR_CATALOG.VALIDATION_ERROR.message,
-        status: 400,
-        details: {
-          issues: [{ path: 'cycleType', message: 'Unknown cycle type' }],
-        },
-      });
-    }
+    if (!cycleType) throw unknownCycleTypeError('cycleType');
     const record = await this.repository.createWithAudit(
       {
         name: input.name.trim(),
@@ -89,6 +95,52 @@ export class ReportPeriodsService {
       actor.id,
     );
     return this.mapper.toPeriod(record, new Date(Date.now()), actor.role);
+  }
+
+  /**
+   * Splits the year per cycle (contract 3.4) and lets the repository skip or
+   * reject conflicts. 201 when at least one period is created, otherwise 200
+   * (dry run or everything skipped).
+   */
+  async generate(
+    input: GenerateReportPeriodsRequest,
+    actor: ReportPeriodActor,
+  ): Promise<{ status: 200 | 201; body: GenerateReportPeriodsResponse }> {
+    const cycleTypes = await this.repository.findCycleTypes(
+      input.cycleTypes.map(toDbCycleCode),
+    );
+    const idByCode = new Map(cycleTypes.map((type) => [type.code, type.id]));
+    const planned = buildAnnualReportPeriods(input.year, input.cycleTypes).map(
+      (plan): PlannedPeriod => {
+        const cycleTypeId = idByCode.get(toDbCycleCode(plan.cycleType));
+        if (cycleTypeId === undefined) {
+          throw unknownCycleTypeError('cycleTypes');
+        }
+        return {
+          name: plan.name,
+          cycleType: plan.cycleType,
+          cycleTypeId,
+          startDate: parseIsoDate(plan.startDate),
+          endDate: parseIsoDate(plan.endDate),
+          submissionDeadline: endOfVnDay(plan.endDate),
+        };
+      },
+    );
+    const result = await this.repository.generateWithAudit(
+      input,
+      planned,
+      actor.id,
+    );
+    const now = new Date(Date.now());
+    return {
+      status: result.created.length > 0 ? 201 : 200,
+      body: {
+        created: result.created.map((record) =>
+          this.mapper.toPeriod(record, now, actor.role),
+        ),
+        planned: result.planned.map((item) => this.mapper.toPlanned(item)),
+      },
+    };
   }
 
   async update(

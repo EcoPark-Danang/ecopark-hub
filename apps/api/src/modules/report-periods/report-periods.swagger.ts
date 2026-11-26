@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 import {
+  RECURRING_REPORT_CYCLE_TYPES,
   REPORT_CYCLE_TYPES,
   REPORT_PERIOD_STATUS_VALUES,
 } from '@ecopark-hub/api-contract';
@@ -91,4 +92,53 @@ export class UpdateReportPeriodRequestDto {
   })
   endDate?: string;
   @ApiPropertyOptional({ format: 'date' }) submissionDeadlineDate?: string;
+}
+
+export class GenerateReportPeriodsRequestDto {
+  @ApiProperty({ example: 2027, minimum: 2000, maximum: 2100 })
+  year!: number;
+  @ApiProperty({
+    enum: RECURRING_REPORT_CYCLE_TYPES,
+    isArray: true,
+    minItems: 1,
+    maxItems: RECURRING_REPORT_CYCLE_TYPES.length,
+    uniqueItems: true,
+    example: ['quarterly'],
+  })
+  cycleTypes!: string[];
+  @ApiPropertyOptional({
+    default: true,
+    description:
+      'Skip planned periods that conflict with existing ones; false fails the whole request with PERIOD_OVERLAP.',
+  })
+  skipExisting?: boolean;
+  @ApiPropertyOptional({
+    default: false,
+    description: 'Return the plan without writing.',
+  })
+  dryRun?: boolean;
+}
+
+export class PlannedReportPeriodDto {
+  @ApiProperty({ example: 'Năm 2027 - Quý 1' }) name!: string;
+  @ApiProperty({ enum: RECURRING_REPORT_CYCLE_TYPES }) cycleType!: string;
+  @ApiProperty({ example: '2027-01-01' }) startDate!: string;
+  @ApiProperty({ example: '2027-03-31' }) endDate!: string;
+  @ApiProperty({ example: '2027-03-31T16:59:59.999Z' })
+  submissionDeadline!: string;
+  @ApiProperty({ enum: ['create', 'skip_existing'] }) outcome!: string;
+  @ApiProperty({
+    enum: ['date_range', 'start_date', 'name'],
+    nullable: true,
+    type: String,
+  })
+  skipReason!: string | null;
+  @ApiProperty({ type: Number, nullable: true }) conflictWithId!: number | null;
+}
+
+export class GenerateReportPeriodsResponseDto {
+  @ApiProperty({ type: ReportPeriodResponseDto, isArray: true })
+  created!: ReportPeriodResponseDto[];
+  @ApiProperty({ type: PlannedReportPeriodDto, isArray: true })
+  planned!: PlannedReportPeriodDto[];
 }

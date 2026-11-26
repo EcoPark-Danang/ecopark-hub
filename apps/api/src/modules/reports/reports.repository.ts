@@ -6,6 +6,10 @@ import {
   AuditLogService,
 } from '@infrastructure/audit/audit-log.service.js';
 import { PrismaService } from '@infrastructure/prisma/prisma.service.js';
+import {
+  isSerializationConflict,
+  isUniqueViolationOn,
+} from '@shared/prisma/prisma-errors.js';
 import { reportCalendarDate } from '@shared/report-periods/period-rules.js';
 
 import type { CreateReportDraftDto } from './dto/create-report-draft.dto.js';
@@ -402,39 +406,13 @@ function reviewReportScope(actor: ReportActor): Prisma.ReportWhereInput {
   };
 }
 
+const REPORT_IDENTITY_CONSTRAINT = {
+  index: 'reports_business_id_period_id_key',
+  fields: ['business_id', 'period_id'],
+} as const;
+
 function isReportIdentityConflict(error: unknown): boolean {
-  if (
-    !(error instanceof Prisma.PrismaClientKnownRequestError) ||
-    error.code !== 'P2002'
-  ) {
-    return false;
-  }
-
-  // Prisma's PostgreSQL adapter exposes the constraint under the driver cause.
-  const meta = error.meta as
-    | {
-        target?: unknown;
-        driverAdapterError?: {
-          cause?: { constraint?: { fields?: unknown; index?: unknown } };
-        };
-      }
-    | undefined;
-  const constraint = meta?.driverAdapterError?.cause?.constraint;
-  const target = constraint?.fields ?? constraint?.index ?? meta?.target;
-  return (
-    target === 'reports_business_id_period_id_key' ||
-    (Array.isArray(target) &&
-      target.length === 2 &&
-      target.includes('business_id') &&
-      target.includes('period_id'))
-  );
-}
-
-function isSerializationConflict(error: unknown): boolean {
-  return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === 'P2034'
-  );
+  return isUniqueViolationOn(error, REPORT_IDENTITY_CONSTRAINT);
 }
 
 @Injectable()

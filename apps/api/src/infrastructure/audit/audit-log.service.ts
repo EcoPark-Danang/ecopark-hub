@@ -29,6 +29,17 @@ export class AuditLogService {
     return transaction.auditLog.create({ data: this.toData(event) });
   }
 
+  /** Writes every event with one `createMany` in the caller's transaction. */
+  async recordManyInTransaction(
+    transaction: Prisma.TransactionClient,
+    events: AuditEvent[],
+  ): Promise<void> {
+    if (events.length === 0) return;
+    await transaction.auditLog.createMany({
+      data: events.map((event) => this.toData(event)),
+    });
+  }
+
   private toData(event: AuditEvent): Prisma.AuditLogUncheckedCreateInput {
     return {
       actorId: event.actorId,

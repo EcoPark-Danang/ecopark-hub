@@ -8,6 +8,7 @@ import {
   Post,
   Query,
   Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -22,17 +23,19 @@ import {
   getSchemaPath,
 } from '@nestjs/swagger';
 
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 
 import {
   type CreateReportPeriodRequest,
   ERROR_CATALOG,
+  type GenerateReportPeriodsRequest,
   REPORT_CYCLE_TYPES,
   REPORT_PERIOD_STATUS_VALUES,
   type ReportPeriodListQuery,
   type ReportPeriodStatsQuery,
   type UpdateReportPeriodRequest,
   createReportPeriodRequestSchema,
+  generateReportPeriodsRequestSchema,
   reportPeriodListQuerySchema,
   reportPeriodStatsQuerySchema,
   updateReportPeriodRequestSchema,
@@ -56,6 +59,8 @@ import {
 } from './report-periods.service.js';
 import {
   CreateReportPeriodRequestDto,
+  GenerateReportPeriodsRequestDto,
+  GenerateReportPeriodsResponseDto,
   ReportPeriodResponseDto,
   ReportPeriodStatsResponseDto,
   UpdateReportPeriodRequestDto,
@@ -70,7 +75,11 @@ const MAX_POSTGRES_INT = 2_147_483_647;
 @Controller('report-periods')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @ApiTags('report-periods')
-@ApiExtraModels(ReportPeriodResponseDto, ReportPeriodStatsResponseDto)
+@ApiExtraModels(
+  ReportPeriodResponseDto,
+  ReportPeriodStatsResponseDto,
+  GenerateReportPeriodsResponseDto,
+)
 @ApiBearerAuth('accessToken')
 @ApiCommonErrorResponses()
 @ApiErrorResponse({
@@ -198,6 +207,44 @@ export class ReportPeriodsController {
     return envelope(
       await this.periods.create(input, this.requireActor(request)),
     );
+  }
+
+  @Post('generate')
+  @Roles('admin')
+  @ApiBody({ type: GenerateReportPeriodsRequestDto })
+  @ApiCreatedResponse({
+    description: 'At least one period was created.',
+    schema: {
+      properties: {
+        data: { $ref: getSchemaPath(GenerateReportPeriodsResponseDto) },
+      },
+    },
+  })
+  @ApiOkResponse({
+    description: 'Dry run, or every planned period was skipped.',
+    schema: {
+      properties: {
+        data: { $ref: getSchemaPath(GenerateReportPeriodsResponseDto) },
+      },
+    },
+  })
+  @ApiErrorResponse({
+    status: 409,
+    code: ErrorCode.PERIOD_OVERLAP,
+    description: ERROR_CATALOG.PERIOD_OVERLAP.message,
+  })
+  async generate(
+    @Req() request: AuthenticatedRequest,
+    @Body({ schema: generateReportPeriodsRequestSchema })
+    input: GenerateReportPeriodsRequest,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const { status, body } = await this.periods.generate(
+      input,
+      this.requireActor(request),
+    );
+    response.status(status);
+    return envelope(body);
   }
 
   @Patch(':periodId')
