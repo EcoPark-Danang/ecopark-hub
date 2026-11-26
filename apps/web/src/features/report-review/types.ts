@@ -36,11 +36,10 @@ export type ReviewStep1GeneralProductionData = {
     otherWorkers: number | null;
     materials: string;
     plantCapacity: { quantity: number | null; unit: string };
-    operatingRatePercent: number | null;
   };
   resources: {
     gridElectricityKwhPerMonth: number | null;
-    rooftopSolarKwp: number | null;
+    renewableElectricityKwhPerMonth: number | null;
     cleanWaterM3PerMonth: number | null;
     boilerCapacityTonPerHour: number | null;
   };
@@ -50,10 +49,11 @@ export type ReviewStep1GeneralProductionData = {
     lpgKgPerMonth: number | null;
     oilLitrePerMonth: number | null;
   };
+  /** VND per month, as entered in the report form. */
   costs: {
-    electricityMillionVndPerMonth: number | null;
-    fuelMillionVndPerMonth: number | null;
-    byproductRevenueMillionVndPerYear: number | null;
+    electricityVndPerMonth: number | null;
+    fuelVndPerMonth: number | null;
+    byproductRevenueVndPerMonth: number | null;
   };
 };
 

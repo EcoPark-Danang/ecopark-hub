@@ -20,9 +20,10 @@ describe('ReviewStep1GeneralProduction', () => {
     expect(
       screen.getByText(/Phôi thép SP20 \(28\.500 tấn\/tháng\)/),
     ).toBeInTheDocument();
-    expect(screen.getByText('88.5%')).toBeInTheDocument();
+    expect(screen.queryByText(/Tỷ lệ vận hành/)).toBeNull();
     expect(screen.getByText('3,450,200')).toBeInTheDocument();
-    expect(screen.getByText('1,820')).toBeInTheDocument();
+    expect(screen.getByText('151,000,000')).toBeInTheDocument();
+    expect(screen.getAllByText('VND/tháng')).toHaveLength(3);
   });
 
   it('shows the materials text exactly as entered, keeping line breaks', () => {
@@ -43,11 +44,7 @@ describe('ReviewStep1GeneralProduction', () => {
       ...sample,
       business: { ...sample.business, address: null },
       reporter: null,
-      production: {
-        ...sample.production,
-        materials: '',
-        operatingRatePercent: null,
-      },
+      production: { ...sample.production, materials: '' },
       resources: { ...sample.resources, gridElectricityKwhPerMonth: null },
     };
 

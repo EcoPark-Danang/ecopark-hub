@@ -80,11 +80,10 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
             'Oxy hóa lỏng (12.000 m³/tháng)',
           ].join('\n'),
           plantCapacity: { quantity: 350000, unit: 'tấn/năm' },
-          operatingRatePercent: 88.5,
         },
         resources: {
           gridElectricityKwhPerMonth: 3450200,
-          rooftopSolarKwp: 1250,
+          renewableElectricityKwhPerMonth: 125000,
           cleanWaterM3PerMonth: 18400,
           boilerCapacityTonPerHour: 65,
         },
@@ -95,9 +94,9 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
           oilLitrePerMonth: 12000,
         },
         costs: {
-          electricityMillionVndPerMonth: 7450,
-          fuelMillionVndPerMonth: 3200,
-          byproductRevenueMillionVndPerYear: 1820,
+          electricityVndPerMonth: 7450000000,
+          fuelVndPerMonth: 3200000000,
+          byproductRevenueVndPerMonth: 151000000,
         },
       },
       'environment-eco-industrial': {
