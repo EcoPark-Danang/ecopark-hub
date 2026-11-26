@@ -6,6 +6,10 @@ import {
   REPORT_STEP_KEYS,
   REPORT_STEP_STATUS_VALUES,
   type ReportDetail,
+  type ReportHistoryCounts,
+  type ReportHistoryListItem,
+  type ReportHistoryPagination,
+  type ReportHistoryPerson,
   type ReportStatus,
   type ReportStepKey,
 } from '@ecopark-hub/api-contract';
@@ -182,4 +186,130 @@ export class ReportDetailResponseDto {
 
   @ApiProperty({ type: ReportDetailMetaDto, required: false })
   meta?: ReportDetailMetaDto;
+}
+
+export class ReportHistoryPersonResponseDto {
+  @ApiProperty({ example: 62 })
+  id!: ReportHistoryPerson['id'];
+
+  @ApiProperty({ example: 'Trần Minh Quân' })
+  fullName!: ReportHistoryPerson['fullName'];
+}
+
+export class ReportHistoryReviewResponseDto {
+  @ApiProperty({
+    type: ReportHistoryPersonResponseDto,
+    nullable: true,
+  })
+  reviewer!: ReportHistoryPerson | null;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  reviewedAt!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, maxLength: 1000 })
+  note!: string | null;
+}
+
+export class ReportHistoryItemResponseDto {
+  @ApiProperty({ example: 12 })
+  id!: ReportHistoryListItem['id'];
+
+  @ApiProperty({ example: 'BC-2026-Q4-0012' })
+  reportCode!: ReportHistoryListItem['reportCode'];
+
+  @ApiProperty({
+    type: 'object',
+    required: ['id', 'name'],
+    properties: {
+      id: { type: 'integer', example: 14 },
+      name: { type: 'string', example: 'Công ty TNHH Bao bì Thuận Phát' },
+    },
+  })
+  business!: ReportHistoryListItem['business'];
+
+  @ApiProperty({
+    type: 'object',
+    required: ['id', 'name'],
+    properties: {
+      id: { type: 'integer', example: 5 },
+      name: { type: 'string', example: 'Quý IV/2026' },
+    },
+  })
+  period!: ReportHistoryListItem['period'];
+
+  @ApiProperty({ example: 2, minimum: 1 })
+  submissionNumber!: ReportHistoryListItem['submissionNumber'];
+
+  @ApiProperty({ type: ReportHistoryPersonResponseDto, nullable: true })
+  createdBy!: ReportHistoryPerson | null;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  submittedAt!: string | null;
+
+  @ApiProperty({ enum: [...REPORT_STATUS_VALUES], example: 'under_review' })
+  status!: ReportStatus;
+
+  @ApiProperty({ type: ReportHistoryReviewResponseDto, nullable: true })
+  review!: ReportHistoryListItem['review'];
+
+  @ApiProperty({ example: 0, minimum: 0 })
+  newCommentCount!: ReportHistoryListItem['newCommentCount'];
+}
+
+export class ReportHistoryCountsResponseDto {
+  @ApiProperty({ example: 18, minimum: 0 })
+  all!: ReportHistoryCounts['all'];
+
+  @ApiProperty({ example: 1, minimum: 0 })
+  draft!: ReportHistoryCounts['draft'];
+
+  @ApiProperty({ example: 1, minimum: 0 })
+  under_review!: ReportHistoryCounts['under_review'];
+
+  @ApiProperty({ example: 14, minimum: 0 })
+  approved!: ReportHistoryCounts['approved'];
+
+  @ApiProperty({ example: 1, minimum: 0 })
+  rejected!: ReportHistoryCounts['rejected'];
+
+  @ApiProperty({ example: 1, minimum: 0 })
+  overdue!: ReportHistoryCounts['overdue'];
+}
+
+export class ReportHistoryListDataResponseDto {
+  @ApiProperty({ type: ReportHistoryItemResponseDto, isArray: true })
+  items!: ReportHistoryListItem[];
+
+  @ApiProperty({ type: ReportHistoryCountsResponseDto })
+  counts!: ReportHistoryCounts;
+}
+
+export class ReportHistoryPaginationResponseDto {
+  @ApiProperty({ enum: ['offset'], example: 'offset' })
+  type!: ReportHistoryPagination['type'];
+
+  @ApiProperty({ example: 1, minimum: 1 })
+  page!: ReportHistoryPagination['page'];
+
+  @ApiProperty({ example: 20, minimum: 1, maximum: 100 })
+  limit!: ReportHistoryPagination['limit'];
+
+  @ApiProperty({ example: 18, minimum: 0 })
+  total!: ReportHistoryPagination['total'];
+
+  @ApiProperty({ example: 1, minimum: 0 })
+  totalPages!: ReportHistoryPagination['totalPages'];
+}
+
+export class ReportHistoryMetaResponseDto {
+  @ApiProperty({ type: ReportHistoryPaginationResponseDto })
+  pagination!: ReportHistoryPagination;
+}
+
+export class ReportHistoryResponseDto {
+  @ApiProperty({ type: ReportHistoryListDataResponseDto })
+  data!: ReportHistoryListDataResponseDto;
+
+  @ApiProperty({ type: ReportHistoryMetaResponseDto })
+  meta!: ReportHistoryMetaResponseDto;
 }

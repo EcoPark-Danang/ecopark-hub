@@ -527,6 +527,67 @@ describe('ReportsService', () => {
   });
 });
 
+describe('ReportsService history list', () => {
+  it('returns creator-scoped history items with offset pagination', async () => {
+    const item = {
+      id: 12,
+      reportCode: 'BC-2026-Q4-0012',
+      business: { id: 14, name: 'Công ty A' },
+      period: { id: 5, name: 'Quý IV/2026' },
+      submissionNumber: 2,
+      createdBy: { id: 42, fullName: 'Creator' },
+      submittedAt: null,
+      status: 'draft' as const,
+      review: null,
+      newCommentCount: 0,
+    };
+    const findHistoryPage = vi.fn().mockResolvedValue({
+      items: [item],
+      total: 1,
+      counts: {
+        all: 1,
+        draft: 1,
+        under_review: 0,
+        approved: 0,
+        rejected: 0,
+        overdue: 0,
+      },
+    });
+    const service = new ReportsService(
+      { findHistoryPage } as never,
+      {} as never,
+    );
+
+    await expect(
+      service.listHistory({ page: 1, limit: 20 }, { id: 42, role: 'business' }),
+    ).resolves.toEqual({
+      data: { items: [item], counts: expect.any(Object) },
+      pagination: {
+        type: 'offset',
+        page: 1,
+        limit: 20,
+        total: 1,
+        totalPages: 1,
+      },
+    });
+    expect(findHistoryPage).toHaveBeenCalledWith(
+      { page: 1, limit: 20 },
+      { id: 42, role: 'business' },
+    );
+  });
+
+  it.each(['admin', 'viewer'])(
+    'forbids %s from creator history',
+    async (role) => {
+      const service = new ReportsService({} as never, {} as never);
+
+      await expect(
+        service.listHistory({ page: 1, limit: 20 }, { id: 42, role }),
+      ).rejects.toMatchObject({ code: ErrorCode.FORBIDDEN, status: 403 });
+    },
+  );
+});
+
 describe('ReportsStepsService', () => {
   const business = { id: 42, role: 'business' };
   const command = {

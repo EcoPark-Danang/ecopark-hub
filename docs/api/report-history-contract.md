@@ -5,7 +5,8 @@ Date: 2026-11-26
 
 This document defines the report-history list used by the business and internal
 report-creation workspaces. The shared TypeScript/Zod definitions live in
-`@ecopark-hub/api-contract`.
+`@ecopark-hub/api-contract`; the API runtime is implemented in the reports
+module.
 
 ## Scope
 
@@ -30,8 +31,10 @@ The endpoint returns reports created by the authenticated actor:
 
 The creator is the actor recorded by the `created` audit event. `submittedBy`
 is deliberately not used as the list ownership rule in this phase. New report
-creation always records that audit event; legacy reports without a matching
-creation event may return `createdBy: null`.
+creation always records that audit event. If an audit event exists but its actor
+has since been removed, the item may return `createdBy: null`; reports without
+a matching creation event are not included because their creator scope cannot
+be established safely.
 
 ## Common response and pagination
 
@@ -103,9 +106,9 @@ filters.
 }
 ```
 
-`createdBy` is the UI's “Người lập”. It may be null only for legacy data where
-the creation audit event cannot be resolved. `submittedAt` may be null for a
-draft. Review conclusion data remains nullable for an under-review report.
+`createdBy` is the UI's “Người lập”. It may be null when the creation audit
+event's actor cannot be resolved. `submittedAt` may be null for a draft. Review
+conclusion data remains nullable for an under-review report.
 
 ## UI guidance
 
@@ -127,3 +130,7 @@ global review queue.
 - The current schema has no comment/read-state model. `newCommentCount` must
   come from a future comment/read source or explicitly remain `0`; it must not
   be inferred from `reviewNote`.
+
+Until the comment/read-state model exists, `newCommentCount` is always `0` and
+`hasNewComments=true` returns an empty result. The list is ordered by most
+recent report update, then report id descending.
