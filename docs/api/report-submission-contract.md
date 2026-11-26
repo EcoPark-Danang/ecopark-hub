@@ -26,9 +26,12 @@ An approved report is immutable. Only an `admin` may reopen it, with a reason,
 and the same report becomes editable again. There is no revision column and no
 second report for the same `(businessId, periodId)` in the MVP.
 
-History listing is out of scope for the MVP. Status transitions and reopen
-actions must still write audit/history records now so a future history API does
-not require changing the report mutation contract.
+The report-history read contract is defined separately in
+[report-history-contract.md](report-history-contract.md). Runtime history
+listing, comment unread tracking, and audit-event presentation are implemented
+as follow-up work; status transitions and reopen actions must continue writing
+history/audit records so those reads do not require changing the mutation
+contract.
 
 ## 2. API boundary
 
@@ -43,6 +46,7 @@ POST   /api/reports/:reportId/steps/:stepKey/complete
 POST   /api/reports/:reportId/submit
 POST   /api/reports/:reportId/review
 POST   /api/reports/:reportId/reopen
+GET    /api/reports/history
 ```
 
 | Method  | Endpoint                                         | Purpose                                                | Allowed roles                       |
