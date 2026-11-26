@@ -1,8 +1,9 @@
 'use client';
 
-import { type FormEvent, useMemo, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useState } from 'react';
 
 import { BadgeCheck, CalendarDays, Layers, Zap } from 'lucide-react';
+import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -24,28 +25,24 @@ import {
 } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 
-import { RECURRING_CYCLE_CONFIG, RECURRING_CYCLE_TYPES } from '../constants';
-import type { NewReportingPeriod, RecurringCycleType } from '../types';
-import { buildAnnualReportingPeriods } from '../utils';
+import { RECURRING_CYCLE_TYPES, REPORTING_CYCLE_CONFIG } from '../constants';
+import { useReportPeriodMutations } from '../hooks/useReportPeriods';
+import type { PlannedReportPeriod, RecurringReportCycleType } from '../types';
+import { describePeriodError, formatDate } from '../utils';
+import { FormError, RequiredMark } from './FormParts';
 
-type CycleSelection = 'all' | RecurringCycleType;
+type CycleSelection = 'all' | RecurringReportCycleType;
 
 type GenerateAnnualReportingPeriodsDialogProps = {
   open: boolean;
   onOpenChangeAction: (open: boolean) => void;
-  onSubmitAction: (periods: NewReportingPeriod[]) => void;
-  /** Names of periods that already exist, used to skip duplicates. */
-  existingPeriodNames: readonly string[];
-  isPending?: boolean;
   /** Overridable for tests; defaults to the current calendar year. */
   currentYear?: number;
 };
 
-const TOTAL_PERIODS_PER_YEAR = RECURRING_CYCLE_TYPES.reduce(
-  (total, cycleType) =>
-    total + RECURRING_CYCLE_CONFIG[cycleType].periodsPerYear,
-  0,
-);
+type Preview =
+  | { key: string; status: 'ready'; planned: PlannedReportPeriod[] }
+  | { key: string; status: 'error'; message: string };
 
 function yearLabel(year: number, currentYear: number) {
   if (year === currentYear) return `${year} (Năm hiện tại - Chu kỳ chính)`;
@@ -53,60 +50,99 @@ function yearLabel(year: number, currentYear: number) {
   return String(year);
 }
 
-function cycleSelectionLabel(selection: CycleSelection) {
-  if (selection === 'all') {
-    return `★ Tất cả các loại chu kỳ (Mặc định khuyến nghị - ${TOTAL_PERIODS_PER_YEAR} kỳ)`;
-  }
-  const config = RECURRING_CYCLE_CONFIG[selection];
-  return `${config.shortLabel} - ${config.periodsPerYear} kỳ`;
-}
-
-function RequiredMark() {
-  return (
-    <span aria-hidden="true" className="font-medium text-destructive">
-      *
-    </span>
-  );
-}
-
 export function GenerateAnnualReportingPeriodsDialog({
   open,
   onOpenChangeAction,
-  onSubmitAction,
-  existingPeriodNames,
-  isPending = false,
   currentYear = new Date().getFullYear(),
 }: GenerateAnnualReportingPeriodsDialogProps) {
+  const { mutateAsync: generate } = useReportPeriodMutations().generate;
   const [year, setYear] = useState(currentYear);
   const [cycleSelection, setCycleSelection] = useState<CycleSelection>('all');
   const [skipExisting, setSkipExisting] = useState(true);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | undefined>();
 
   const yearOptions = [currentYear, currentYear + 1, currentYear + 2];
-  const selectedCycleTypes = useMemo(
+  const cycleTypes = useMemo<readonly RecurringReportCycleType[]>(
     () => (cycleSelection === 'all' ? RECURRING_CYCLE_TYPES : [cycleSelection]),
     [cycleSelection],
   );
+  const requestKey = `${year}|${cycleSelection}|${skipExisting}`;
 
-  const periodsToCreate = useMemo(() => {
-    const generated = buildAnnualReportingPeriods(year, selectedCycleTypes);
-    if (!skipExisting) return generated;
-    const existing = new Set(existingPeriodNames);
-    return generated.filter((period) => !existing.has(period.name));
-  }, [year, selectedCycleTypes, skipExisting, existingPeriodNames]);
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    generate({
+      year,
+      cycleTypes: [...cycleTypes],
+      skipExisting,
+      dryRun: true,
+    })
+      .then((result) => {
+        if (!cancelled) {
+          setPreview({
+            key: requestKey,
+            status: 'ready',
+            planned: result.planned,
+          });
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setPreview({
+            key: requestKey,
+            status: 'error',
+            message: describePeriodError(error).message,
+          });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, year, cycleTypes, skipExisting, requestKey, generate]);
+
+  const current = preview?.key === requestKey ? preview : null;
+  const planned = current?.status === 'ready' ? current.planned : [];
+  const createCount = planned.filter(
+    (item) => item.outcome === 'create',
+  ).length;
 
   const handleOpenChange = (isOpen: boolean) => {
     if (!isOpen) {
       setYear(currentYear);
       setCycleSelection('all');
       setSkipExisting(true);
+      setPreview(null);
+      setSubmitError(undefined);
     }
     onOpenChangeAction(isOpen);
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (periodsToCreate.length === 0) return;
-    onSubmitAction(periodsToCreate);
+    if (createCount === 0) return;
+    setSubmitting(true);
+    setSubmitError(undefined);
+    try {
+      const result = await generate({
+        year,
+        cycleTypes: [...cycleTypes],
+        skipExisting,
+        dryRun: false,
+      });
+      const skipped = result.planned.filter(
+        (item) => item.outcome === 'skip_existing',
+      ).length;
+      toast.success(
+        `Đã tạo ${result.created.length} kỳ, bỏ qua ${skipped} kỳ đã tồn tại`,
+      );
+      handleOpenChange(false);
+    } catch (error) {
+      setSubmitError(describePeriodError(error).message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -117,18 +153,12 @@ export function GenerateAnnualReportingPeriodsDialog({
           className="h-1 bg-linear-to-r from-emerald-300 via-primary to-teal-700"
         />
         <DialogHeader className="gap-1 px-6 pt-6 pb-2 sm:text-left">
-          <div className="flex flex-wrap items-center gap-2 pr-6">
-            <DialogTitle className="text-lg font-semibold tracking-tight">
-              Tự Động Tạo Kỳ Báo Cáo
-            </DialogTitle>
-            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold tracking-wide text-primary">
-              <span className="size-1.5 rounded-full bg-primary" />
-              Tạo hàng loạt
-            </span>
-          </div>
+          <DialogTitle className="text-lg font-semibold tracking-tight">
+            Tự Động Tạo Kỳ Báo Cáo
+          </DialogTitle>
           <DialogDescription className="text-xs leading-relaxed">
-            Hệ thống sẽ tự động khởi tạo và phân bổ thời hạn tiếp nhận cho các
-            kỳ báo cáo định kỳ trong năm được chọn.
+            Hệ thống tự động khởi tạo các kỳ báo cáo định kỳ trong năm được
+            chọn. Hạn nộp mặc định là ngày kết thúc của từng kỳ.
           </DialogDescription>
         </DialogHeader>
 
@@ -145,7 +175,7 @@ export function GenerateAnnualReportingPeriodsDialog({
                 />
                 <Select
                   value={String(year)}
-                  disabled={isPending}
+                  disabled={submitting}
                   onValueChange={(value) => setYear(Number(value))}
                 >
                   <SelectTrigger
@@ -176,7 +206,7 @@ export function GenerateAnnualReportingPeriodsDialog({
                 />
                 <Select
                   value={cycleSelection}
-                  disabled={isPending}
+                  disabled={submitting}
                   onValueChange={(value) =>
                     setCycleSelection(value as CycleSelection)
                   }
@@ -189,11 +219,11 @@ export function GenerateAnnualReportingPeriodsDialog({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">
-                      {cycleSelectionLabel('all')}
+                      ★ Tất cả các loại chu kỳ (Mặc định khuyến nghị)
                     </SelectItem>
                     {RECURRING_CYCLE_TYPES.map((cycleType) => (
                       <SelectItem key={cycleType} value={cycleType}>
-                        {cycleSelectionLabel(cycleType)}
+                        {REPORTING_CYCLE_CONFIG[cycleType].label}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -205,59 +235,49 @@ export function GenerateAnnualReportingPeriodsDialog({
               aria-label="Xem trước kỳ báo cáo sẽ tạo"
               className="space-y-3 rounded-lg bg-primary/5 p-4 ring-1 ring-primary/10"
             >
-              <div className="flex items-center justify-between gap-2">
-                <p
-                  aria-live="polite"
-                  className="flex items-center gap-1.5 text-sm font-semibold"
-                >
-                  <BadgeCheck
-                    aria-hidden="true"
-                    className="size-4 shrink-0 text-primary"
-                  />
+              <p
+                aria-live="polite"
+                className="flex items-center gap-1.5 text-sm font-semibold"
+              >
+                <BadgeCheck
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-primary"
+                />
+                {current === null ? (
+                  <span>Đang tải bản xem trước...</span>
+                ) : current.status === 'error' ? (
+                  <span className="text-destructive">{current.message}</span>
+                ) : (
                   <span>
                     Dự kiến khởi tạo:{' '}
                     <span className="font-bold text-primary">
-                      {periodsToCreate.length} kỳ báo cáo
+                      {createCount} kỳ báo cáo
                     </span>{' '}
                     cho năm{' '}
                     <span className="font-bold text-primary">{year}</span>
                   </span>
-                </p>
-                <span className="shrink-0 rounded-full bg-emerald-200 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-emerald-950 dark:bg-emerald-900 dark:text-emerald-100">
-                  Tự động hóa
-                </span>
-              </div>
-              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {RECURRING_CYCLE_TYPES.map((cycleType) => {
-                  const config = RECURRING_CYCLE_CONFIG[cycleType];
-                  const selected = selectedCycleTypes.includes(cycleType);
-                  return (
+                )}
+              </p>
+              {planned.length > 0 ? (
+                <ul className="max-h-48 space-y-1 overflow-y-auto pr-1">
+                  {planned.map((item) => (
                     <li
-                      key={cycleType}
+                      key={`${item.cycleType}-${item.startDate}`}
                       className={cn(
-                        'rounded bg-card p-2 shadow-xs transition-opacity',
-                        !selected && 'opacity-50',
+                        'flex items-center justify-between gap-2 rounded bg-card px-2 py-1.5 text-xs shadow-xs',
+                        item.outcome === 'skip_existing' && 'opacity-60',
                       )}
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold tracking-wide text-muted-foreground">
-                          {config.shortLabel}
-                        </span>
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            'size-1.5 rounded-full',
-                            selected ? 'bg-primary' : 'bg-border',
-                          )}
-                        />
-                      </div>
-                      <p className="pt-1 text-xs font-semibold">
-                        {config.breakdownLabel}
-                      </p>
+                      <span className="font-semibold">{item.name}</span>
+                      <span className="shrink-0 text-muted-foreground">
+                        {item.outcome === 'skip_existing'
+                          ? 'Đã tồn tại, bỏ qua'
+                          : `${formatDate(item.startDate)} - ${formatDate(item.endDate)}`}
+                      </span>
                     </li>
-                  );
-                })}
-              </ul>
+                  ))}
+                </ul>
+              ) : null}
             </section>
 
             <label className="flex cursor-pointer items-start gap-2.5 pt-1 text-xs">
@@ -265,14 +285,12 @@ export function GenerateAnnualReportingPeriodsDialog({
                 type="checkbox"
                 checked={skipExisting}
                 onChange={(event) => setSkipExisting(event.target.checked)}
-                disabled={isPending}
+                disabled={submitting}
                 className="mt-0.5 size-4 shrink-0 cursor-pointer rounded-sm accent-primary"
               />
-              <span>
-                Bỏ qua nếu kỳ báo cáo đã tồn tại trong năm (Tránh sinh trùng lặp
-                mã kỳ)
-              </span>
+              <span>Bỏ qua nếu kỳ báo cáo đã tồn tại</span>
             </label>
+            <FormError message={submitError} />
           </div>
 
           <DialogFooter className="gap-2 bg-muted/60 px-6 py-4">
@@ -281,7 +299,7 @@ export function GenerateAnnualReportingPeriodsDialog({
                 type="button"
                 variant="outline"
                 className="h-10 bg-card font-semibold"
-                disabled={isPending}
+                disabled={submitting}
               >
                 Hủy
               </Button>
@@ -289,7 +307,7 @@ export function GenerateAnnualReportingPeriodsDialog({
             <Button
               type="submit"
               className="h-10 gap-1.5 px-5 font-semibold"
-              disabled={isPending || periodsToCreate.length === 0}
+              disabled={submitting || createCount === 0}
             >
               <Zap className="size-4" />
               Tự động tạo kỳ báo cáo

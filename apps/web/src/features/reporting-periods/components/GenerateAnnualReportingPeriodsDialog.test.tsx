@@ -1,46 +1,163 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { toast } from 'sonner';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { NewReportingPeriod } from '../types';
+import { ApiError } from '@/lib/api/errors';
+
+import type { GenerateReportPeriodsResponse } from '../types';
 import { GenerateAnnualReportingPeriodsDialog } from './GenerateAnnualReportingPeriodsDialog';
 
-function renderDialog(existingPeriodNames: string[] = []) {
-  const onSubmitAction = vi.fn<(periods: NewReportingPeriod[]) => void>();
+const mocks = vi.hoisted(() => ({ generate: vi.fn() }));
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('../hooks/useReportPeriods', () => ({
+  useReportPeriodMutations: () => ({
+    generate: { mutateAsync: mocks.generate, isPending: false },
+  }),
+}));
+
+type Planned = GenerateReportPeriodsResponse['planned'][number];
+
+function planned(overrides: Partial<Planned> = {}): Planned {
+  return {
+    name: 'Năm 2026 - Quý 1',
+    cycleType: 'quarterly',
+    startDate: '2026-01-01',
+    endDate: '2026-03-31',
+    submissionDeadline: '2026-03-31T16:59:59.999Z',
+    outcome: 'create',
+    skipReason: null,
+    conflictWithId: null,
+    ...overrides,
+  };
+}
+
+const PREVIEW: GenerateReportPeriodsResponse = {
+  created: [],
+  planned: [
+    planned(),
+    planned({
+      name: 'Năm 2026 - Quý 2',
+      startDate: '2026-04-01',
+      endDate: '2026-06-30',
+    }),
+    planned({
+      name: 'Năm 2026 - Cả năm',
+      cycleType: 'annual',
+      startDate: '2026-01-01',
+      endDate: '2026-12-31',
+      outcome: 'skip_existing',
+      skipReason: 'name',
+      conflictWithId: 4,
+    }),
+  ],
+};
+
+function renderDialog() {
+  const onOpenChangeAction = vi.fn();
   render(
     <GenerateAnnualReportingPeriodsDialog
       open
       currentYear={2026}
-      existingPeriodNames={existingPeriodNames}
-      onOpenChangeAction={vi.fn()}
-      onSubmitAction={onSubmitAction}
+      onOpenChangeAction={onOpenChangeAction}
     />,
   );
-  return { onSubmitAction, user: userEvent.setup() };
+  return { onOpenChangeAction, user: userEvent.setup() };
 }
 
-const submitButton = () =>
+const confirm = () =>
   screen.getByRole('button', { name: 'Tự động tạo kỳ báo cáo' });
 
+beforeEach(() => {
+  vi.mocked(toast.success).mockReset();
+  mocks.generate.mockReset();
+  mocks.generate.mockResolvedValue(PREVIEW);
+});
+
 describe('GenerateAnnualReportingPeriodsDialog', () => {
-  it('previews and submits all 28 recurring periods by default', async () => {
-    const { onSubmitAction, user } = renderDialog();
+  it('previews through a dryRun call with the skipExisting choice', async () => {
+    renderDialog();
 
-    expect(screen.getByText('28 kỳ báo cáo')).toBeInTheDocument();
-
-    await user.click(submitButton());
-
-    expect(onSubmitAction).toHaveBeenCalledTimes(1);
-    expect(onSubmitAction.mock.calls[0]?.[0]).toHaveLength(28);
+    expect(await screen.findByText('2 kỳ báo cáo')).toBeInTheDocument();
+    expect(screen.getByText('Năm 2026 - Quý 2')).toBeInTheDocument();
+    expect(screen.getByText('Đã tồn tại, bỏ qua')).toBeInTheDocument();
+    expect(mocks.generate).toHaveBeenCalledWith({
+      year: 2026,
+      cycleTypes: [
+        'monthly',
+        'bimonthly',
+        'quarterly',
+        'every_4_months',
+        'biannual',
+        'annual',
+      ],
+      skipExisting: true,
+      dryRun: true,
+    });
+    expect(screen.queryByLabelText(/Hạn nộp/)).not.toBeInTheDocument();
   });
 
-  it('skips periods that already exist unless the option is unchecked', async () => {
-    const { user } = renderDialog(['Năm 2026 - Cả năm', 'Năm 2026 - Quý 1']);
+  it('offers the six recurring cycles and no supplementary option', async () => {
+    const { user } = renderDialog();
+    await screen.findByText('2 kỳ báo cáo');
 
-    expect(screen.getByText('26 kỳ báo cáo')).toBeInTheDocument();
+    await user.click(screen.getByRole('combobox', { name: /Loại chu kỳ/ }));
+
+    expect(
+      screen.getByRole('option', { name: /6 lần \/ năm \(2 tháng\)/ }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('option')).toHaveLength(7);
+    expect(
+      screen.queryByRole('option', { name: /Bổ sung/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('commits with dryRun false and reports created and skipped counts', async () => {
+    const { onOpenChangeAction, user } = renderDialog();
+    await screen.findByText('2 kỳ báo cáo');
+    mocks.generate.mockResolvedValueOnce({
+      created: [{}, {}],
+      planned: PREVIEW.planned,
+    });
+
+    await user.click(confirm());
+
+    await waitFor(() =>
+      expect(mocks.generate).toHaveBeenLastCalledWith(
+        expect.objectContaining({ dryRun: false, skipExisting: true }),
+      ),
+    );
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        'Đã tạo 2 kỳ, bỏ qua 1 kỳ đã tồn tại',
+      ),
+    );
+    expect(onOpenChangeAction).toHaveBeenCalledWith(false);
+  });
+
+  it('re-runs the preview when skipExisting is unchecked and blocks on a conflict', async () => {
+    const { user } = renderDialog();
+    await screen.findByText('2 kỳ báo cáo');
+    mocks.generate.mockRejectedValue(
+      new ApiError({
+        status: 409,
+        code: 'PERIOD_OVERLAP',
+        message: 'overlap',
+        details: {
+          conflicts: [{ id: 4, name: 'Năm 2026 - Cả năm', reason: 'name' }],
+        },
+      }),
+    );
 
     await user.click(screen.getByRole('checkbox', { name: /Bỏ qua nếu/ }));
 
-    expect(screen.getByText('28 kỳ báo cáo')).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Năm 2026 - Cả năm.*trùng/),
+    ).toBeInTheDocument();
+    expect(mocks.generate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ skipExisting: false, dryRun: true }),
+    );
+    expect(confirm()).toBeDisabled();
   });
 });

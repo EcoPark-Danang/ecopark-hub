@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 import {
   CalendarRange,
@@ -29,32 +29,37 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
 import {
-  MOCK_REPORTING_PERIODS,
-  MOCK_REPORTING_PERIOD_SUMMARY,
   REPORTING_CYCLE_CONFIG,
+  REPORTING_PERIOD_STATUS_CONFIG,
   REPORTING_PERIOD_STATUS_FILTERS,
 } from '../constants';
-import type {
-  NewReportingPeriod,
-  ReportingPeriod,
-  ReportingPeriodStatusFilter,
-} from '../types';
-import { formatDate, getReportingPeriodStatus } from '../utils';
+import { useDebouncedValue } from '../hooks/useDebouncedValue';
+import {
+  useReportPeriodMutations,
+  useReportPeriodStats,
+  useReportPeriods,
+} from '../hooks/useReportPeriods';
+import type { ReportPeriod, ReportingPeriodStatusFilter } from '../types';
+import { describePeriodError, formatDate, toVietnamDate } from '../utils';
+import { ArchiveReportingPeriodDialog } from './ArchiveReportingPeriodDialog';
 import { CreateReportingPeriodDialog } from './CreateReportingPeriodDialog';
+import { DeleteReportingPeriodDialog } from './DeleteReportingPeriodDialog';
+import { EditReportingPeriodDialog } from './EditReportingPeriodDialog';
 import { GenerateAnnualReportingPeriodsDialog } from './GenerateAnnualReportingPeriodsDialog';
 
-type ActiveDialog = 'annual' | 'create' | null;
+type ActiveDialog =
+  | { type: 'annual' | 'create' }
+  | { type: 'edit' | 'archive' | 'delete'; period: ReportPeriod }
+  | null;
 
 function SummaryMetric({
   label,
   value,
   unit,
-  highlight = false,
 }: {
   label: string;
-  value: number;
+  value: number | undefined;
   unit: string;
-  highlight?: boolean;
 }) {
   return (
     <div className="flex flex-col items-center gap-2 px-4 py-2 text-center">
@@ -62,13 +67,8 @@ function SummaryMetric({
         {label}
       </p>
       <p className="flex items-baseline gap-1.5">
-        <span
-          className={cn(
-            'text-4xl font-bold tracking-tight',
-            highlight ? 'text-primary' : 'text-foreground',
-          )}
-        >
-          {String(value).padStart(2, '0')}
+        <span className="text-4xl font-bold tracking-tight text-foreground">
+          {value === undefined ? '--' : String(value).padStart(2, '0')}
         </span>
         <span className="text-sm text-muted-foreground">{unit}</span>
       </p>
@@ -79,111 +79,131 @@ function SummaryMetric({
 export function ReportingPeriodManagement() {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<ReportingPeriodStatusFilter>('all');
-  const [activeDialog, setActiveDialog] = useState<ActiveDialog>(null);
-  // Local state until the reporting-period API is available.
-  const [periods, setPeriods] = useState<ReportingPeriod[]>(() => [
-    ...MOCK_REPORTING_PERIODS,
-  ]);
+  const [dialog, setDialog] = useState<ActiveDialog>(null);
   const { page, limit, setPage, setLimit, resetPage } = useDataTablePagination({
     defaultLimit: 10,
   });
+  const debouncedSearch = useDebouncedValue(search.trim());
 
-  const summary = MOCK_REPORTING_PERIOD_SUMMARY;
+  const { data, isLoading, isError, isFetching, refetch } = useReportPeriods({
+    search: debouncedSearch || undefined,
+    status: status === 'all' ? undefined : status,
+    page,
+    limit,
+  });
+  const { data: stats } = useReportPeriodStats({});
+  const { unarchive } = useReportPeriodMutations();
 
-  const filteredPeriods = useMemo(() => {
-    const keyword = search.trim().toLocaleLowerCase('vi');
-    return periods.filter(
-      (period) =>
-        (status === 'all' || period.status === status) &&
-        (!keyword || period.name.toLocaleLowerCase('vi').includes(keyword)),
-    );
-  }, [periods, search, status]);
-
-  const existingPeriodNames = useMemo(
-    () => periods.map((period) => period.name),
-    [periods],
-  );
-
-  const addPeriods = (newPeriods: readonly NewReportingPeriod[]) => {
-    setPeriods((current) => {
-      const nextId = Math.max(0, ...current.map((period) => period.id)) + 1;
-      const created = newPeriods.map((period, index) => ({
-        ...period,
-        id: nextId + index,
-        status: getReportingPeriodStatus(period.startDate, period.endDate),
-      }));
-      return [...created, ...current];
-    });
-    resetPage();
-    setActiveDialog(null);
+  const closeDialog = (open: boolean) => {
+    if (!open) setDialog(null);
   };
 
-  const pagedPeriods = useMemo(
-    () => filteredPeriods.slice((page - 1) * limit, page * limit),
-    [filteredPeriods, page, limit],
-  );
+  const handleUnarchive = async (period: ReportPeriod) => {
+    try {
+      await unarchive.mutateAsync(period.id);
+      toast.success(`Đã bỏ lưu trữ kỳ báo cáo "${period.name}".`);
+    } catch (error) {
+      toast.error('Không thể bỏ lưu trữ kỳ báo cáo.', {
+        description: describePeriodError(error).message,
+      });
+    }
+  };
 
-  const columns = useMemo<DataTableColumn<ReportingPeriod>[]>(
-    () => [
-      {
-        id: 'name',
-        header: 'Tên kỳ báo cáo',
-        cell: (period) => (
-          <span className="text-[15px] font-semibold text-foreground">
-            {period.name}
+  const columns: DataTableColumn<ReportPeriod>[] = [
+    {
+      id: 'name',
+      header: 'Tên kỳ báo cáo',
+      cell: (period) => (
+        <span className="text-[15px] font-semibold text-foreground">
+          {period.name}
+        </span>
+      ),
+      width: 'min-w-[240px]',
+    },
+    {
+      id: 'cycleType',
+      header: 'Loại chu kỳ',
+      cell: (period) => {
+        const config = REPORTING_CYCLE_CONFIG[period.cycleType];
+        return (
+          <span
+            className={cn(
+              'inline-flex items-center rounded border px-2.5 py-1 text-xs font-medium',
+              config.className,
+            )}
+          >
+            {config.label}
           </span>
-        ),
-        width: 'min-w-[240px]',
+        );
       },
-      {
-        id: 'cycleType',
-        header: 'Loại chu kỳ',
-        cell: (period) => {
-          const config = REPORTING_CYCLE_CONFIG[period.cycleType];
-          return (
-            <span
-              className={cn(
-                'inline-flex items-center rounded border px-2.5 py-1 text-xs font-medium',
-                config.className,
-              )}
-            >
-              {config.label}
-            </span>
-          );
-        },
-        width: 'min-w-[190px]',
-      },
-      {
-        id: 'startDate',
-        header: 'Ngày bắt đầu',
-        cell: (period) => (
-          <span className="text-xs font-medium text-foreground">
-            {formatDate(period.startDate)}
+      width: 'min-w-[190px]',
+    },
+    {
+      id: 'startDate',
+      header: 'Ngày bắt đầu',
+      cell: (period) => (
+        <span className="text-xs font-medium">
+          {formatDate(period.startDate)}
+        </span>
+      ),
+      width: 'min-w-[120px]',
+    },
+    {
+      id: 'endDate',
+      header: 'Ngày kết thúc',
+      cell: (period) => (
+        <span className="text-xs font-medium">
+          {formatDate(period.endDate)}
+        </span>
+      ),
+      width: 'min-w-[120px]',
+    },
+    {
+      id: 'deadline',
+      header: 'Hạn nộp',
+      cell: (period) => {
+        const deadline = toVietnamDate(period.submissionDeadline);
+        return (
+          <span className="text-xs font-medium">
+            {deadline ? formatDate(deadline) : '—'}
           </span>
-        ),
-        width: 'min-w-[130px]',
+        );
       },
-      {
-        id: 'endDate',
-        header: 'Ngày kết thúc',
-        cell: (period) => (
-          <span className="text-xs font-medium text-foreground">
-            {formatDate(period.endDate)}
+      width: 'min-w-[120px]',
+    },
+    {
+      id: 'status',
+      header: 'Trạng thái',
+      cell: (period) => {
+        const config = REPORTING_PERIOD_STATUS_CONFIG[period.status];
+        return (
+          <span
+            className={cn(
+              'inline-flex items-center rounded border px-2.5 py-1 text-xs font-medium',
+              config.className,
+            )}
+          >
+            {config.label}
           </span>
-        ),
-        width: 'min-w-[130px]',
+        );
       },
-      {
-        id: 'actions',
-        header: 'Thao tác',
-        align: 'right',
-        cell: (period) => (
+      width: 'min-w-[150px]',
+    },
+    {
+      id: 'actions',
+      header: 'Thao tác',
+      align: 'right',
+      cell: (period) => {
+        const { permissions } = period;
+        return (
           <div className="flex items-center justify-end gap-2">
             <Button
               size="xs"
               variant="ghost"
               className="font-semibold text-primary hover:text-primary"
               aria-label={`Chỉnh sửa ${period.name}`}
+              disabled={!permissions.canEditSchedule && !permissions.canArchive}
+              onClick={() => setDialog({ type: 'edit', period })}
             >
               Chỉnh sửa
             </Button>
@@ -202,17 +222,35 @@ export function ReportingPeriodManagement() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem disabled>Xem chi tiết</DropdownMenuItem>
-                <DropdownMenuItem disabled>Xóa kỳ báo cáo</DropdownMenuItem>
+                {permissions.canUnarchive ? (
+                  <DropdownMenuItem
+                    onSelect={() => void handleUnarchive(period)}
+                  >
+                    Bỏ lưu trữ
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem
+                    disabled={!permissions.canArchive}
+                    onSelect={() => setDialog({ type: 'archive', period })}
+                  >
+                    Lưu trữ
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem
+                  variant="destructive"
+                  disabled={!permissions.canDelete}
+                  onSelect={() => setDialog({ type: 'delete', period })}
+                >
+                  Xóa
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-        ),
-        width: 'min-w-[150px]',
+        );
       },
-    ],
-    [],
-  );
+      width: 'min-w-[150px]',
+    },
+  ];
 
   return (
     <div className="space-y-6 pb-20">
@@ -224,12 +262,15 @@ export function ReportingPeriodManagement() {
             <Button
               variant="outline"
               className="gap-2 bg-card"
-              onClick={() => setActiveDialog('annual')}
+              onClick={() => setDialog({ type: 'annual' })}
             >
               <CalendarRange className="size-4" />
               <span>Tạo Kỳ Báo Cáo Theo Năm</span>
             </Button>
-            <Button className="gap-2" onClick={() => setActiveDialog('create')}>
+            <Button
+              className="gap-2"
+              onClick={() => setDialog({ type: 'create' })}
+            >
               <Plus className="size-4" />
               <span>Tạo Mới Kỳ Báo Cáo</span>
             </Button>
@@ -239,22 +280,16 @@ export function ReportingPeriodManagement() {
 
       <section
         aria-label="Tổng quan kỳ báo cáo"
-        className="grid divide-y rounded-xl bg-card p-6 shadow-xs sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+        className="grid divide-y rounded-xl bg-card p-6 shadow-xs sm:grid-cols-2 sm:divide-x sm:divide-y-0"
       >
         <SummaryMetric
-          label="Kỳ báo cáo đang mở / đang tiếp nhận"
-          value={summary.openCount}
+          label="Kỳ báo cáo đang mở"
+          value={stats?.open}
           unit="kỳ"
         />
         <SummaryMetric
-          label="Thời gian tiếp nhận trung bình"
-          value={summary.averageIntakeDays}
-          unit="ngày"
-          highlight
-        />
-        <SummaryMetric
           label="Kỳ báo cáo đã hoàn thành năm nay"
-          value={summary.completedThisYear}
+          value={stats?.closedThisYear}
           unit="kỳ"
         />
       </section>
@@ -264,7 +299,7 @@ export function ReportingPeriodManagement() {
           <div className="flex shrink-0 items-center gap-2">
             <h2 className="text-lg font-semibold">Danh sách kỳ báo cáo</h2>
             <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-              {filteredPeriods.length} tổng số
+              {data?.pagination.total ?? 0} tổng số
             </span>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center xl:justify-end">
@@ -311,10 +346,14 @@ export function ReportingPeriodManagement() {
           </div>
         </div>
 
-        <DataTable<ReportingPeriod>
-          data={pagedPeriods}
+        <DataTable<ReportPeriod>
+          data={data?.items ?? []}
           columns={columns}
           getRowId={(period) => period.id}
+          isLoading={isLoading}
+          isFetching={isFetching}
+          isError={isError}
+          onRetry={() => void refetch()}
           emptyTitle="Không tìm thấy kỳ báo cáo"
           emptyDescription="Thử thay đổi bộ lọc hoặc tạo kỳ báo cáo mới."
           emptyIcon={ClipboardList}
@@ -322,9 +361,9 @@ export function ReportingPeriodManagement() {
         />
 
         <DataTablePagination
+          pagination={data?.pagination}
           page={page}
           limit={limit}
-          total={filteredPeriods.length}
           onPageChange={setPage}
           onLimitChange={setLimit}
           className="border-t px-6 py-4"
@@ -332,26 +371,40 @@ export function ReportingPeriodManagement() {
       </section>
 
       <GenerateAnnualReportingPeriodsDialog
-        open={activeDialog === 'annual'}
-        onOpenChangeAction={(open) => {
-          if (!open) setActiveDialog(null);
-        }}
-        existingPeriodNames={existingPeriodNames}
-        onSubmitAction={(newPeriods) => {
-          addPeriods(newPeriods);
-          toast.success(`Đã tạo ${newPeriods.length} kỳ báo cáo.`);
-        }}
+        open={dialog?.type === 'annual'}
+        onOpenChangeAction={closeDialog}
       />
       <CreateReportingPeriodDialog
-        open={activeDialog === 'create'}
-        onOpenChangeAction={(open) => {
-          if (!open) setActiveDialog(null);
-        }}
-        onSubmitAction={(input) => {
-          addPeriods([input]);
-          toast.success(`Đã tạo kỳ báo cáo "${input.name}".`);
-        }}
+        open={dialog?.type === 'create'}
+        onOpenChangeAction={closeDialog}
       />
+      {dialog?.type === 'edit' ? (
+        <EditReportingPeriodDialog
+          key={dialog.period.id}
+          period={dialog.period}
+          open
+          onOpenChangeAction={closeDialog}
+        />
+      ) : null}
+      {dialog?.type === 'archive' ? (
+        <ArchiveReportingPeriodDialog
+          key={dialog.period.id}
+          period={dialog.period}
+          open
+          onOpenChangeAction={closeDialog}
+        />
+      ) : null}
+      {dialog?.type === 'delete' ? (
+        <DeleteReportingPeriodDialog
+          key={dialog.period.id}
+          period={dialog.period}
+          open
+          onOpenChangeAction={closeDialog}
+          onArchiveInsteadAction={(period) =>
+            setDialog({ type: 'archive', period })
+          }
+        />
+      ) : null}
     </div>
   );
 }
