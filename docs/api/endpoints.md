@@ -55,6 +55,7 @@ is active and not deleted.
 | Reports         | `POST /reports/drafts`                            | Yes  | `business`, `data_entry`, `officer`                    |
 | Reports         | `GET /reports/:reportId`                          | Yes  | `admin`, `data_entry`, `officer`, `viewer`, `business` |
 | Reports         | `GET /reports/review-queue`                       | Yes  | `admin`, `data_entry`, `officer`                       |
+| Reports         | `GET /reports/history`                            | Yes  | `admin`, `data_entry`, `officer`, `viewer`, `business` |
 | Reports         | `PATCH /reports/:reportId/steps/:stepKey`         | Yes  | `business`, `data_entry`, `officer`                    |
 | Reports         | `POST /reports/:reportId/steps/:stepKey/complete` | Yes  | `business`, `data_entry`, `officer`                    |
 | Reports         | `POST /reports/:reportId/submit`                  | Yes  | `business`, `data_entry`, `officer`                    |
@@ -77,7 +78,7 @@ is active and not deleted.
 Officer zone scoping is intentionally not applied yet. Officers can read all
 zones until Product defines and approves the scoped policy.
 
-`GET /reports/:reportId` has no period restriction, so closed and archived
+`GET /reports/:reportId` and the report-history list endpoint have no period restriction, so closed and archived
 periods stay readable. A `business` reads only reports of its own active
 business; any other report returns `NOT_FOUND`/404.
 
@@ -146,7 +147,7 @@ partition the base set: `total = uninvited + pending + activated + disabled`.
 
 ## Pagination
 
-`GET /businesses`, `GET /users`, and `GET /reports/review-queue` use offset pagination:
+`GET /businesses`, `GET /users`, `GET /reports/history`, and `GET /reports/review-queue` use offset pagination:
 
 ```text
 ?page=1&limit=20
@@ -156,6 +157,9 @@ Defaults are `page=1`, `limit=20`; `limit` is capped at 100. The response
 contains `meta.pagination` with `page`, `limit`, `total`, and `totalPages`.
 Filtering and counting are performed by the repository query layer. See
 [pagination.md](pagination.md) for the complete contract.
+
+See [report-history-contract.md](report-history-contract.md) for creator scope,
+filters, response, and authorization details.
 
 ## Endpoint implementation rules
 
