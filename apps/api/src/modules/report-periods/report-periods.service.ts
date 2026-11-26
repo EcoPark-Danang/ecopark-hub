@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import {
+  type ArchiveReportPeriodRequest,
   type CreateReportPeriodRequest,
   ERROR_CATALOG,
   type GenerateReportPeriodsRequest,
@@ -150,5 +151,27 @@ export class ReportPeriodsService {
   ): Promise<ReportPeriod> {
     const record = await this.repository.updateWithAudit(id, input, actor.id);
     return this.mapper.toPeriod(record, new Date(Date.now()), actor.role);
+  }
+
+  async archive(
+    id: number,
+    input: ArchiveReportPeriodRequest,
+    actor: ReportPeriodActor,
+  ): Promise<ReportPeriod> {
+    const record = await this.repository.archiveWithAudit(
+      id,
+      actor.id,
+      input.reason,
+    );
+    return this.mapper.toPeriod(record, new Date(Date.now()), actor.role);
+  }
+
+  async unarchive(id: number, actor: ReportPeriodActor): Promise<ReportPeriod> {
+    const record = await this.repository.unarchiveWithAudit(id, actor.id);
+    return this.mapper.toPeriod(record, new Date(Date.now()), actor.role);
+  }
+
+  delete(id: number, actor: ReportPeriodActor): Promise<void> {
+    return this.repository.deleteWithAudit(id, actor.id);
   }
 }

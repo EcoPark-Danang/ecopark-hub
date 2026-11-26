@@ -94,6 +94,11 @@ export class UpdateReportPeriodRequestDto {
   @ApiPropertyOptional({ format: 'date' }) submissionDeadlineDate?: string;
 }
 
+export class ArchiveReportPeriodRequestDto {
+  @ApiPropertyOptional({ maxLength: 500, example: 'Kỳ tạo nhầm' })
+  reason?: string;
+}
+
 export class GenerateReportPeriodsRequestDto {
   @ApiProperty({ example: 2027, minimum: 2000, maximum: 2100 })
   year!: number;

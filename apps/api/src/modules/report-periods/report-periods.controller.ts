@@ -1,7 +1,9 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
+  HttpCode,
   Inject,
   Param,
   Patch,
@@ -16,6 +18,7 @@ import {
   ApiBody,
   ApiCreatedResponse,
   ApiExtraModels,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiParam,
   ApiQuery,
@@ -26,6 +29,7 @@ import {
 import type { Request, Response } from 'express';
 
 import {
+  type ArchiveReportPeriodRequest,
   type CreateReportPeriodRequest,
   ERROR_CATALOG,
   type GenerateReportPeriodsRequest,
@@ -34,6 +38,7 @@ import {
   type ReportPeriodListQuery,
   type ReportPeriodStatsQuery,
   type UpdateReportPeriodRequest,
+  archiveReportPeriodRequestSchema,
   createReportPeriodRequestSchema,
   generateReportPeriodsRequestSchema,
   reportPeriodListQuerySchema,
@@ -58,6 +63,7 @@ import {
   ReportPeriodsService,
 } from './report-periods.service.js';
 import {
+  ArchiveReportPeriodRequestDto,
   CreateReportPeriodRequestDto,
   GenerateReportPeriodsRequestDto,
   GenerateReportPeriodsResponseDto,
@@ -271,6 +277,75 @@ export class ReportPeriodsController {
     return envelope(
       await this.periods.update(this.parsePeriodId(periodId), input, actor),
     );
+  }
+
+  @Post(':periodId/archive')
+  @HttpCode(200)
+  @Roles('admin')
+  @ApiParam({ name: 'periodId', type: Number })
+  @ApiBody({ type: ArchiveReportPeriodRequestDto, required: false })
+  @ApiOkResponse({
+    schema: {
+      properties: { data: { $ref: getSchemaPath(ReportPeriodResponseDto) } },
+    },
+  })
+  @ApiErrorResponse({
+    status: 409,
+    code: ErrorCode.PERIOD_ARCHIVED,
+    description: ERROR_CATALOG.PERIOD_ARCHIVED.message,
+  })
+  async archive(
+    @Req() request: AuthenticatedRequest,
+    @Param('periodId') periodId: string,
+    @Body({ schema: archiveReportPeriodRequestSchema })
+    input: ArchiveReportPeriodRequest,
+  ) {
+    const actor = this.requireActor(request);
+    return envelope(
+      await this.periods.archive(this.parsePeriodId(periodId), input, actor),
+    );
+  }
+
+  @Post(':periodId/unarchive')
+  @HttpCode(200)
+  @Roles('admin')
+  @ApiParam({ name: 'periodId', type: Number })
+  @ApiOkResponse({
+    schema: {
+      properties: { data: { $ref: getSchemaPath(ReportPeriodResponseDto) } },
+    },
+  })
+  @ApiErrorResponse({
+    status: 409,
+    code: ErrorCode.PERIOD_STATUS_INVALID,
+    description: `${ERROR_CATALOG.PERIOD_STATUS_INVALID.message} Also PERIOD_OVERLAP.`,
+  })
+  async unarchive(
+    @Req() request: AuthenticatedRequest,
+    @Param('periodId') periodId: string,
+  ) {
+    const actor = this.requireActor(request);
+    return envelope(
+      await this.periods.unarchive(this.parsePeriodId(periodId), actor),
+    );
+  }
+
+  @Delete(':periodId')
+  @HttpCode(204)
+  @Roles('admin')
+  @ApiParam({ name: 'periodId', type: Number })
+  @ApiNoContentResponse()
+  @ApiErrorResponse({
+    status: 409,
+    code: ErrorCode.PERIOD_IN_USE,
+    description: ERROR_CATALOG.PERIOD_IN_USE.message,
+  })
+  async remove(
+    @Req() request: AuthenticatedRequest,
+    @Param('periodId') periodId: string,
+  ): Promise<void> {
+    const actor = this.requireActor(request);
+    await this.periods.delete(this.parsePeriodId(periodId), actor);
   }
 
   // The contract maps malformed ids to NOT_FOUND rather than a validation error.

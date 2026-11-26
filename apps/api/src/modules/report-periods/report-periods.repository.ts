@@ -242,6 +242,15 @@ function notFoundError(): AppError {
   });
 }
 
+function inUseError(reportCount: number): AppError {
+  return new AppError({
+    code: ErrorCode.PERIOD_IN_USE,
+    message: ERROR_CATALOG.PERIOD_IN_USE.message,
+    status: 409,
+    details: { reportCount },
+  });
+}
+
 function snapshotOf(fields: {
   name: string;
   startDate: Date;
@@ -633,6 +642,134 @@ export class ReportPeriodsRepository {
           conflictInput ? this.findConflicts(this.prisma, conflictInput) : [],
       },
     );
+  }
+
+  async archiveWithAudit(
+    id: number,
+    actorId: number,
+    reason?: string,
+  ): Promise<ReportPeriodRecord> {
+    return this.prisma.$transaction(async (tx) => {
+      const current = await tx.reportPeriod.findUnique({
+        where: { id },
+        select: { archivedAt: true },
+      });
+      if (!current) throw notFoundError();
+      if (current.archivedAt !== null) {
+        throw new AppError({
+          code: ErrorCode.PERIOD_ARCHIVED,
+          message: ERROR_CATALOG.PERIOD_ARCHIVED.message,
+          status: 409,
+        });
+      }
+      const period = await tx.reportPeriod.update({
+        where: { id },
+        data: {
+          archivedAt: new Date(Date.now()),
+          archivedBy: { connect: { id: actorId } },
+        },
+        include: REPORT_PERIOD_INCLUDE,
+      });
+      await this.audit.recordInTransaction(tx, {
+        actorId,
+        action: 'report_period.archived',
+        entityType: 'report_period',
+        entityId: id,
+        metadata: { reason: reason ?? null },
+      });
+      return period;
+    });
+  }
+
+  /**
+   * Re-checks the integrity rules as if the period were created now with its
+   * current values (contract 2.5); any conflict leaves it archived.
+   */
+  unarchiveWithAudit(id: number, actorId: number): Promise<ReportPeriodRecord> {
+    let conflictInput: PeriodConflictInput | undefined;
+    return this.runSerializable(
+      async (tx) => {
+        const current = await tx.reportPeriod.findUnique({
+          where: { id },
+          include: REPORT_PERIOD_INCLUDE,
+        });
+        if (!current) throw notFoundError();
+        if (current.archivedAt === null) {
+          throw new AppError({
+            code: ErrorCode.PERIOD_STATUS_INVALID,
+            message: ERROR_CATALOG.PERIOD_STATUS_INVALID.message,
+            status: 409,
+          });
+        }
+        conflictInput = {
+          cycleTypeId: current.cycleTypeId,
+          isSupplementary: current.cycleType.code === 'supplementary',
+          startDate: current.startDate,
+          endDate: current.endDate,
+          name: current.name,
+          excludeId: id,
+        };
+        const conflicts = await this.findConflicts(tx, conflictInput);
+        if (conflicts.length > 0) throw overlapError(conflicts);
+        const period = await tx.reportPeriod.update({
+          where: { id },
+          data: { archivedAt: null, archivedBy: { disconnect: true } },
+          include: REPORT_PERIOD_INCLUDE,
+        });
+        await this.audit.recordInTransaction(tx, {
+          actorId,
+          action: 'report_period.unarchived',
+          entityType: 'report_period',
+          entityId: id,
+          metadata: {},
+        });
+        return period;
+      },
+      {
+        retry: isSerializationConflict,
+        conflicts: async () =>
+          conflictInput ? this.findConflicts(this.prisma, conflictInput) : [],
+      },
+    );
+  }
+
+  /**
+   * Hard-deletes a period without reports. A report inserted after the count
+   * fails the foreign key (P2003) and is reported as PERIOD_IN_USE too.
+   */
+  async deleteWithAudit(id: number, actorId: number): Promise<void> {
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const current = await tx.reportPeriod.findUnique({
+          where: { id },
+          include: REPORT_PERIOD_INCLUDE,
+        });
+        if (!current) throw notFoundError();
+        if (current._count.reports > 0) {
+          throw inUseError(current._count.reports);
+        }
+        await tx.reportPeriod.delete({ where: { id } });
+        await this.audit.recordInTransaction(tx, {
+          actorId,
+          action: 'report_period.deleted',
+          entityType: 'report_period',
+          entityId: id,
+          metadata: {
+            ...snapshotOf(current),
+            cycleType: toPublicCycleCode(current.cycleType.code),
+          },
+        });
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2003'
+      ) {
+        const latest = await this.findById(id);
+        throw inUseError(Math.max(latest?._count.reports ?? 0, 1));
+      }
+      throw error;
+    }
   }
 
   /**

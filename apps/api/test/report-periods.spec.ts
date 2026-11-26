@@ -67,6 +67,7 @@ const prisma = {
     create: vi.fn(),
     createManyAndReturn: vi.fn(),
     update: vi.fn(),
+    delete: vi.fn(),
   },
 };
 const audit = {
@@ -574,7 +575,7 @@ describe('report-periods create and update endpoints', () => {
   });
 
   function send(
-    method: 'post' | 'patch',
+    method: 'post' | 'patch' | 'delete',
     path: string,
     body: object,
     role = 'admin',
@@ -1284,6 +1285,232 @@ describe('report-periods create and update endpoints', () => {
       }).expect(409);
       expect(response.body.error.code).toBe('PERIOD_OVERLAP');
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('archive, unarchive and delete', () => {
+    const adminRecord = { id: 42, fullName: 'Admin A' };
+    const active = (overrides: Record<string, unknown> = {}) =>
+      stored({
+        name: 'Năm 2026 - Quý 1',
+        startDate: new Date('2026-01-01'),
+        endDate: new Date('2026-03-31'),
+        submissionDeadline: deadlineOf('2026-03-31'),
+        ...overrides,
+      });
+    const archivedAt = new Date('2026-05-01T00:00:00.000Z');
+    const archived = (overrides: Record<string, unknown> = {}) =>
+      active({
+        archivedAt,
+        archivedById: 42,
+        archivedBy: adminRecord,
+        ...overrides,
+      });
+
+    describe('POST /api/report-periods/:periodId/archive', () => {
+      it('forbids non-admin roles', async () => {
+        await send('post', '/20/archive', {}, 'officer').expect(403);
+        await send('post', '/20/archive', {}, 'business').expect(403);
+        expect(prisma.reportPeriod.update).not.toHaveBeenCalled();
+      });
+
+      it('returns 404 for unknown and malformed ids', async () => {
+        prisma.reportPeriod.findUnique.mockResolvedValue(null);
+        await send('post', '/999/archive', {}).expect(404);
+        await send('post', '/abc/archive', {}).expect(404);
+      });
+
+      it('rejects a reason above 500 characters', async () => {
+        const response = await send('post', '/20/archive', {
+          reason: 'x'.repeat(501),
+        }).expect(400);
+        expect(response.body.error.code).toBe('VALIDATION_ERROR');
+        expect(prisma.reportPeriod.update).not.toHaveBeenCalled();
+      });
+
+      it('archives the period and audits the reason', async () => {
+        prisma.reportPeriod.findUnique.mockResolvedValue(active());
+        prisma.reportPeriod.update.mockResolvedValue(archived());
+        const response = await send('post', '/20/archive', {
+          reason: 'Kỳ trùng',
+        }).expect(200);
+        expect(response.body.data).toMatchObject({
+          status: 'archived',
+          archivedBy: { id: 42, fullName: 'Admin A' },
+        });
+        const args = prisma.reportPeriod.update.mock.calls[0]?.[0];
+        expect(args.where).toEqual({ id: 20 });
+        expect(args.data).toEqual({
+          archivedAt: now,
+          archivedBy: { connect: { id: 42 } },
+        });
+        expect(audit.recordInTransaction).toHaveBeenCalledWith(
+          prisma,
+          expect.objectContaining({
+            actorId: 42,
+            action: 'report_period.archived',
+            entityType: 'report_period',
+            entityId: 20,
+            metadata: { reason: 'Kỳ trùng' },
+          }),
+        );
+      });
+
+      it('audits a null reason when omitted', async () => {
+        prisma.reportPeriod.findUnique.mockResolvedValue(active());
+        prisma.reportPeriod.update.mockResolvedValue(archived());
+        await send('post', '/20/archive', {}).expect(200);
+        expect(audit.recordInTransaction.mock.calls[0]?.[1].metadata).toEqual({
+          reason: null,
+        });
+      });
+
+      it('rejects an already archived period', async () => {
+        prisma.reportPeriod.findUnique.mockResolvedValue(archived());
+        const response = await send('post', '/20/archive', {}).expect(409);
+        expect(response.body.error.code).toBe('PERIOD_ARCHIVED');
+        expect(prisma.reportPeriod.update).not.toHaveBeenCalled();
+        expect(audit.recordInTransaction).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('POST /api/report-periods/:periodId/unarchive', () => {
+      it('forbids non-admin roles', async () => {
+        await send('post', '/20/unarchive', {}, 'viewer').expect(403);
+      });
+
+      it('returns 404 for an unknown period', async () => {
+        prisma.reportPeriod.findUnique.mockResolvedValue(null);
+        await send('post', '/999/unarchive', {}).expect(404);
+      });
+
+      it('rejects a period that is not archived', async () => {
+        prisma.reportPeriod.findUnique.mockResolvedValue(active());
+        const response = await send('post', '/20/unarchive', {}).expect(409);
+        expect(response.body.error.code).toBe('PERIOD_STATUS_INVALID');
+        expect(prisma.reportPeriod.update).not.toHaveBeenCalled();
+      });
+
+      it('rejects with PERIOD_OVERLAP when an active period now covers the range', async () => {
+        prisma.reportPeriod.findUnique.mockResolvedValue(archived());
+        prisma.reportPeriod.findMany.mockResolvedValue([
+          candidate({
+            id: 55,
+            name: 'Quý 1 thay thế',
+            startDate: new Date('2026-02-01'),
+            endDate: new Date('2026-04-30'),
+          }),
+        ]);
+        const response = await send('post', '/20/unarchive', {}).expect(409);
+        expect(response.body.error.code).toBe('PERIOD_OVERLAP');
+        expect(response.body.error.details.conflicts).toEqual([
+          { id: 55, name: 'Quý 1 thay thế', reason: 'date_range' },
+        ]);
+        expect(prisma.reportPeriod.update).not.toHaveBeenCalled();
+        expect(audit.recordInTransaction).not.toHaveBeenCalled();
+      });
+
+      it('excludes itself from the conflict check', async () => {
+        prisma.reportPeriod.findUnique.mockResolvedValue(archived());
+        prisma.reportPeriod.update.mockResolvedValue(active());
+        await send('post', '/20/unarchive', {}).expect(200);
+        expect(
+          prisma.reportPeriod.findMany.mock.calls[0]?.[0].where,
+        ).toMatchObject({ id: { not: 20 } });
+      });
+
+      it('clears the archive fields and audits', async () => {
+        prisma.reportPeriod.findUnique.mockResolvedValue(archived());
+        prisma.reportPeriod.update.mockResolvedValue(active());
+        const response = await send('post', '/20/unarchive', {}).expect(200);
+        expect(response.body.data).toMatchObject({
+          archivedAt: null,
+          archivedBy: null,
+        });
+        expect(response.body.data.status).not.toBe('archived');
+        const args = prisma.reportPeriod.update.mock.calls[0]?.[0];
+        expect(args.data).toEqual({
+          archivedAt: null,
+          archivedBy: { disconnect: true },
+        });
+        expect(audit.recordInTransaction).toHaveBeenCalledWith(
+          prisma,
+          expect.objectContaining({
+            action: 'report_period.unarchived',
+            entityId: 20,
+            metadata: {},
+          }),
+        );
+      });
+
+      it('maps a final serialization failure to PERIOD_OVERLAP', async () => {
+        prisma.reportPeriod.findUnique.mockResolvedValue(archived());
+        prisma.$transaction.mockRejectedValue(serializationFailure());
+        const response = await send('post', '/20/unarchive', {}).expect(409);
+        expect(response.body.error.code).toBe('PERIOD_OVERLAP');
+      });
+    });
+
+    describe('DELETE /api/report-periods/:periodId', () => {
+      it('forbids non-admin roles', async () => {
+        await send('delete', '/20', {}, 'data_entry').expect(403);
+        expect(prisma.reportPeriod.delete).not.toHaveBeenCalled();
+      });
+
+      it('returns 404 for unknown and malformed ids', async () => {
+        prisma.reportPeriod.findUnique.mockResolvedValue(null);
+        await send('delete', '/999', {}).expect(404);
+        await send('delete', '/0', {}).expect(404);
+      });
+
+      it('deletes an unused period and audits the full values', async () => {
+        prisma.reportPeriod.findUnique.mockResolvedValue(active());
+        prisma.reportPeriod.delete.mockResolvedValue(active());
+        const response = await send('delete', '/20', {}).expect(204);
+        expect(response.text).toBe('');
+        expect(prisma.reportPeriod.delete).toHaveBeenCalledWith({
+          where: { id: 20 },
+        });
+        expect(audit.recordInTransaction).toHaveBeenCalledWith(
+          prisma,
+          expect.objectContaining({
+            actorId: 42,
+            action: 'report_period.deleted',
+            entityType: 'report_period',
+            entityId: 20,
+            metadata: expect.objectContaining({
+              name: 'Năm 2026 - Quý 1',
+              cycleType: 'quarterly',
+              startDate: '2026-01-01',
+              endDate: '2026-03-31',
+              submissionDeadline: deadlineOf('2026-03-31').toISOString(),
+            }),
+          }),
+        );
+      });
+
+      it('rejects a period with reports', async () => {
+        prisma.reportPeriod.findUnique.mockResolvedValue(
+          active({ _count: { reports: 3 } }),
+        );
+        const response = await send('delete', '/20', {}).expect(409);
+        expect(response.body.error.code).toBe('PERIOD_IN_USE');
+        expect(response.body.error.details).toEqual({ reportCount: 3 });
+        expect(prisma.reportPeriod.delete).not.toHaveBeenCalled();
+        expect(audit.recordInTransaction).not.toHaveBeenCalled();
+      });
+
+      it('maps a concurrent foreign key violation to PERIOD_IN_USE', async () => {
+        prisma.reportPeriod.findUnique.mockResolvedValue(active());
+        prisma.reportPeriod.delete.mockRejectedValue(
+          new Prisma.PrismaClientKnownRequestError('FK failed', {
+            code: 'P2003',
+            clientVersion: 'test',
+          }),
+        );
+        const response = await send('delete', '/20', {}).expect(409);
+        expect(response.body.error.code).toBe('PERIOD_IN_USE');
+      });
     });
   });
 });
