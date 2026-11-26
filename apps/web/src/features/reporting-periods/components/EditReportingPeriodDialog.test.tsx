@@ -104,4 +104,72 @@ describe('EditReportingPeriodDialog', () => {
       await screen.findByText('Kỳ báo cáo đã có báo cáo, không thể thay đổi.'),
     ).toBeInTheDocument();
   });
+
+  describe('deadline sync', () => {
+    async function changeEndDate(
+      user: ReturnType<typeof userEvent.setup>,
+      value: string,
+    ) {
+      const endDate = screen.getByLabelText('Ngày kết thúc');
+      await user.clear(endDate);
+      await user.type(endDate, value);
+    }
+
+    it('lets the server move a following deadline when it is untouched', async () => {
+      const { user } = renderDialog();
+
+      await changeEndDate(user, '2026-03-20');
+      expect(screen.getByLabelText('Hạn nộp')).toHaveValue('2026-03-20');
+      await user.click(save());
+
+      expect(mocks.update).toHaveBeenCalledWith({
+        id: 12,
+        input: { endDate: '2026-03-20' },
+      });
+    });
+
+    it('sends the deadline typed back to its old value after the end date moved', async () => {
+      const { user } = renderDialog();
+
+      await changeEndDate(user, '2026-03-20');
+      const deadline = screen.getByLabelText('Hạn nộp');
+      await user.clear(deadline);
+      await user.type(deadline, '2026-03-31');
+      await user.click(save());
+
+      expect(mocks.update).toHaveBeenCalledWith({
+        id: 12,
+        input: { endDate: '2026-03-20', submissionDeadlineDate: '2026-03-31' },
+      });
+    });
+
+    it('does not send a custom deadline when only the end date changes', async () => {
+      const { user } = renderDialog(
+        buildReportPeriod({ submissionDeadline: '2026-04-10T16:59:59.999Z' }),
+      );
+
+      await changeEndDate(user, '2026-03-20');
+      expect(screen.getByLabelText('Hạn nộp')).toHaveValue('2026-04-10');
+      await user.click(save());
+
+      expect(mocks.update).toHaveBeenCalledWith({
+        id: 12,
+        input: { endDate: '2026-03-20' },
+      });
+    });
+
+    it('sends the deadline when only the deadline changes', async () => {
+      const { user } = renderDialog();
+
+      const deadline = screen.getByLabelText('Hạn nộp');
+      await user.clear(deadline);
+      await user.type(deadline, '2026-04-05');
+      await user.click(save());
+
+      expect(mocks.update).toHaveBeenCalledWith({
+        id: 12,
+        input: { submissionDeadlineDate: '2026-04-05' },
+      });
+    });
+  });
 });

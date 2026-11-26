@@ -84,13 +84,18 @@ export function EditReportingPeriodDialog({
     }
 
     const values = parsed.data;
+    // What the server stores when no deadline is sent: a deadline that
+    // followed the end date moves with it, otherwise the stored one is kept.
+    const serverDerivedDeadline = followsEndDate
+      ? values.endDate
+      : initialDeadline;
     const input: UpdateReportPeriodRequest = {
       ...(values.name !== period.name ? { name: values.name } : {}),
       ...(values.startDate !== period.startDate
         ? { startDate: values.startDate }
         : {}),
       ...(values.endDate !== period.endDate ? { endDate: values.endDate } : {}),
-      ...(deadlineTouched && values.submissionDeadlineDate !== initialDeadline
+      ...(values.submissionDeadlineDate !== serverDerivedDeadline
         ? { submissionDeadlineDate: values.submissionDeadlineDate }
         : {}),
     };
