@@ -184,6 +184,18 @@ function normalizePeriodName(name: string): string {
 }
 
 /**
+ * Case-insensitive name equality for the conflict queries. Prisma renders an
+ * insensitive `equals` as ILIKE on PostgreSQL, so `%`, `_` and `\` in a name
+ * are escaped to keep the match literal; `classifyPeriodConflict` re-checks.
+ */
+function nameEqualsInsensitive(name: string): Prisma.StringFilter {
+  return {
+    equals: name.trim().replace(/[\\%_]/g, '\\$&'),
+    mode: 'insensitive',
+  };
+}
+
+/**
  * Integrity rules from the contract (2.5), one reason per existing period with
  * precedence start_date > date_range > name. Only the start-date rule sees
  * archived periods, matching the (cycle_type_id, start_date) DB constraint;
@@ -496,7 +508,7 @@ export class ReportPeriodsRepository {
           {
             archivedAt: null,
             OR: input.names.map((name) => ({
-              name: { equals: name.trim(), mode: 'insensitive' as const },
+              name: nameEqualsInsensitive(name),
             })),
           },
         ],
@@ -532,7 +544,7 @@ export class ReportPeriodsRepository {
               ]),
           {
             archivedAt: null,
-            name: { equals: input.name.trim(), mode: 'insensitive' },
+            name: nameEqualsInsensitive(input.name),
           },
         ],
       },
