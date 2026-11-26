@@ -1,5 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import type {
+  ReportHistoryCounts,
+  ReportHistoryListItem,
+  ReportHistoryQuery,
+} from '@ecopark-hub/api-contract';
+
 import { Prisma } from '@generated/prisma/client.js';
 import {
   type AuditEventInput,
@@ -276,6 +282,19 @@ const reportReviewSelect = {
   submittedById: true,
 } satisfies Prisma.ReportSelect;
 
+const reportHistorySelect = {
+  id: true,
+  status: true,
+  submittedAt: true,
+  reviewedAt: true,
+  reviewNote: true,
+  business: { select: { id: true, name: true } },
+  period: {
+    select: { id: true, name: true },
+  },
+  reviewedBy: { select: { id: true, fullName: true } },
+} satisfies Prisma.ReportSelect;
+
 const periodSelect = {
   id: true,
   name: true,
@@ -323,6 +342,18 @@ export type ReportReopenRecord = Prisma.ReportGetPayload<{
 export type ReportReviewRecord = Prisma.ReportGetPayload<{
   select: typeof reportReviewSelect;
 }>;
+
+type ReportHistoryRecord = Prisma.ReportGetPayload<{
+  select: typeof reportHistorySelect;
+}>;
+
+type ReportHistoryCreator = { id: number; fullName: string } | null;
+
+export type ReportHistoryPage = {
+  items: ReportHistoryListItem[];
+  total: number;
+  counts: ReportHistoryCounts;
+};
 
 export type ReportSubmit = {
   command: ReportSubmitCommand;
@@ -401,6 +432,30 @@ function reviewReportScope(actor: ReportActor): Prisma.ReportWhereInput {
   };
 }
 
+function reportCodeId(search: string | undefined): number | undefined {
+  if (!search) return undefined;
+  const match = search.match(/(?:^|-)\d+$/);
+  if (!match) return undefined;
+  const id = Number(match[0].replace(/^-/, ''));
+  return Number.isSafeInteger(id) && id > 0 ? id : undefined;
+}
+
+function reviewSummary(record: ReportHistoryRecord) {
+  if (
+    record.reviewedBy === null &&
+    record.reviewedAt === null &&
+    record.reviewNote === null
+  ) {
+    return null;
+  }
+
+  return {
+    reviewer: record.reviewedBy,
+    reviewedAt: record.reviewedAt?.toISOString() ?? null,
+    note: record.reviewNote,
+  };
+}
+
 function isReportIdentityConflict(error: unknown): boolean {
   if (
     !(error instanceof Prisma.PrismaClientKnownRequestError) ||
@@ -459,6 +514,135 @@ export class ReportsRepository {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(AuditLogService) private readonly audit: AuditLogService,
   ) {}
+
+  async findHistoryPage(
+    query: ReportHistoryQuery,
+    actor: ReportActor,
+  ): Promise<ReportHistoryPage> {
+    if (query.hasNewComments === true) {
+      return {
+        items: [],
+        total: 0,
+        counts: {
+          all: 0,
+          draft: 0,
+          under_review: 0,
+          approved: 0,
+          rejected: 0,
+          overdue: 0,
+        },
+      };
+    }
+
+    const createdEvents = await this.prisma.auditLog.findMany({
+      where: {
+        actorId: actor.id,
+        action: REPORT_AUDIT_ACTIONS.created,
+        entityType: 'report',
+      },
+      select: {
+        entityId: true,
+        actor: { select: { id: true, fullName: true } },
+      },
+    });
+    const reportIds = createdEvents.map((event) => event.entityId);
+    if (reportIds.length === 0) {
+      return {
+        items: [],
+        total: 0,
+        counts: {
+          all: 0,
+          draft: 0,
+          under_review: 0,
+          approved: 0,
+          rejected: 0,
+          overdue: 0,
+        },
+      };
+    }
+
+    const search = query.search?.trim();
+    const parsedCodeId = reportCodeId(search);
+    const baseWhere: Prisma.ReportWhereInput = {
+      id: { in: reportIds },
+      ...(query.businessId === undefined
+        ? {}
+        : { businessId: query.businessId }),
+      ...(search
+        ? {
+            OR: [
+              { business: { name: { contains: search, mode: 'insensitive' } } },
+              { period: { name: { contains: search, mode: 'insensitive' } } },
+              ...(parsedCodeId === undefined ? [] : [{ id: parsedCodeId }]),
+            ],
+          }
+        : {}),
+    };
+    const where: Prisma.ReportWhereInput = {
+      ...baseWhere,
+      ...(query.status ? { status: query.status } : {}),
+    };
+
+    const [reports, total, groupedCounts, groupedSubmissions] =
+      await Promise.all([
+        this.prisma.report.findMany({
+          where,
+          select: reportHistorySelect,
+          orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+          skip: (query.page - 1) * query.limit,
+          take: query.limit,
+        }),
+        this.prisma.report.count({ where }),
+        this.prisma.report.groupBy({
+          by: ['status'],
+          where: baseWhere,
+          _count: { _all: true },
+        }),
+        this.prisma.reportStatusHistory.groupBy({
+          by: ['reportId'],
+          where: { reportId: { in: reportIds }, toStatus: 'under_review' },
+          _count: { _all: true },
+        }),
+      ]);
+
+    const createdByByReportId = new Map<number, ReportHistoryCreator>(
+      createdEvents.map((event) => [event.entityId, event.actor]),
+    );
+    const submissionCountByReportId = new Map(
+      groupedSubmissions.map((group) => [group.reportId, group._count._all]),
+    );
+    const counts: ReportHistoryCounts = {
+      all: 0,
+      draft: 0,
+      under_review: 0,
+      approved: 0,
+      rejected: 0,
+      overdue: 0,
+    };
+    for (const group of groupedCounts) {
+      counts[group.status] = group._count._all;
+      counts.all += group._count._all;
+    }
+
+    return {
+      items: reports.map((report) => ({
+        id: report.id,
+        business: report.business,
+        period: { id: report.period.id, name: report.period.name },
+        submissionNumber: Math.max(
+          1,
+          submissionCountByReportId.get(report.id) ?? 0,
+        ),
+        createdBy: createdByByReportId.get(report.id) ?? null,
+        submittedAt: report.submittedAt?.toISOString() ?? null,
+        status: report.status,
+        review: reviewSummary(report),
+        newCommentCount: 0,
+      })),
+      total,
+      counts,
+    };
+  }
 
   listSetupBusinesses() {
     return this.prisma.business.findMany({

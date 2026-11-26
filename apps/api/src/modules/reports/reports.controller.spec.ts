@@ -14,8 +14,10 @@ describe('ReportsController API Contract', () => {
   const mockSubmitReport = vi.fn();
   const mockReopenReport = vi.fn();
   const mockReviewReport = vi.fn();
+  const mockListHistory = vi.fn();
   const mockReportsService = {
     getSetup: vi.fn(),
+    listHistory: mockListHistory,
     createOrResumeDraft: vi.fn(),
     saveStepDraft: mockSaveStepDraft,
     completeStep: mockCompleteStep,
@@ -131,6 +133,60 @@ describe('ReportsController API Contract', () => {
           { businessId: 101, periodId: 202 },
           res as never,
         ),
+      ).rejects.toMatchObject({
+        code: 'UNAUTHORIZED',
+        status: 401,
+      });
+    });
+  });
+
+  describe('listHistory', () => {
+    it('returns the creator-scoped history envelope with pagination metadata', async () => {
+      const query = { page: 1, limit: 20 };
+      const pagination = {
+        type: 'offset' as const,
+        page: 1,
+        limit: 20,
+        total: 0,
+        totalPages: 0,
+      };
+      mockListHistory.mockResolvedValueOnce({
+        data: {
+          items: [],
+          counts: {
+            all: 0,
+            draft: 0,
+            under_review: 0,
+            approved: 0,
+            rejected: 0,
+            overdue: 0,
+          },
+        },
+        pagination,
+      });
+
+      const result = await controller.listHistory(
+        { user: { sub: 42, role: 'officer' } } as never,
+        query,
+      );
+
+      expect(mockListHistory).toHaveBeenCalledWith(query, {
+        id: 42,
+        role: 'officer',
+      });
+      expect(isEnveloped(result)).toBe(true);
+      expect(result).toMatchObject({
+        data: { items: [] },
+        meta: { pagination },
+      });
+    });
+
+    it('throws UNAUTHORIZED when actor is missing', async () => {
+      await expect(
+        controller.listHistory({ user: undefined } as never, {
+          page: 1,
+          limit: 20,
+        }),
       ).rejects.toMatchObject({
         code: 'UNAUTHORIZED',
         status: 401,
