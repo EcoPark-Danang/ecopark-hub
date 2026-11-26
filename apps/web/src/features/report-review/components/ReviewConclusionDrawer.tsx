@@ -24,7 +24,6 @@ import type {
   ReportReviewDetail,
   ReviewConclusionDraft,
   ReviewConclusionResult,
-  ReviewExceedance,
 } from '../types';
 import {
   formatNotesSummary,
@@ -49,7 +48,7 @@ const RESULT_OPTIONS: {
   {
     value: 'needs_revision',
     title: 'Yêu cầu bổ sung & giải trình',
-    description: 'Trả lại doanh nghiệp cập nhật hồ sơ, giải trình vượt ngưỡng.',
+    description: 'Trả lại doanh nghiệp cập nhật, bổ sung hồ sơ.',
     titleClass: 'text-emerald-800',
   },
   {
@@ -62,12 +61,10 @@ const RESULT_OPTIONS: {
 
 function StepSummary({
   reportId,
-  exceedanceCounts,
   noteCounts,
   onNavigate,
 }: {
   reportId: number;
-  exceedanceCounts: Partial<Record<ReportStepKey, number>>;
   noteCounts: Partial<Record<ReportStepKey, number>>;
   onNavigate: () => void;
 }) {
@@ -78,7 +75,6 @@ function StepSummary({
       </h3>
       <ul className="flex flex-col gap-2">
         {REVIEW_STEPS.map((step, index) => {
-          const exceeded = exceedanceCounts[step.key] ?? 0;
           const notes = noteCounts[step.key] ?? 0;
 
           return (
@@ -94,20 +90,15 @@ function StepSummary({
                 {index + 1}. {step.shortLabel}
               </Link>
               <span className="flex shrink-0 items-center gap-2">
-                {exceeded > 0 ? (
-                  <span className="rounded-[4px] border border-[#ffccc7] bg-[#fff2f0] px-1.5 py-0.5 text-[11px] font-semibold leading-4 text-[#ff4d4f]">
-                    {exceeded} vượt ngưỡng
-                  </span>
-                ) : null}
                 {notes > 0 ? (
                   <span className="text-xs leading-4 text-slate-500">
                     {notes} ghi chú
                   </span>
-                ) : exceeded === 0 ? (
+                ) : (
                   <span className="text-xs leading-4 text-slate-400">
                     Không có ghi chú
                   </span>
-                ) : null}
+                )}
               </span>
             </li>
           );
@@ -117,57 +108,10 @@ function StepSummary({
   );
 }
 
-function ExceedanceAlert({
-  exceedances,
-}: {
-  exceedances: readonly ReviewExceedance[];
-}) {
-  if (exceedances.length === 0) {
-    return null;
-  }
-
-  return (
-    <div
-      className="flex items-start gap-2.5 rounded-[4px] border border-amber-200 bg-amber-50/70 p-3"
-      role="alert"
-    >
-      <span aria-hidden="true" className="text-sm leading-5 text-amber-500">
-        ⚠️
-      </span>
-      <div className="flex flex-col gap-1">
-        <p className="text-xs font-medium leading-[19.5px] text-amber-900">
-          Hệ thống phát hiện{' '}
-          <span className="font-bold text-amber-950">
-            {exceedances.length} chỉ số
-          </span>{' '}
-          vượt ngưỡng:
-        </p>
-        <ul className="flex flex-wrap gap-1">
-          {exceedances.map((item) => (
-            <li
-              className={cn(
-                'rounded-[4px] border px-1.5 pb-1 pt-0.5 text-[11px] leading-[17.88px]',
-                item.severity === 'critical'
-                  ? 'border-red-200 bg-red-50 font-semibold text-red-700'
-                  : 'border-amber-300 bg-amber-100 font-medium text-amber-800',
-              )}
-              key={item.id}
-            >
-              {item.label}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-}
-
 export function ReviewConclusionDrawer({
   open,
   onOpenChange,
   reportId,
-  exceedances,
-  exceedanceCounts,
   notes,
   noteCounts,
   onSubmit,
@@ -176,8 +120,6 @@ export function ReviewConclusionDrawer({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   reportId: number;
-  exceedances: readonly ReviewExceedance[];
-  exceedanceCounts: Partial<Record<ReportStepKey, number>>;
   notes: ReportReviewDetail['stepNotes'];
   noteCounts: Partial<Record<ReportStepKey, number>>;
   onSubmit: (draft: ReviewConclusionDraft) => void;
@@ -187,9 +129,7 @@ export function ReviewConclusionDrawer({
   }) => void;
 }) {
   const fieldId = useId();
-  const [result, setResult] = useState<ReviewConclusionResult | null>(
-    exceedances.length > 0 ? 'needs_revision' : null,
-  );
+  const [result, setResult] = useState<ReviewConclusionResult | null>(null);
   const [comment, setComment] = useState('');
   const [syncedSummary, setSyncedSummary] = useState('');
   const summary = formatNotesSummary(notes);
@@ -252,12 +192,10 @@ export function ReviewConclusionDrawer({
 
             <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 pb-5 pt-4">
               <StepSummary
-                exceedanceCounts={exceedanceCounts}
                 noteCounts={noteCounts}
                 onNavigate={() => onOpenChange(false)}
                 reportId={reportId}
               />
-              <ExceedanceAlert exceedances={exceedances} />
 
               <form className="flex flex-col gap-2" onSubmit={handleSubmit}>
                 <fieldset className="flex flex-col gap-2">

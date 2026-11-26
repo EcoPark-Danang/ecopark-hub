@@ -46,14 +46,12 @@ export function ReportReviewFooter({
   reportId,
   stepIndex,
   visitedCount,
-  exceedanceCount,
   noteCount,
   onOpenConclusion,
 }: {
   reportId: number;
   stepIndex: number;
   visitedCount: number;
-  exceedanceCount: number;
   noteCount: number;
   onOpenConclusion: () => void;
 }) {
@@ -84,15 +82,6 @@ export function ReportReviewFooter({
             </span>{' '}
             bước
           </p>
-          {exceedanceCount > 0 ? (
-            <p className="hidden items-center gap-1 whitespace-nowrap text-xs font-semibold leading-4 text-[#ff4d4f] md:flex">
-              <span
-                aria-hidden="true"
-                className="size-1.5 rounded-full bg-red-500"
-              />
-              {exceedanceCount} chỉ số vượt ngưỡng
-            </p>
-          ) : null}
           <p className="hidden whitespace-nowrap text-xs leading-4 text-slate-400 lg:block">
             {noteCount > 0 ? `${noteCount} ghi chú` : 'Không có ghi chú'}
           </p>

@@ -23,18 +23,6 @@ import { ReviewStepNotes } from './ReviewStepNotes';
 
 type StepNotes = Partial<Record<ReportStepKey, ReviewStepNote[]>>;
 
-function countByStep(
-  entries: readonly { stepKey: ReportStepKey }[],
-): Partial<Record<ReportStepKey, number>> {
-  const counts: Partial<Record<ReportStepKey, number>> = {};
-
-  for (const entry of entries) {
-    counts[entry.stepKey] = (counts[entry.stepKey] ?? 0) + 1;
-  }
-
-  return counts;
-}
-
 function countNotes(notes: StepNotes) {
   const counts: Partial<Record<ReportStepKey, number>> = {};
   let total = 0;
@@ -78,7 +66,6 @@ export function ReportReviewShell({
     setVisitedSteps((previous) => new Set(previous).add(currentStep.key));
   }
 
-  const exceedanceCounts = countByStep(detail.exceedances);
   const noteSummary = countNotes(notes);
   const currentNotes = currentStep ? (notes[currentStep.key] ?? []) : [];
   const stepUpdatedAt = currentStep
@@ -138,7 +125,6 @@ export function ReportReviewShell({
       />
       <ReportReviewStepper
         currentStep={currentStep?.key ?? null}
-        exceedanceCounts={exceedanceCounts}
         reportId={detail.id}
         visitedSteps={visitedSteps}
       />
@@ -176,7 +162,6 @@ export function ReportReviewShell({
       </div>
 
       <ReportReviewFooter
-        exceedanceCount={detail.exceedances.length}
         noteCount={noteSummary.total}
         onOpenConclusion={() => setConclusionOpen(true)}
         reportId={detail.id}
@@ -184,8 +169,6 @@ export function ReportReviewShell({
         visitedCount={visitedSteps.size}
       />
       <ReviewConclusionDrawer
-        exceedanceCounts={exceedanceCounts}
-        exceedances={detail.exceedances}
         noteCounts={noteSummary.counts}
         notes={notes}
         onOpenChange={setConclusionOpen}

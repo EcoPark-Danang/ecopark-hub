@@ -1,14 +1,5 @@
 import type { ReportStepKey } from '@ecopark-hub/api-contract';
 
-export type ReviewExceedanceSeverity = 'critical' | 'warning';
-
-export type ReviewExceedance = {
-  id: string;
-  label: string;
-  stepKey: ReportStepKey;
-  severity: ReviewExceedanceSeverity;
-};
-
 export type ReviewStepNote = {
   id: string;
   content: string;
@@ -297,7 +288,6 @@ export type ReviewStep6EmissionsData = {
 
 export type ReportReviewDetail = {
   id: number;
-  code: string;
   statusLabel: string;
   periodLabel: string;
   businessName: string;
@@ -305,7 +295,6 @@ export type ReportReviewDetail = {
   submitterLabel: string;
   submittedAt: string | null;
   stepUpdatedAt: Partial<Record<ReportStepKey, string>>;
-  exceedances: ReviewExceedance[];
   stepNotes: Partial<Record<ReportStepKey, ReviewStepNote[]>>;
   steps: {
     'general-production': ReviewStep1GeneralProductionData;

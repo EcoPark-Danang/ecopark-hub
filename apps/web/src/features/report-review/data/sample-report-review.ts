@@ -9,7 +9,6 @@ import type { ReportReviewDetail } from '../types';
 export function createSampleReportReview(reportId: number): ReportReviewDetail {
   return {
     id: reportId,
-    code: `BC-2026-Q4-${String(reportId).padStart(4, '0')}`,
     statusLabel: 'Chờ thẩm định',
     periodLabel: 'Đợt định kỳ Q4/2026',
     businessName: 'Công ty Cổ phần Thép Dana-Ý',
@@ -24,26 +23,6 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
       'byproduct-exchange': '2026-11-08T16:40:00+07:00',
       emissions: '2026-11-08T16:40:00+07:00',
     },
-    exceedances: [
-      {
-        id: 'cod',
-        label: 'COD (+18%)',
-        stepKey: 'wastewater-reuse',
-        severity: 'critical',
-      },
-      {
-        id: 'total-nitrogen',
-        label: 'T-N (+12%)',
-        stepKey: 'wastewater-reuse',
-        severity: 'critical',
-      },
-      {
-        id: 'treatment-sludge',
-        label: 'Bùn thải HTXL',
-        stepKey: 'solid-waste',
-        severity: 'warning',
-      },
-    ],
     stepNotes: {
       'general-production': [
         {
