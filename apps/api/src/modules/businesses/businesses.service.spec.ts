@@ -418,6 +418,7 @@ function cycleLockHarness(options: {
   });
   const written: string[] = [];
   const tx = {
+    $queryRaw: vi.fn(async () => [{ id: 11 }]),
     business: {
       findFirst: vi.fn(async () => ({
         id: 11,
@@ -659,6 +660,46 @@ describe('BusinessesService report cycle lock', () => {
       reportCycleLockedYear: 2026,
     });
     expect(auditActions()).toEqual([BUSINESS_AUDIT_ACTIONS.updated]);
+  });
+
+  it('locks the business row before reading the stored cycle', async () => {
+    const { service, tx } = cycleLockHarness({
+      storedCycleTypeId: 3,
+      reports: [],
+      now: '2026-11-26T10:00:00+07:00',
+    });
+
+    await service.update(11, { reportCycleTypeId: 1 }, 7, 'admin');
+
+    expect(tx.$queryRaw).toHaveBeenCalledOnce();
+    const [strings, businessId] = tx.$queryRaw.mock.calls[0] as unknown as [
+      TemplateStringsArray,
+      number,
+    ];
+    expect(strings.join('?')).toBe(
+      'SELECT id FROM businesses WHERE id = ? FOR UPDATE',
+    );
+    expect(businessId).toBe(11);
+    const lockOrder = tx.$queryRaw.mock.invocationCallOrder[0] ?? Infinity;
+    for (const spy of [
+      tx.business.findFirst,
+      tx.report.findMany,
+      tx.business.updateMany,
+    ]) {
+      expect(lockOrder).toBeLessThan(spy.mock.invocationCallOrder[0] ?? 0);
+    }
+  });
+
+  it('does not lock the row when the cycle is not part of the update', async () => {
+    const { service, tx } = cycleLockHarness({
+      storedCycleTypeId: 3,
+      reports: [],
+      now: '2026-11-26T10:00:00+07:00',
+    });
+
+    await service.update(11, { name: 'Renamed Co' }, 7, 'admin');
+
+    expect(tx.$queryRaw).not.toHaveBeenCalled();
   });
 
   it('keeps the forbidden outcome ahead of the lock for data entry', async () => {

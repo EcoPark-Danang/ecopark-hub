@@ -10,6 +10,103 @@ import type { ReportStepCommand } from './dto/report-step-command.dto.js';
 import type { ReportSubmitCommand } from './dto/report-submit.dto.js';
 import { ReportsRepository } from './reports.repository.js';
 
+const draftEligibility = {
+  includeClosed: false,
+  now: new Date('2026-11-20T03:00:00.000Z'),
+  calendarDate: new Date('2026-11-20'),
+};
+
+describe('ReportsRepository draft creation lock', () => {
+  function setup(period: { id: number } | null) {
+    const transaction = {
+      $queryRaw: vi.fn().mockResolvedValue([{ id: 101 }]),
+      business: {
+        findUnique: vi.fn().mockResolvedValue({ reportCycleTypeId: 6 }),
+      },
+      reportPeriod: { findFirst: vi.fn().mockResolvedValue(period) },
+      report: {
+        findMany: vi.fn().mockResolvedValue([]),
+        findUnique: vi.fn().mockResolvedValue(null),
+        create: vi.fn().mockResolvedValue({ id: 303, status: 'draft' }),
+      },
+      auditLog: { create: vi.fn().mockResolvedValue({}) },
+    };
+    const prisma = {
+      $transaction: vi.fn(
+        async (run: (client: typeof transaction) => Promise<unknown>) =>
+          run(transaction),
+      ),
+      reportPeriod: { findFirst: vi.fn() },
+      report: { findMany: vi.fn(), findUnique: vi.fn() },
+      business: { findUnique: vi.fn() },
+    };
+    const client = prisma as unknown as PrismaService;
+    const repository = new ReportsRepository(
+      client,
+      new AuditLogService(client),
+    );
+    const create = () =>
+      repository.createOrFindDraftWithAudit(
+        { businessId: 101, periodId: 202 },
+        draftEligibility,
+        { actorId: 42, action: 'report.created', entityType: 'report' },
+      );
+    return { transaction, prisma, create };
+  }
+
+  it('locks the business row, then checks eligibility with the transaction client', async () => {
+    const { transaction, prisma, create } = setup({ id: 202 });
+
+    await expect(create()).resolves.toMatchObject({ created: true });
+
+    const [strings, businessId] = transaction.$queryRaw.mock
+      .calls[0] as unknown as [TemplateStringsArray, number];
+    expect(strings.join('?')).toBe(
+      'SELECT id FROM businesses WHERE id = ? FOR UPDATE',
+    );
+    expect(businessId).toBe(101);
+    const lockOrder =
+      transaction.$queryRaw.mock.invocationCallOrder[0] ?? Infinity;
+    for (const spy of [
+      transaction.business.findUnique,
+      transaction.report.findMany,
+      transaction.reportPeriod.findFirst,
+      transaction.report.findUnique,
+      transaction.report.create,
+    ]) {
+      expect(lockOrder).toBeLessThan(spy.mock.invocationCallOrder[0] ?? 0);
+    }
+    expect(transaction.business.findUnique).toHaveBeenCalledWith({
+      where: { id: 101 },
+      select: { reportCycleTypeId: true },
+    });
+    expect(transaction.reportPeriod.findFirst).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        id: 202,
+        AND: [
+          {
+            OR: [
+              { cycleType: { is: { code: 'supplementary' } } },
+              { cycleTypeId: 6 },
+            ],
+          },
+        ],
+      }),
+      select: { id: true },
+    });
+    expect(prisma.reportPeriod.findFirst).not.toHaveBeenCalled();
+    expect(prisma.report.findMany).not.toHaveBeenCalled();
+  });
+
+  it('returns null and writes nothing for an ineligible period', async () => {
+    const { transaction, create } = setup(null);
+
+    await expect(create()).resolves.toBeNull();
+    expect(transaction.report.create).not.toHaveBeenCalled();
+    expect(transaction.auditLog.create).not.toHaveBeenCalled();
+  });
+});
+
 describe('ReportsRepository draft identity collision', () => {
   it('fails with the original conflict after a single reread if no winner is found', async () => {
     const conflict = new Prisma.PrismaClientKnownRequestError(
@@ -33,6 +130,7 @@ describe('ReportsRepository draft identity collision', () => {
     await expect(
       repository.createOrFindDraftWithAudit(
         { businessId: 101, periodId: 202 },
+        draftEligibility,
         { actorId: 42, action: 'report.created', entityType: 'report' },
       ),
     ).rejects.toBe(conflict);

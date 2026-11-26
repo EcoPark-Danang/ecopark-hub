@@ -10,7 +10,11 @@ import {
   isSerializationConflict,
   isUniqueViolationOn,
 } from '@shared/prisma/prisma-errors.js';
-import { findReportedCyclesByYear } from '@shared/report-periods/cycle-lock.js';
+import { lockBusinessRow } from '@shared/report-periods/cycle-change.js';
+import {
+  cycleScopeWhere,
+  findReportedCyclesByYear,
+} from '@shared/report-periods/cycle-lock.js';
 import { reportCalendarDate } from '@shared/report-periods/period-rules.js';
 
 import type { CreateReportDraftDto } from './dto/create-report-draft.dto.js';
@@ -359,6 +363,35 @@ type PeriodEligibility = {
   calendarDate: Date;
 };
 
+/** Eligibility inputs of draft creation; the cycle scope is read in its transaction. */
+export type DraftEligibility = Omit<PeriodEligibility, 'cycleScope'>;
+
+/**
+ * Re-reads the business cycle and its reported cycles with `transaction`, so
+ * the period check sees the state the business row lock protects.
+ */
+async function findEligibleDraftPeriod(
+  transaction: Prisma.TransactionClient,
+  input: CreateReportDraftDto,
+  eligibility: DraftEligibility,
+) {
+  const business = await transaction.business.findUnique({
+    where: { id: input.businessId },
+    select: { reportCycleTypeId: true },
+  });
+  const cycleScope = cycleScopeWhere(
+    business?.reportCycleTypeId ?? null,
+    await findReportedCyclesByYear(transaction, input.businessId),
+  );
+  return transaction.reportPeriod.findFirst({
+    where: {
+      id: input.periodId,
+      ...eligiblePeriodWhere({ ...eligibility, cycleScope }),
+    },
+    select: { id: true },
+  });
+}
+
 function eligiblePeriodWhere(
   input: PeriodEligibility,
 ): Prisma.ReportPeriodWhereInput {
@@ -470,13 +503,6 @@ export class ReportsRepository {
           take: 1,
         },
       },
-    });
-  }
-
-  findEligiblePeriod(periodId: number, input: PeriodEligibility) {
-    return this.prisma.reportPeriod.findFirst({
-      where: { id: periodId, ...eligiblePeriodWhere(input) },
-      select: { id: true },
     });
   }
 
@@ -845,8 +871,13 @@ export class ReportsRepository {
     });
   }
 
+  /**
+   * Returns null when the period is not eligible for the business. The
+   * business row lock serializes this with cycle changes (contract 2.7).
+   */
   async createOrFindDraftWithAudit(
     input: CreateReportDraftDto,
+    eligibility: DraftEligibility,
     event: AuditEventInput,
   ) {
     const lookup = {
@@ -856,6 +887,14 @@ export class ReportsRepository {
 
     try {
       return await this.prisma.$transaction(async (transaction) => {
+        await lockBusinessRow(transaction, input.businessId);
+        const period = await findEligibleDraftPeriod(
+          transaction,
+          input,
+          eligibility,
+        );
+        if (!period) return null;
+
         const existing = await transaction.report.findUnique(lookup);
         if (existing) return { created: false, report: existing };
 

@@ -5,6 +5,7 @@ import { PrismaService } from '@infrastructure/prisma/prisma.service.js';
 import {
   BUSINESS_CYCLE_CHANGED_ACTION,
   findCycleLockedYear,
+  lockBusinessRow,
   resolveCycleChange,
 } from '@shared/report-periods/cycle-change.js';
 
@@ -76,6 +77,7 @@ export class PortalRepository {
     onboardedAt: Date,
   ) {
     return this.prisma.$transaction(async (transaction) => {
+      await lockBusinessRow(transaction, businessId);
       const existing = await transaction.business.findUniqueOrThrow({
         where: { id: businessId },
         select: { reportCycleTypeId: true },

@@ -48,6 +48,7 @@ function portalHarness(options: {
       })),
   );
   const tx = {
+    $queryRaw: vi.fn(async () => [{ id: 21 }]),
     business: {
       findUniqueOrThrow: vi.fn(async () => ({ reportCycleTypeId: stored })),
       update: vi.fn(
@@ -107,6 +108,37 @@ function portalHarness(options: {
 describe('PortalService report cycle lock', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('locks the business row before reading the stored cycle', async () => {
+    const { service, tx } = portalHarness({
+      storedCycleTypeId: 3,
+      reports: [],
+      now: '2026-11-26T10:00:00+07:00',
+    });
+
+    await service.confirmOnboarding(8, {
+      ...ONBOARDING_INPUT,
+      reportCycleTypeId: 1,
+    });
+
+    expect(tx.$queryRaw).toHaveBeenCalledOnce();
+    const [strings, businessId] = tx.$queryRaw.mock.calls[0] as unknown as [
+      TemplateStringsArray,
+      number,
+    ];
+    expect(strings.join('?')).toBe(
+      'SELECT id FROM businesses WHERE id = ? FOR UPDATE',
+    );
+    expect(businessId).toBe(21);
+    const lockOrder = tx.$queryRaw.mock.invocationCallOrder[0] ?? Infinity;
+    for (const spy of [
+      tx.business.findUniqueOrThrow,
+      tx.report.findMany,
+      tx.business.update,
+    ]) {
+      expect(lockOrder).toBeLessThan(spy.mock.invocationCallOrder[0] ?? 0);
+    }
   });
 
   it('rejects the supplementary cycle on onboarding', async () => {

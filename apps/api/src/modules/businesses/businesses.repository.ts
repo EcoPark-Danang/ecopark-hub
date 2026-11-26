@@ -12,6 +12,7 @@ import {
   assertAssignableCycleType,
   findCycleLockedYear,
   findCycleLockedYears,
+  lockBusinessRow,
   resolveCycleChange,
 } from '@shared/report-periods/cycle-change.js';
 
@@ -143,6 +144,7 @@ export class BusinessesRepository {
     return this.prisma.$transaction(async (transaction) => {
       let cycleChange: CycleChange | null = null;
       if (input.reportCycleTypeId !== undefined) {
+        await lockBusinessRow(transaction, id);
         const existing = await transaction.business.findFirst({
           where: { id, deletedAt: null },
           select: { reportCycleTypeId: true, user: { select: { id: true } } },

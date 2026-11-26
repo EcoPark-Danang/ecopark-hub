@@ -14,6 +14,7 @@ import { PasswordService } from '../src/modules/auth/password.service.js';
 import { BusinessesRepository } from '../src/modules/businesses/businesses.repository.js';
 import { PortalRepository } from '../src/modules/portal/portal.repository.js';
 import { ReportsRepository } from '../src/modules/reports/reports.repository.js';
+import { lockBusinessRow } from '../src/shared/report-periods/cycle-change.js';
 
 describe('API database readiness and seed', () => {
   let app: INestApplication<App>;
@@ -533,6 +534,102 @@ describe('API database readiness and seed', () => {
       );
     } finally {
       await prisma().business.delete({ where: { id: business.id } });
+    }
+  });
+
+  it('makes a cycle change wait for the business row lock and see the report created under it', async () => {
+    const database = prisma();
+    const suffix = randomUUID();
+    const taxCode = `7${suffix.replace(/\D/g, '').padEnd(9, '0').slice(0, 9)}`;
+    const [monthly, quarterly] = await Promise.all(
+      (['monthly', 'quarterly'] as const).map((code) =>
+        database.reportCycleType.findFirstOrThrow({ where: { code } }),
+      ),
+    );
+    // A far-future year keeps the fixture period clear of real data.
+    const now = new Date('2091-06-15T10:00:00+07:00');
+    const day = String((Number.parseInt(suffix.slice(0, 4), 16) % 28) + 1);
+    const business = await database.business.create({
+      data: {
+        name: 'Cycle Lock Row Business',
+        taxCode,
+        zoneId: 1,
+        operatingStatus: 'active',
+        reportCycleTypeId: quarterly.id,
+        createdById: 1,
+        updatedById: 1,
+      },
+    });
+    const period = await database.reportPeriod.create({
+      data: {
+        cycleTypeId: quarterly.id,
+        name: `Cycle lock row ${suffix}`,
+        startDate: new Date(`2091-04-${day.padStart(2, '0')}T00:00:00.000Z`),
+        endDate: new Date('2091-06-30T00:00:00.000Z'),
+        submissionDeadline: new Date('2091-07-15T16:59:59.999Z'),
+      },
+    });
+    const repository = new BusinessesRepository(
+      database,
+      { recordInTransaction: vi.fn().mockResolvedValue(undefined) } as never,
+      {} as never,
+    );
+    let markLocked = () => {};
+    const locked = new Promise<void>((resolve) => {
+      markLocked = resolve;
+    });
+    let release = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    try {
+      // Stands in for draft creation: lock, then insert the first recurring
+      // report of the year, and commit only when released.
+      const holder = database.$transaction(
+        async (transaction) => {
+          await lockBusinessRow(transaction, business.id);
+          await transaction.report.create({
+            data: { businessId: business.id, periodId: period.id },
+          });
+          markLocked();
+          await released;
+        },
+        { timeout: 5000 },
+      );
+      await locked;
+
+      let settled = false;
+      const change = repository
+        .updateWithAudit(
+          business.id,
+          { reportCycleTypeId: monthly.id },
+          1,
+          { requireNoUser: false, now },
+          { actorId: 1, action: 'business.updated', entityType: 'business' },
+        )
+        .finally(() => {
+          settled = true;
+        });
+
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      expect(settled).toBe(false);
+
+      release();
+      await holder;
+      // The lock check runs after the wait, so it sees the committed report.
+      await expect(change).rejects.toMatchObject({
+        code: 'CYCLE_LOCKED_FOR_YEAR',
+        details: { year: 2091, changeAllowedFrom: '2092-01-01' },
+      });
+      await expect(
+        database.business.findUnique({ where: { id: business.id } }),
+      ).resolves.toMatchObject({ reportCycleTypeId: quarterly.id });
+    } finally {
+      release();
+      await database.report.deleteMany({ where: { businessId: business.id } });
+      await database.reportPeriod.delete({ where: { id: period.id } });
+      await database.business.delete({ where: { id: business.id } });
     }
   });
 

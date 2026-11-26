@@ -145,24 +145,28 @@ export class ReportsService {
     }
 
     const now = new Date(Date.now());
-    const period = await this.repository.findEligiblePeriod(input.periodId, {
-      cycleScope: await this.cycleScopeOf(business),
-      includeClosed: !ownBusinessOnly,
-      now,
-      calendarDate: reportCalendarDate(now),
-    });
-    if (!period) {
-      const code = ErrorCode.PERIOD_NOT_ELIGIBLE;
-      throw new AppError({ code, ...ERROR_CATALOG[code] });
-    }
-
-    const { created, report } =
-      await this.repository.createOrFindDraftWithAudit(input, {
+    // Period eligibility is checked inside the draft transaction, after the
+    // business row lock, so a concurrent cycle change cannot slip between.
+    const outcome = await this.repository.createOrFindDraftWithAudit(
+      input,
+      {
+        includeClosed: !ownBusinessOnly,
+        now,
+        calendarDate: reportCalendarDate(now),
+      },
+      {
         actorId: actor.id,
         action: REPORT_AUDIT_ACTIONS.created,
         entityType: 'report',
         metadata: { businessId: input.businessId, periodId: input.periodId },
-      });
+      },
+    );
+    if (!outcome) {
+      const code = ErrorCode.PERIOD_NOT_ELIGIBLE;
+      throw new AppError({ code, ...ERROR_CATALOG[code] });
+    }
+
+    const { created, report } = outcome;
     if (report.status !== 'draft' && report.status !== 'rejected') {
       const code = ErrorCode.REPORT_IMMUTABLE;
       throw new AppError({ code, ...ERROR_CATALOG[code] });

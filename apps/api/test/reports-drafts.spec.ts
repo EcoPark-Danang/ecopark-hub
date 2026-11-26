@@ -44,8 +44,12 @@ const progress = [
 ] as const;
 const report = { id: 303, status: 'draft', version: 1, stepProgress: progress };
 
+// Eligibility runs inside the draft transaction after the business row lock.
 const transaction = {
-  report: { findUnique: vi.fn(), create: vi.fn() },
+  $queryRaw: vi.fn(),
+  business: { findUnique: vi.fn() },
+  reportPeriod: { findFirst: vi.fn() },
+  report: { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn() },
   auditLog: { create: vi.fn() },
 };
 const prisma = {
@@ -120,8 +124,14 @@ describe('POST /api/reports/drafts', () => {
     vi.spyOn(Date, 'now').mockReturnValue(now.getTime());
     prisma.user.findFirst.mockResolvedValue({ business });
     prisma.business.findFirst.mockResolvedValue(business);
-    prisma.reportPeriod.findFirst.mockResolvedValue({ id: input.periodId });
-    prisma.report.findMany.mockResolvedValue([]);
+    transaction.$queryRaw.mockResolvedValue([{ id: business.id }]);
+    transaction.business.findUnique.mockResolvedValue({
+      reportCycleTypeId: business.reportCycleTypeId,
+    });
+    transaction.reportPeriod.findFirst.mockResolvedValue({
+      id: input.periodId,
+    });
+    transaction.report.findMany.mockResolvedValue([]);
     prisma.$transaction.mockImplementation(
       (run: (tx: typeof transaction) => unknown) => run(transaction),
     );
@@ -194,8 +204,11 @@ describe('POST /api/reports/drafts', () => {
     prisma.user.findFirst.mockResolvedValue({
       business: { ...business, reportCycleTypeId: null },
     });
+    transaction.business.findUnique.mockResolvedValue({
+      reportCycleTypeId: null,
+    });
     await create('business').expect(201);
-    expect(prisma.reportPeriod.findFirst).toHaveBeenCalledExactlyOnceWith({
+    expect(transaction.reportPeriod.findFirst).toHaveBeenCalledExactlyOnceWith({
       where: {
         id: 202,
         archivedAt: null,
@@ -213,12 +226,16 @@ describe('POST /api/reports/drafts', () => {
       ...business,
       reportCycleTypeId: null,
     });
-    prisma.reportPeriod.findFirst.mockResolvedValue(null);
+    transaction.business.findUnique.mockResolvedValue({
+      reportCycleTypeId: null,
+    });
+    transaction.reportPeriod.findFirst.mockResolvedValue(null);
     const response = await create('officer').expect(409);
     expect(response.body).toMatchObject({
       error: { code: 'PERIOD_NOT_ELIGIBLE' },
     });
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(transaction.report.create).not.toHaveBeenCalled();
+    expect(transaction.auditLog.create).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -226,14 +243,20 @@ describe('POST /api/reports/drafts', () => {
     ['data_entry', { not: null }],
     ['officer', { not: null }],
   ])(
-    'revalidates the selected period for %s before opening the transaction',
+    'revalidates the selected period for %s after locking the business row',
     async (role, submissionDeadline) => {
-      prisma.reportPeriod.findFirst.mockResolvedValue(null);
+      transaction.reportPeriod.findFirst.mockResolvedValue(null);
       const response = await create(role).expect(409);
       expect(response.body).toMatchObject({
         error: { code: 'PERIOD_NOT_ELIGIBLE' },
       });
-      expect(prisma.reportPeriod.findFirst).toHaveBeenCalledExactlyOnceWith({
+      expect(transaction.$queryRaw).toHaveBeenCalledOnce();
+      expect(transaction.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        transaction.reportPeriod.findFirst.mock.invocationCallOrder[0] ?? 0,
+      );
+      expect(
+        transaction.reportPeriod.findFirst,
+      ).toHaveBeenCalledExactlyOnceWith({
         where: {
           id: 202,
           archivedAt: null,
@@ -250,7 +273,9 @@ describe('POST /api/reports/drafts', () => {
         },
         select: { id: true },
       });
-      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.reportPeriod.findFirst).not.toHaveBeenCalled();
+      expect(transaction.report.create).not.toHaveBeenCalled();
+      expect(transaction.auditLog.create).not.toHaveBeenCalled();
     },
   );
 

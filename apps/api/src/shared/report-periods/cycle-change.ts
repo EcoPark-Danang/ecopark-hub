@@ -22,6 +22,18 @@ export type CycleChange = {
 
 const CYCLE_PATH = 'reportCycleTypeId';
 
+/**
+ * Locks the business row until the transaction ends. Cycle changes and draft
+ * creation both take it first, so the cycle lock check (contract 2.7) and the
+ * first recurring report of a year cannot interleave.
+ */
+export async function lockBusinessRow(
+  tx: Pick<Prisma.TransactionClient, '$queryRaw'>,
+  businessId: number,
+): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM businesses WHERE id = ${businessId} FOR UPDATE`;
+}
+
 function supplementaryCycleError(): AppError {
   return new AppError({
     code: ErrorCode.VALIDATION_ERROR,
