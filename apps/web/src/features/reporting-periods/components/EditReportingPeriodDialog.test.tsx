@@ -105,6 +105,26 @@ describe('EditReportingPeriodDialog', () => {
     ).toBeInTheDocument();
   });
 
+  it('shows the form error when the server rejects a field the form does not render', async () => {
+    mocks.update.mockRejectedValue(
+      new ApiError({
+        status: 400,
+        code: 'VALIDATION_ERROR',
+        message: 'invalid',
+        details: {
+          issues: [{ path: 'cycleType', message: 'Unknown cycle type' }],
+        },
+      }),
+    );
+    const { onOpenChangeAction, user } = renderDialog();
+
+    await user.type(screen.getByLabelText(/Tên kỳ báo cáo/), ' mới');
+    await user.click(save());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/\S/);
+    expect(onOpenChangeAction).not.toHaveBeenCalledWith(false);
+  });
+
   describe('deadline sync', () => {
     async function changeEndDate(
       user: ReturnType<typeof userEvent.setup>,

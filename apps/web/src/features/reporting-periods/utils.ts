@@ -71,3 +71,18 @@ export function describePeriodError(error: unknown): PeriodErrorDescription {
 
   return { message, fieldErrors };
 }
+
+/**
+ * The form-level message to show for a described failure: hidden when one of
+ * the returned field errors appears next to a rendered field, so an issue on a
+ * field the form does not display (e.g. `cycleType`) is never swallowed.
+ */
+export function formErrorMessage(
+  { message, fieldErrors }: PeriodErrorDescription,
+  renderedFields: readonly string[],
+): string | undefined {
+  const shownOnField = Object.keys(fieldErrors).some((field) =>
+    renderedFields.includes(field),
+  );
+  return shownOnField ? undefined : message;
+}

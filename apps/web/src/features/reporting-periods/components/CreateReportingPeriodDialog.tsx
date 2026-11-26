@@ -40,7 +40,7 @@ import { REPORTING_CYCLE_CONFIG, REPORTING_CYCLE_OPTIONS } from '../constants';
 import { useReportPeriodMutations } from '../hooks/useReportPeriods';
 import { createReportingPeriodInputSchema } from '../schemas';
 import type { ReportCycleType } from '../types';
-import { describePeriodError } from '../utils';
+import { describePeriodError, formErrorMessage } from '../utils';
 import {
   DATE_INPUT_CLASS,
   DateBadge,
@@ -48,6 +48,14 @@ import {
   FormError,
   RequiredMark,
 } from './FormParts';
+
+/** Fields that render their own error message in this form. */
+const RENDERED_FIELDS = [
+  'name',
+  'startDate',
+  'endDate',
+  'submissionDeadlineDate',
+] as const;
 
 type CreateReportingPeriodDialogProps = {
   open: boolean;
@@ -128,9 +136,9 @@ export function CreateReportingPeriodDialog({
       reset();
       onOpenChangeAction(false);
     } catch (error) {
-      const { message, fieldErrors } = describePeriodError(error);
-      setErrors(fieldErrors);
-      setFormError(Object.keys(fieldErrors).length > 0 ? undefined : message);
+      const description = describePeriodError(error);
+      setErrors(description.fieldErrors);
+      setFormError(formErrorMessage(description, RENDERED_FIELDS));
     }
   };
 

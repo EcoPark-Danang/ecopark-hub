@@ -21,7 +21,7 @@ import { Label } from '@/components/ui/label';
 import { useReportPeriodMutations } from '../hooks/useReportPeriods';
 import { editReportingPeriodFormSchema } from '../schemas';
 import type { ReportPeriod, UpdateReportPeriodRequest } from '../types';
-import { describePeriodError, toVietnamDate } from '../utils';
+import { describePeriodError, formErrorMessage, toVietnamDate } from '../utils';
 import {
   DATE_INPUT_CLASS,
   DateBadge,
@@ -29,6 +29,14 @@ import {
   FormError,
   RequiredMark,
 } from './FormParts';
+
+/** Fields that render their own error message in this form. */
+const RENDERED_FIELDS = [
+  'name',
+  'startDate',
+  'endDate',
+  'submissionDeadlineDate',
+] as const;
 
 type EditReportingPeriodDialogProps = {
   /** Mount with `key={period.id}` so the form starts from this period. */
@@ -109,9 +117,9 @@ export function EditReportingPeriodDialog({
       toast.success('Đã cập nhật kỳ báo cáo.');
       onOpenChangeAction(false);
     } catch (error) {
-      const { message, fieldErrors } = describePeriodError(error);
-      setErrors(fieldErrors);
-      setFormError(Object.keys(fieldErrors).length > 0 ? undefined : message);
+      const description = describePeriodError(error);
+      setErrors(description.fieldErrors);
+      setFormError(formErrorMessage(description, RENDERED_FIELDS));
     }
   };
 

@@ -146,4 +146,47 @@ describe('CreateReportingPeriodDialog', () => {
     expect(screen.getByText(/Kỳ cũ/)).toBeInTheDocument();
     expect(onOpenChangeAction).not.toHaveBeenCalledWith(false);
   });
+
+  it('shows the form error when the server rejects a field the form does not render', async () => {
+    mocks.create.mockRejectedValue(
+      new ApiError({
+        status: 400,
+        code: 'VALIDATION_ERROR',
+        message: 'invalid',
+        details: {
+          issues: [{ path: 'cycleType', message: 'Unknown cycle type' }],
+        },
+      }),
+    );
+    const { onOpenChangeAction, user } = renderDialog();
+
+    await fillValidForm(user);
+    await user.click(submit());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/\S/);
+    expect(onOpenChangeAction).not.toHaveBeenCalledWith(false);
+  });
+
+  it('keeps the form error hidden when a rendered field shows the server issue', async () => {
+    mocks.create.mockRejectedValue(
+      new ApiError({
+        status: 400,
+        code: 'VALIDATION_ERROR',
+        message: 'invalid',
+        details: {
+          issues: [
+            { path: 'name', message: 'Tên đã bị từ chối.' },
+            { path: 'cycleType', message: 'Unknown cycle type' },
+          ],
+        },
+      }),
+    );
+    const { user } = renderDialog();
+
+    await fillValidForm(user);
+    await user.click(submit());
+
+    expect(await screen.findByText('Tên đã bị từ chối.')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
 });
