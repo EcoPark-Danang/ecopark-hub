@@ -52,7 +52,11 @@ export class CreateBusinessRequestDto {
   @ApiPropertyOptional({ default: false })
   isFdi?: boolean;
 
-  @ApiPropertyOptional({ example: 1, minimum: 1 })
+  @ApiPropertyOptional({
+    example: 1,
+    minimum: 1,
+    description: 'A recurring cycle type; supplementary is rejected.',
+  })
   reportCycleTypeId?: number;
 }
 
@@ -94,6 +98,12 @@ export class UpdateBusinessRequestDto {
   @ApiPropertyOptional()
   isFdi?: boolean;
 
-  @ApiPropertyOptional({ example: 1, minimum: 1, nullable: true })
+  @ApiPropertyOptional({
+    example: 1,
+    minimum: 1,
+    nullable: true,
+    description:
+      'A recurring cycle type; supplementary is rejected. Locked for the current year once the business has a recurring report in it (CYCLE_LOCKED_FOR_YEAR).',
+  })
   reportCycleTypeId?: number | null;
 }

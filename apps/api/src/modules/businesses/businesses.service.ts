@@ -52,7 +52,8 @@ export class BusinessesService {
         entityType: 'business',
       },
     );
-    return this.businessesMapper.toMutationResult(created);
+    // A new business has no reports, so its cycle is never locked yet.
+    return this.businessesMapper.toMutationResult(created, null);
   }
 
   async update(
@@ -65,7 +66,7 @@ export class BusinessesService {
       businessId,
       input,
       actorId,
-      { requireNoUser: actorRole === 'data_entry' },
+      { requireNoUser: actorRole === 'data_entry', now: new Date(Date.now()) },
       {
         actorId,
         action: BUSINESS_AUDIT_ACTIONS.updated,
@@ -86,7 +87,10 @@ export class BusinessesService {
         status: 403,
       });
     }
-    return this.businessesMapper.toMutationResult(outcome.business);
+    return this.businessesMapper.toMutationResult(
+      outcome.business,
+      outcome.reportCycleLockedYear,
+    );
   }
 
   async remove(businessId: number, actorId: number) {
@@ -172,7 +176,7 @@ export class BusinessesService {
   }
 
   async findAll(query: BusinessesQueryDto) {
-    const now = new Date();
+    const now = new Date(Date.now());
     const skip = (query.page - 1) * query.limit;
     const baseQuery = { search: query.search, zoneId: query.zoneId };
 
@@ -194,8 +198,16 @@ export class BusinessesService {
       this.businessesRepository.countByStatus(baseQuery, 'disabled', now),
     ]);
 
+    const lockedYears = await this.businessesRepository.findCycleLockedYears(
+      businesses.map((business) => business.id),
+      now,
+    );
     const items = businesses.map((business) =>
-      this.businessesMapper.toListItem(business, now),
+      this.businessesMapper.toListItem(
+        business,
+        now,
+        lockedYears.get(business.id) ?? null,
+      ),
     );
 
     return {

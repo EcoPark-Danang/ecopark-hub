@@ -35,7 +35,16 @@ export class PortalService {
       });
     }
 
-    return this.mapper.toBusinessPortal(account, reportCycleTypes);
+    const reportCycleLockedYear = await this.repository.findCycleLockedYear(
+      account.business.id,
+      new Date(Date.now()),
+    );
+
+    return this.mapper.toBusinessPortal(
+      account,
+      reportCycleTypes,
+      reportCycleLockedYear,
+    );
   }
 
   async confirmOnboarding(
@@ -53,7 +62,8 @@ export class PortalService {
     }
 
     const businessId = account.businessId;
-    const onboardedAt = new Date();
+    // Also the clock for the cycle lock, so both use the same instant.
+    const onboardedAt = new Date(Date.now());
     const business = await this.repository.confirmOnboarding(
       userId,
       businessId,

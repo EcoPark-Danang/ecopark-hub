@@ -1,3 +1,5 @@
+import { BUSINESS_CYCLE_CHANGED_ACTION } from '@shared/report-periods/cycle-change.js';
+
 export const BUSINESS_OPERATING_STATUSES = [
   'active',
   'temporarily_closed',
@@ -70,4 +72,5 @@ export const BUSINESS_AUDIT_ACTIONS = {
   updated: 'business.updated',
   deleted: 'business.deleted',
   invitationSent: 'business.invitation_sent',
+  cycleChanged: BUSINESS_CYCLE_CHANGED_ACTION,
 } as const;

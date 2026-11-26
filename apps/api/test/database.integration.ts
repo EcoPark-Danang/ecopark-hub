@@ -12,6 +12,7 @@ import { PrismaService } from '../src/infrastructure/prisma/prisma.service.js';
 import { AccountTokensRepository } from '../src/modules/account-tokens/account-tokens.repository.js';
 import { PasswordService } from '../src/modules/auth/password.service.js';
 import { BusinessesRepository } from '../src/modules/businesses/businesses.repository.js';
+import { PortalRepository } from '../src/modules/portal/portal.repository.js';
 import { ReportsRepository } from '../src/modules/reports/reports.repository.js';
 
 describe('API database readiness and seed', () => {
@@ -74,6 +75,25 @@ describe('API database readiness and seed', () => {
     expect(zones).toBe(2);
     expect(options).toBeGreaterThan(0);
     expect(seedAdmins).toBe(1);
+  });
+
+  it('lists portal cycle types without supplementary and bimonthly second', async () => {
+    const prisma = app.get(PrismaService);
+    const listed = await app.get(PortalRepository).listReportCycleTypes();
+    const codes = await prisma.reportCycleType.findMany({
+      where: { id: { in: listed.map((type) => type.id) } },
+      select: { id: true, code: true },
+    });
+    const codeById = new Map(codes.map((type) => [type.id, type.code]));
+
+    expect(listed.map((type) => codeById.get(type.id))).toEqual([
+      'monthly',
+      'bimonthly',
+      'quarterly',
+      'every_4_months',
+      'semi_annual',
+      'annual',
+    ]);
   });
 
   it('allows the seeded admin to log in with the configured password', async () => {
@@ -470,7 +490,7 @@ describe('API database readiness and seed', () => {
         business.id,
         { name: 'CRUD Integration Business Updated' },
         1,
-        { requireNoUser: false },
+        { requireNoUser: false, now: new Date() },
         { actorId: 1, action: 'business.updated', entityType: 'business' },
       );
       await expect(
@@ -571,7 +591,7 @@ describe('API database readiness and seed', () => {
           business.id,
           { name: 'Should Not Update' },
           1,
-          { requireNoUser: true },
+          { requireNoUser: true, now: new Date() },
           { actorId: 1, action: 'business.updated', entityType: 'business' },
         ),
       ).resolves.toEqual({ status: 'forbidden' });
@@ -667,7 +687,7 @@ describe('API database readiness and seed', () => {
           business.id,
           { name: 'Should Roll Back' },
           1,
-          { requireNoUser: false },
+          { requireNoUser: false, now: new Date() },
           { actorId: 1, action: 'business.updated', entityType: 'business' },
         ),
       ).rejects.toThrow('audit update failed');

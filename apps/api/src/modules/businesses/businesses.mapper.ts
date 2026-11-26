@@ -30,7 +30,10 @@ type BusinessRecord = {
 
 @Injectable()
 export class BusinessesMapper {
-  toMutationResult(business: BusinessMutationRecord): BusinessMutationResult {
+  toMutationResult(
+    business: BusinessMutationRecord,
+    reportCycleLockedYear: number | null,
+  ): BusinessMutationResult {
     return {
       id: business.id,
       name: business.name,
@@ -42,12 +45,17 @@ export class BusinessesMapper {
       operatingStatus: business.operatingStatus,
       isFdi: business.isFdi,
       reportCycleTypeId: business.reportCycleTypeId,
+      reportCycleLockedYear,
       createdAt: business.createdAt.toISOString(),
       updatedAt: business.updatedAt.toISOString(),
     };
   }
 
-  toListItem(business: BusinessRecord, now: Date): BusinessListItem {
+  toListItem(
+    business: BusinessRecord,
+    now: Date,
+    reportCycleLockedYear: number | null,
+  ): BusinessListItem {
     const user = business.user;
     let invitationStatus: BusinessListItem['invitationStatus'] = 'uninvited';
     if (user?.status === 'disabled') invitationStatus = 'disabled';
@@ -72,6 +80,7 @@ export class BusinessesMapper {
       operatingStatus: business.operatingStatus,
       isFdi: business.isFdi,
       reportCycleTypeId: business.reportCycleTypeId,
+      reportCycleLockedYear,
       invitationStatus,
       invitedAt: user?.createdAt.toISOString() ?? null,
       onboardedAt: user?.onboardedAt?.toISOString() ?? null,

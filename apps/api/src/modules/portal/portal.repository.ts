@@ -2,6 +2,11 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import type { Prisma } from '@generated/prisma/client.js';
 import { PrismaService } from '@infrastructure/prisma/prisma.service.js';
+import {
+  BUSINESS_CYCLE_CHANGED_ACTION,
+  findCycleLockedYear,
+  resolveCycleChange,
+} from '@shared/report-periods/cycle-change.js';
 
 @Injectable()
 export class PortalRepository {
@@ -33,9 +38,14 @@ export class PortalRepository {
 
   listReportCycleTypes() {
     return this.prisma.reportCycleType.findMany({
+      where: { code: { not: 'supplementary' } },
       orderBy: { monthCount: 'asc' },
       select: { id: true, name: true },
     });
+  }
+
+  findCycleLockedYear(businessId: number, now: Date) {
+    return findCycleLockedYear(this.prisma, businessId, now);
   }
 
   findBusinessAccount(userId: number) {
@@ -66,6 +76,16 @@ export class PortalRepository {
     onboardedAt: Date,
   ) {
     return this.prisma.$transaction(async (transaction) => {
+      const existing = await transaction.business.findUniqueOrThrow({
+        where: { id: businessId },
+        select: { reportCycleTypeId: true },
+      });
+      const cycleChange = await resolveCycleChange(transaction, {
+        businessId,
+        current: existing.reportCycleTypeId,
+        next: input.reportCycleTypeId,
+        now: onboardedAt,
+      });
       const business = await transaction.business.update({
         where: { id: businessId },
         data: {
@@ -105,7 +125,23 @@ export class PortalRepository {
           } as Prisma.InputJsonValue,
         },
       });
-      return { ...business, onboardedAt };
+      if (cycleChange) {
+        await transaction.auditLog.create({
+          data: {
+            actorId: userId,
+            action: BUSINESS_CYCLE_CHANGED_ACTION,
+            entityType: 'business',
+            entityId: businessId,
+            metadata: cycleChange as Prisma.InputJsonValue,
+          },
+        });
+      }
+      const reportCycleLockedYear = await findCycleLockedYear(
+        transaction,
+        businessId,
+        onboardedAt,
+      );
+      return { ...business, onboardedAt, reportCycleLockedYear };
     });
   }
 }

@@ -29,6 +29,7 @@ export type BusinessMutationResult = {
   operatingStatus: BusinessOperatingStatus;
   isFdi: boolean;
   reportCycleTypeId: number | null;
+  reportCycleLockedYear: number | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -45,6 +46,7 @@ export type BusinessListItem = {
   operatingStatus: BusinessOperatingStatus;
   isFdi: boolean;
   reportCycleTypeId: number | null;
+  reportCycleLockedYear: number | null;
   invitationStatus: BusinessInvitationStatus;
   invitedAt: string | null;
   onboardedAt: string | null;
