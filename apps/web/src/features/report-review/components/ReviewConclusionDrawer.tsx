@@ -112,6 +112,7 @@ export function ReviewConclusionDrawer({
   open,
   onOpenChange,
   reportId,
+  initialComment = '',
   notes,
   noteCounts,
   onSubmit,
@@ -120,6 +121,8 @@ export function ReviewConclusionDrawer({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   reportId: number;
+  /** Comment saved earlier, without the step notes summary. */
+  initialComment?: string;
   notes: ReportReviewDetail['stepNotes'];
   noteCounts: Partial<Record<ReportStepKey, number>>;
   onSubmit: (draft: ReviewConclusionDraft) => void;
@@ -130,7 +133,7 @@ export function ReviewConclusionDrawer({
 }) {
   const fieldId = useId();
   const [result, setResult] = useState<ReviewConclusionResult | null>(null);
-  const [comment, setComment] = useState('');
+  const [comment, setComment] = useState(initialComment);
   const [syncedSummary, setSyncedSummary] = useState('');
   const summary = formatNotesSummary(notes);
 

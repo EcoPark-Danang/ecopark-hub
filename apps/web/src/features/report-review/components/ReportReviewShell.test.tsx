@@ -174,7 +174,7 @@ describe('ReportReviewShell', () => {
   describe('conclusion comment', () => {
     const SAMPLE_NOTE =
       '- Đề nghị bổ sung hoá đơn điện mặt trời để đối chiếu 12.000 kWh.';
-    const DIVIDER = '--------------------';
+    const DIVIDER = '---';
     const STEP_1 = `[TT chung & Sản xuất]\n${SAMPLE_NOTE}`;
 
     async function openComment(user: ReturnType<typeof userEvent.setup>) {
@@ -192,7 +192,9 @@ describe('ReportReviewShell', () => {
 
       renderShell();
 
-      expect(await openComment(user)).toHaveValue(`${STEP_1}\n${DIVIDER}\n\n`);
+      expect(await openComment(user)).toHaveValue(
+        `${STEP_1}\n\n${DIVIDER}\n\n`,
+      );
     });
 
     it('picks up notes from other steps on reopen and keeps typed text', async () => {
@@ -214,7 +216,7 @@ describe('ReportReviewShell', () => {
       );
 
       expect(await openComment(user)).toHaveValue(
-        `${STEP_1}\n\n[Khí thải]\n- Thiếu quan trắc\n${DIVIDER}\n\nNhận xét chung`,
+        `${STEP_1}\n\n[Khí thải]\n- Thiếu quan trắc\n\n${DIVIDER}\n\nNhận xét chung`,
       );
     });
 

@@ -1,7 +1,8 @@
 import { REVIEW_STEPS } from '../config/review-steps';
 import type { ReportReviewDetail } from '../types';
 
-const SUMMARY_DIVIDER = '-'.repeat(20);
+/** Separates the step notes from the officer's own comment. */
+export const SUMMARY_DIVIDER = '---';
 
 export function formatNotesSummary(
   notes: ReportReviewDetail['stepNotes'],
@@ -18,7 +19,9 @@ export function formatNotesSummary(
     return [[`[${step.shortLabel}]`, ...lines].join('\n')];
   });
 
-  return groups.length > 0 ? `${groups.join('\n\n')}\n${SUMMARY_DIVIDER}` : '';
+  return groups.length > 0
+    ? `${groups.join('\n\n')}\n\n${SUMMARY_DIVIDER}`
+    : '';
 }
 
 /**

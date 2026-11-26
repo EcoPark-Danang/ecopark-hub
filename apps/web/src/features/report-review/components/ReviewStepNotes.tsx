@@ -61,9 +61,11 @@ export function ReviewStepNotes({
                 <span className="min-w-0 break-words">{note.content}</span>
               </span>
               <span className="flex shrink-0 items-center gap-3 text-[11px] leading-4">
-                <time className="text-slate-400" dateTime={note.createdAt}>
-                  {formatReviewShortDateTime(note.createdAt)}
-                </time>
+                {note.createdAt ? (
+                  <time className="text-slate-400" dateTime={note.createdAt}>
+                    {formatReviewShortDateTime(note.createdAt)}
+                  </time>
+                ) : null}
                 <button
                   aria-label={`Xóa ghi chú: ${note.content}`}
                   className="font-medium text-emerald-700 hover:underline focus-visible:outline-2 focus-visible:outline-emerald-600"

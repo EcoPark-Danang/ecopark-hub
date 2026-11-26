@@ -170,6 +170,7 @@ export function ReportReviewShell({
       />
       <ReviewConclusionDrawer
         noteCounts={noteSummary.counts}
+        initialComment={detail.reviewComment}
         notes={notes}
         onOpenChange={setConclusionOpen}
         onSaveDraft={saveConclusionDraft}

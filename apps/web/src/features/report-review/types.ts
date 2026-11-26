@@ -3,7 +3,8 @@ import type { ReportStepKey } from '@ecopark-hub/api-contract';
 export type ReviewStepNote = {
   id: string;
   content: string;
-  createdAt: string;
+  /** `null` for notes read back from the stored review comment. */
+  createdAt: string | null;
 };
 
 export type ReviewStep1GeneralProductionData = {
@@ -296,6 +297,8 @@ export type ReportReviewDetail = {
   submittedAt: string | null;
   stepUpdatedAt: Partial<Record<ReportStepKey, string>>;
   stepNotes: Partial<Record<ReportStepKey, ReviewStepNote[]>>;
+  /** Officer's own comment, stored after the `---` line of `reviewNote`. */
+  reviewComment: string;
   steps: {
     'general-production': ReviewStep1GeneralProductionData;
     'environment-eco-industrial': ReviewStep2EnvironmentEcoIndustrialData;

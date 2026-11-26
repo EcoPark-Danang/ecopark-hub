@@ -33,6 +33,7 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
         },
       ],
     },
+    reviewComment: '',
     steps: {
       'general-production': {
         business: {

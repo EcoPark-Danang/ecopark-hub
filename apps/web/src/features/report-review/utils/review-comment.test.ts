@@ -6,7 +6,7 @@ function note(content: string) {
   return { id: content, content, createdAt: '2026-11-14T09:12:00+07:00' };
 }
 
-const DIVIDER = '--------------------';
+const DIVIDER = '---';
 
 describe('formatNotesSummary', () => {
   it('groups notes under step names, in step order', () => {
@@ -24,6 +24,7 @@ describe('formatNotesSummary', () => {
         '',
         '[Khí thải]',
         '- Bổ sung kết quả quan trắc',
+        '',
         DIVIDER,
       ].join('\n'),
     );
