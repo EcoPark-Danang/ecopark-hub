@@ -6,6 +6,12 @@ import type {
   ReportSummary,
 } from '@ecopark-hub/api-contract';
 
+import {
+  formatIsoDate,
+  getPeriodStatus,
+  toPublicCycleCode,
+} from '@shared/report-periods/period-rules.js';
+
 import type { ReportDetailResult } from './dto/reports-response.dto.js';
 import { REPORT_STEPS } from './reports.constants.js';
 import type {
@@ -15,17 +21,6 @@ import type {
   ReportSummaryRecord,
 } from './reports.repository.js';
 import { COMPLETED_SECTION_READERS } from './sections/index.js';
-
-function getPeriodStatus(
-  period: ReportSetupPeriodRecord,
-  now: Date,
-  calendarDate: Date,
-) {
-  if (period.archivedAt) return 'archived';
-  if (!period.submissionDeadline) return 'configuration_required';
-  if (period.startDate > calendarDate) return 'upcoming';
-  return now > period.submissionDeadline ? 'closed' : 'open';
-}
 
 function isJsonObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -69,22 +64,15 @@ export class ReportsMapper {
     return { id, name, taxCode };
   }
 
-  toSetupPeriod(
-    period: ReportSetupPeriodRecord,
-    now: Date,
-    calendarDate: Date,
-  ) {
+  toSetupPeriod(period: ReportSetupPeriodRecord, now: Date) {
     return {
       id: period.id,
       name: period.name,
-      cycleType:
-        period.cycleType.code === 'semi_annual'
-          ? 'biannual'
-          : period.cycleType.code,
-      startDate: period.startDate.toISOString().slice(0, 10),
-      endDate: period.endDate.toISOString().slice(0, 10),
+      cycleType: toPublicCycleCode(period.cycleType.code),
+      startDate: formatIsoDate(period.startDate),
+      endDate: formatIsoDate(period.endDate),
       submissionDeadline: period.submissionDeadline?.toISOString() ?? null,
-      status: getPeriodStatus(period, now, calendarDate),
+      status: getPeriodStatus(period, now),
       archivedAt: period.archivedAt?.toISOString() ?? null,
       report: period.reports[0] ? this.toSummary(period.reports[0]) : null,
     };

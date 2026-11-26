@@ -109,11 +109,7 @@ describe('ReportsMapper period status', () => {
     (status, overrides) => {
       const mapper = new ReportsMapper();
       expect(
-        mapper.toSetupPeriod(
-          { ...period, ...overrides },
-          now,
-          new Date('2026-07-01'),
-        ),
+        mapper.toSetupPeriod({ ...period, ...overrides }, now),
       ).toMatchObject({ status });
     },
   );

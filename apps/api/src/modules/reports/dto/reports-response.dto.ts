@@ -1,12 +1,13 @@
 import type {
+  ReportCycleType,
   ReportDetail,
+  ReportPeriodStatus,
   ReportStatus,
   ReportStepKey,
   ReportSummary,
 } from '@ecopark-hub/api-contract';
 
-export type ReportPeriodStatus =
-  'archived' | 'configuration_required' | 'upcoming' | 'closed' | 'open';
+export type { ReportPeriodStatus };
 
 export type ReportSetupBusinessItem = {
   id: number;
@@ -17,7 +18,7 @@ export type ReportSetupBusinessItem = {
 export type ReportSetupPeriodItem = {
   id: number;
   name: string;
-  cycleType: string;
+  cycleType: ReportCycleType;
   startDate: string;
   endDate: string;
   submissionDeadline: string | null;

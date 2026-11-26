@@ -4,6 +4,7 @@ import { ERROR_CATALOG, type ReportDetail } from '@ecopark-hub/api-contract';
 
 import { AppError } from '@shared/errors/app-error.js';
 import { ErrorCode } from '@shared/errors/error-code.js';
+import { reportCalendarDate } from '@shared/report-periods/period-rules.js';
 
 import type { CreateReportDraftDto } from './dto/create-report-draft.dto.js';
 import type { ReportReopenCommand } from './dto/report-reopen.dto.js';
@@ -28,7 +29,7 @@ import {
 } from './reports.constants.js';
 import { ReportsMapper } from './reports.mapper.js';
 import { REPORT_MESSAGES } from './reports.messages.js';
-import { ReportsRepository, reportCalendarDate } from './reports.repository.js';
+import { ReportsRepository } from './reports.repository.js';
 
 function isBusinessActor({ role }: ReportActor): boolean {
   if (role === 'business') return true;
@@ -104,9 +105,7 @@ export class ReportsService {
 
     return {
       businesses: [this.mapper.toSetupBusiness(business)],
-      periods: periods.map((period) =>
-        this.mapper.toSetupPeriod(period, now, calendarDate),
-      ),
+      periods: periods.map((period) => this.mapper.toSetupPeriod(period, now)),
     };
   }
 

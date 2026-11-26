@@ -6,6 +6,7 @@ import {
   AuditLogService,
 } from '@infrastructure/audit/audit-log.service.js';
 import { PrismaService } from '@infrastructure/prisma/prisma.service.js';
+import { reportCalendarDate } from '@shared/report-periods/period-rules.js';
 
 import type { CreateReportDraftDto } from './dto/create-report-draft.dto.js';
 import type { ReportReopenCommand } from './dto/report-reopen.dto.js';
@@ -434,23 +435,6 @@ function isSerializationConflict(error: unknown): boolean {
     error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === 'P2034'
   );
-}
-
-const reportDateFormatter = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Ho_Chi_Minh',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-
-// Prisma represents PostgreSQL DATE values as UTC midnight. Encode the local
-// reporting date the same way before filtering startDate.
-export function reportCalendarDate(now: Date): Date {
-  const parts = reportDateFormatter.formatToParts(now);
-  const year = parts.find((part) => part.type === 'year')?.value;
-  const month = parts.find((part) => part.type === 'month')?.value;
-  const day = parts.find((part) => part.type === 'day')?.value;
-  return new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
 }
 
 @Injectable()
