@@ -63,6 +63,10 @@ describe('BusinessReportHistory', () => {
     expect(screen.getByText('Lần nộp')).toBeInTheDocument();
     expect(screen.getByText('Lần 2')).toBeInTheDocument();
     expect(screen.getAllByText('Đang thẩm định')).toHaveLength(2);
+    expect(screen.getByRole('tab', { name: 'Tất cả 1' })).toHaveAttribute(
+      'data-variant',
+      'outline',
+    );
     expect(
       screen.getByRole('link', { name: 'Lập báo cáo kỳ mới' }),
     ).toHaveAttribute('href', '/doanh-nghiep/bao-cao/nop-bao-cao');

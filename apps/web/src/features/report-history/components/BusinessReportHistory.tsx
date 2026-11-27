@@ -221,14 +221,25 @@ export function BusinessReportHistory({
                 <Button
                   key={tab.label}
                   aria-selected={isActive}
+                  className={
+                    isActive
+                      ? 'bg-background font-semibold text-foreground shadow-sm ring-1 ring-border/70 hover:bg-background hover:text-foreground'
+                      : 'text-muted-foreground hover:bg-background/70 hover:text-foreground'
+                  }
                   role="tab"
                   size="sm"
-                  variant={isActive ? 'secondary' : 'ghost'}
+                  variant={isActive ? 'outline' : 'ghost'}
                   onClick={() => navigate({ status: tab.value })}
                   disabled={isPending}
                 >
                   {tab.label}{' '}
-                  <span className="text-xs text-muted-foreground">
+                  <span
+                    className={
+                      isActive
+                        ? 'text-xs font-semibold text-foreground'
+                        : 'text-xs text-muted-foreground'
+                    }
+                  >
                     {counts[tab.countKey]}
                   </span>
                 </Button>
