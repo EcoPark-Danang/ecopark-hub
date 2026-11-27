@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import type {
   ReportDetail,
+  ReportReviewQueueItem,
   ReportStepKey,
   ReportSummary,
 } from '@ecopark-hub/api-contract';
@@ -16,6 +17,7 @@ import type { ReportDetailResult } from './dto/reports-response.dto.js';
 import { REPORT_STEPS } from './reports.constants.js';
 import type {
   ReportDetailRecord,
+  ReportReviewQueueRecord,
   ReportSetupBusinessRecord,
   ReportSetupPeriodRecord,
   ReportSummaryRecord,
@@ -75,6 +77,19 @@ export class ReportsMapper {
       status: getPeriodStatus(period, now),
       archivedAt: period.archivedAt?.toISOString() ?? null,
       report: period.reports[0] ? this.toSummary(period.reports[0]) : null,
+    };
+  }
+
+  toReviewQueueItem(report: ReportReviewQueueRecord): ReportReviewQueueItem {
+    return {
+      id: report.id,
+      business: report.business,
+      period: { id: report.period.id, name: report.period.name },
+      createdBy: report.createdBy,
+      submittedBy: report.submittedBy,
+      submittedAt: report.submittedAt.toISOString(),
+      status: report.status,
+      version: report.version,
     };
   }
 

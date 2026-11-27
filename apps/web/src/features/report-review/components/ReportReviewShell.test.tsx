@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createSampleReportReview } from '../data/sample-report-review';
 import { ReportReviewShell } from './ReportReviewShell';
+import { ReviewStepContent } from './ReviewStepContent';
 
 const navigation = vi.hoisted(() => ({ segment: '1' as string | null }));
 
@@ -35,7 +36,6 @@ describe('ReportReviewShell', () => {
     expect(
       screen.getByRole('heading', { name: 'Thẩm định báo cáo môi trường' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('BC-2026-Q4-0148')).toBeInTheDocument();
     expect(
       screen.getByRole('heading', {
         name: 'Thông tin chung Doanh nghiệp & Hoạt động Sản xuất - Năng lượng',
@@ -53,7 +53,7 @@ describe('ReportReviewShell', () => {
 
     expect(current).toHaveAttribute('href', '/bao-cao/duyet/148/1');
     expect(current).toHaveTextContent('Đang xem');
-    expect(within(stepper).getAllByText(/vượt ngưỡng/)).toHaveLength(2);
+    expect(within(stepper).queryByText(/vượt ngưỡng/)).toBeNull();
     expect(screen.getByText(/Đã xem/, { selector: 'p' })).toHaveTextContent(
       'Đã xem 1/6 bước',
     );
@@ -108,7 +108,7 @@ describe('ReportReviewShell', () => {
     expect(screen.getByText('1 ghi chú')).toBeInTheDocument();
   });
 
-  it('opens the conclusion drawer with the exceedance summary', async () => {
+  it('opens the conclusion drawer with the notes summary', async () => {
     const user = userEvent.setup();
 
     renderShell();
@@ -121,12 +121,10 @@ describe('ReportReviewShell', () => {
       name: 'Kết luận thẩm định',
     });
 
-    expect(within(drawer).getByRole('alert')).toHaveTextContent(
-      'Hệ thống phát hiện 3 chỉ số vượt ngưỡng:',
-    );
+    expect(within(drawer).queryByRole('alert')).toBeNull();
     expect(
       within(drawer).getByRole('radio', { name: /Yêu cầu bổ sung/ }),
-    ).toBeChecked();
+    ).not.toBeChecked();
 
     const comment = within(drawer).getByRole('textbox', {
       name: 'Ý kiến thẩm định',
@@ -137,6 +135,9 @@ describe('ReportReviewShell', () => {
 
     expect(within(drawer).getByText(/^18\/\d+$/)).toBeInTheDocument();
 
+    await user.click(
+      within(drawer).getByRole('radio', { name: /Yêu cầu bổ sung/ }),
+    );
     await user.click(
       within(drawer).getByRole('button', { name: /Gửi kết luận/ }),
     );
@@ -174,7 +175,7 @@ describe('ReportReviewShell', () => {
   describe('conclusion comment', () => {
     const SAMPLE_NOTE =
       '- Đề nghị bổ sung hoá đơn điện mặt trời để đối chiếu 12.000 kWh.';
-    const DIVIDER = '--------------------';
+    const DIVIDER = '---';
     const STEP_1 = `[TT chung & Sản xuất]\n${SAMPLE_NOTE}`;
 
     async function openComment(user: ReturnType<typeof userEvent.setup>) {
@@ -192,7 +193,9 @@ describe('ReportReviewShell', () => {
 
       renderShell();
 
-      expect(await openComment(user)).toHaveValue(`${STEP_1}\n${DIVIDER}\n\n`);
+      expect(await openComment(user)).toHaveValue(
+        `${STEP_1}\n\n${DIVIDER}\n\n`,
+      );
     });
 
     it('picks up notes from other steps on reopen and keeps typed text', async () => {
@@ -214,7 +217,7 @@ describe('ReportReviewShell', () => {
       );
 
       expect(await openComment(user)).toHaveValue(
-        `${STEP_1}\n\n[Khí thải]\n- Thiếu quan trắc\n${DIVIDER}\n\nNhận xét chung`,
+        `${STEP_1}\n\n[Khí thải]\n- Thiếu quan trắc\n\n${DIVIDER}\n\nNhận xét chung`,
       );
     });
 
@@ -250,6 +253,44 @@ describe('ReportReviewShell', () => {
 
       expect(comment.value).toContain(SAMPLE_NOTE);
       expect(comment.maxLength).toBe(comment.value.length + 500);
+    });
+  });
+
+  describe('report status', () => {
+    it('renders step content from the loaded detail', () => {
+      render(
+        <ReportReviewShell detail={createSampleReportReview(148)}>
+          <ReviewStepContent stepKey="general-production" />
+        </ReportReviewShell>,
+      );
+
+      expect(screen.getAllByText('Nguyễn Văn An').length).toBeGreaterThan(0);
+    });
+
+    it('shows a reviewed report read-only', () => {
+      render(
+        <ReportReviewShell
+          detail={{ ...createSampleReportReview(148), status: 'approved' }}
+        >
+          <p>Nội dung bước</p>
+        </ReportReviewShell>,
+      );
+
+      expect(
+        screen.queryByRole('button', { name: 'Kết luận thẩm định' }),
+      ).toBeNull();
+      expect(screen.getByText('Báo cáo đã được thẩm định')).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          'Đề nghị bổ sung hoá đơn điện mặt trời để đối chiếu 12.000 kWh.',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Xóa ghi chú/ })).toBeNull();
+      expect(
+        screen.queryByRole('textbox', {
+          name: 'Nội dung ghi chú cho bước này',
+        }),
+      ).toBeNull();
     });
   });
 });

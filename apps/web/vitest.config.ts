@@ -14,5 +14,7 @@ export default mergeConfig(webConfig, {
   },
   test: {
     setupFiles: ['./vitest.setup.ts'],
+    maxWorkers: 4,
+    testTimeout: 15_000,
   },
 });

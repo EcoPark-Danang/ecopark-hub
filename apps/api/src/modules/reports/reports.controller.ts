@@ -32,6 +32,8 @@ import {
   ERROR_CATALOG,
   REPORT_STATUS_VALUES,
   REPORT_STEP_KEYS,
+  type ReportReviewQueueQuery,
+  reportReviewQueueQuerySchema,
 } from '@ecopark-hub/api-contract';
 
 import { JwtAuthGuard } from '@shared/auth/jwt-auth.guard.js';
@@ -91,6 +93,7 @@ import {
   ReportDraftResponseDto,
   ReportHistoryResponseDto,
   ReportReopenRequestDto,
+  ReportReviewQueueResponseDto,
   ReportReviewRequestDto,
   ReportSubmitRequestDto,
 } from './reports.swagger.js';
@@ -111,6 +114,7 @@ type Actor = { id: number; role: string };
 @ApiExtraModels(
   CreateReportDraftRequestDto,
   ReportReopenRequestDto,
+  ReportReviewQueueResponseDto,
   ReportReviewRequestDto,
   ReportSubmitRequestDto,
   ReportDraftResponseDto,
@@ -139,6 +143,54 @@ export class ReportsController {
   ) {
     const actor = this.requireActor(request);
     return envelope(await this.reports.getSetup(query, actor));
+  }
+
+  @Get('review-queue')
+  @Roles('admin', 'officer', 'data_entry')
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    minimum: 1,
+    default: 1,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    minimum: 1,
+    maximum: 100,
+    default: 20,
+  })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ name: 'businessId', required: false, type: Number, minimum: 1 })
+  @ApiQuery({
+    name: 'submittedFrom',
+    required: false,
+    type: String,
+    format: 'date-time',
+  })
+  @ApiQuery({
+    name: 'submittedTo',
+    required: false,
+    type: String,
+    format: 'date-time',
+  })
+  @ApiOkResponse({
+    description: 'Reports waiting for a review decision.',
+    type: ReportReviewQueueResponseDto,
+  })
+  async listReviewQueue(
+    @Req() request: AuthenticatedRequest,
+    @Query({ schema: reportReviewQueueQuerySchema })
+    query: ReportReviewQueueQuery,
+  ) {
+    const actor = this.requireActor(request);
+    const { pagination, ...data } = await this.reports.listReviewQueue(
+      query,
+      actor,
+    );
+    return envelope(data, { pagination });
   }
 
   @Get('history')

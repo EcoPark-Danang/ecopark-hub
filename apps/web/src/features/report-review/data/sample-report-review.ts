@@ -1,15 +1,14 @@
 import type { ReportReviewDetail } from '../types';
 
 /**
- * Sample review data mirroring the Figma design (node 172:789).
- *
- * `GET /api/reports/:reportId` still returns placeholder `sections`, so the
- * review screen renders this view model until the step readers land.
+ * Sample review view model mirroring the Figma design (node 172:789). Used by
+ * component tests; the review screen reads `GET /reports/:reportId`.
  */
 export function createSampleReportReview(reportId: number): ReportReviewDetail {
   return {
     id: reportId,
-    code: `BC-2026-Q4-${String(reportId).padStart(4, '0')}`,
+    status: 'under_review',
+    version: 1,
     statusLabel: 'Chờ thẩm định',
     periodLabel: 'Đợt định kỳ Q4/2026',
     businessName: 'Công ty Cổ phần Thép Dana-Ý',
@@ -24,26 +23,6 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
       'byproduct-exchange': '2026-11-08T16:40:00+07:00',
       emissions: '2026-11-08T16:40:00+07:00',
     },
-    exceedances: [
-      {
-        id: 'cod',
-        label: 'COD (+18%)',
-        stepKey: 'wastewater-reuse',
-        severity: 'critical',
-      },
-      {
-        id: 'total-nitrogen',
-        label: 'T-N (+12%)',
-        stepKey: 'wastewater-reuse',
-        severity: 'critical',
-      },
-      {
-        id: 'treatment-sludge',
-        label: 'Bùn thải HTXL',
-        stepKey: 'solid-waste',
-        severity: 'warning',
-      },
-    ],
     stepNotes: {
       'general-production': [
         {
@@ -54,6 +33,7 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
         },
       ],
     },
+    reviewComment: '',
     steps: {
       'general-production': {
         business: {
@@ -80,11 +60,10 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
             'Oxy hóa lỏng (12.000 m³/tháng)',
           ].join('\n'),
           plantCapacity: { quantity: 350000, unit: 'tấn/năm' },
-          operatingRatePercent: 88.5,
         },
         resources: {
           gridElectricityKwhPerMonth: 3450200,
-          rooftopSolarKwp: 1250,
+          renewableElectricityKwhPerMonth: 125000,
           cleanWaterM3PerMonth: 18400,
           boilerCapacityTonPerHour: 65,
         },
@@ -95,35 +74,26 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
           oilLitrePerMonth: 12000,
         },
         costs: {
-          electricityMillionVndPerMonth: 7450,
-          fuelMillionVndPerMonth: 3200,
-          byproductRevenueMillionVndPerYear: 1820,
+          electricityVndPerMonth: 7450000000,
+          fuelVndPerMonth: 3200000000,
+          byproductRevenueVndPerMonth: 151000000,
         },
       },
       'environment-eco-industrial': {
         legal: {
           hasEia: true,
-          eiaReference: 'QĐ 2145 (2019)',
           hasEnvPermit: true,
-          envPermitReference: '112/GPMT (2024)',
-          envPermitFile: {
-            name: 'Quyết_định_phê_duyệt_GPMT_2024.pdf',
-            url: null,
-          },
         },
         certifications: {
           hasIso14001: true,
-          iso14001Year: 2025,
-          iso14001ValidUntil: '2027-12-15T00:00:00+07:00',
           hasCleanProduction: false,
         },
         monitoring: {
           isPeriodic: true,
           frequency: '3m',
+          customMonths: null,
           parameters: 'pH, TSS, BOD, COD, Bụi, CO, SO2',
-          parametersNote: 'Thực hiện đầy đủ theo đợt Q4',
           connectedToZone: false,
-          connectionNote: 'Dùng SCADA nội bộ cơ sở',
         },
         ecoAwareness: {
           knowsEcoIndustrialPark: true,
@@ -137,7 +107,6 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
       },
       // Figma node 183:2052.
       'wastewater-reuse': {
-        monitoringPeriodLabel: 'Q4/2026',
         wastewater: {
           flowM3PerDay: 280,
           operatingCost: '12,800 VNĐ/m³',
@@ -202,19 +171,11 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
             effluent: 3.1,
           },
         ],
-        monitoringFiles: [
-          {
-            id: 901,
-            fileName: 'KQ_QuanTrac_Q4_2026.pdf',
-            sizeBytes: 3355443,
-            url: null,
-          },
-        ],
         reuse: {
           desiredVolumeM3PerDay: 180,
           purposes: ['floor_cleaning', 'cooling_tower', 'landscaping'],
           purposeOther: null,
-          qualityTypes: ['pollutant_parameters'],
+          qualityType: 'pollutant_parameters',
           quality: {
             pollutantParameters:
               'TSS ≤ 10 mg/L, BOD₅ ≤ 15 mg/L, COD ≤ 30 mg/L, pH 6.5 – 8.5, không mùi hóa chất (đáp ứng tương đương QCVN 40:2011/BTNMT Cột A)',
@@ -347,16 +308,14 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
             {
               businessName: 'Công ty TNHH Cơ Khí Hoà Khánh',
               productionType: 'Gia công cơ khí chính xác',
-              byproduct: 'Vụn kim loại gia công cơ khí, phôi thép vụn',
-              volume: '14.5 tấn/tháng',
+              volumeTons: 14.5,
               frequency: 'weekly',
               exchangeType: 'commercial',
             },
             {
               businessName: 'Xí nghiệp Bao Bì Carton Hải Vân',
               productionType: 'Sản xuất bao bì carton sóng',
-              byproduct: 'Bìa carton, giấy bao gói phế liệu',
-              volume: '8.0 tấn/tháng',
+              volumeTons: 8,
               frequency: 'monthly',
               exchangeType: 'free',
             },
@@ -366,27 +325,22 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
           {
             materialType: 'Kim loại & phôi vụn (sắt, nhôm, đồng)',
             purpose: 'Đúc phôi thô phục vụ tái luyện phôi cán',
-            requirement: null,
           },
           {
             materialType: 'Dăm gỗ & mùn cưa khô',
             purpose: 'Đốt lò hơi tầng sôi thay thế than cám',
-            requirement: null,
           },
           {
             materialType: 'Hạt nhựa tái sinh (PP / HDPE)',
             purpose: 'Phối trộn tạo màng film bọc bao gói',
-            requirement: null,
           },
           {
             materialType: 'Giấy bìa carton phế liệu',
             purpose: 'Tái nghiền bột giấy làm tấm lót công nghiệp',
-            requirement: null,
           },
           {
             materialType: 'Dung môi sạch thu hồi / Rửa khuôn',
             purpose: 'Chưng cất phân đoạn, tẩy rửa thiết bị dập',
-            requirement: null,
           },
         ],
         barriers: {
@@ -409,26 +363,22 @@ export function createSampleReportReview(reportId: number): ReportReviewDetail {
           flowRateNm3PerHour: 32500,
         },
         pollutants: [
-          { parameter: 'Bụi tổng (TSP)', concentration: 68.4, standard: 200 },
+          { parameter: 'Bụi tổng (TSP)', concentration: 68.4 },
           {
             parameter: 'Lưu huỳnh đioxit (SO₂)',
             concentration: 142,
-            standard: 500,
           },
           {
             parameter: 'Nitơ oxit (NOx tính theo NO₂)',
             concentration: 285.6,
-            standard: 850,
           },
           {
             parameter: 'Cacbon monoxit (CO)',
             concentration: 310.2,
-            standard: 1000,
           },
           {
             parameter: 'Hợp chất hữu cơ dễ bay hơi (VOC tổng)',
             concentration: 18.5,
-            standard: null,
           },
         ],
         treatment: {

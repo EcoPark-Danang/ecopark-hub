@@ -2,7 +2,24 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { ApiError } from './errors';
-import { serverFetch, serverFetchPaginated } from './server';
+import {
+  serverFetch,
+  serverFetchPaginated,
+  serverFetchPaginatedForPage,
+} from './server';
+
+vi.mock('next/headers', () => ({
+  headers: vi.fn(
+    async () =>
+      new Headers([['x-ecopark-pathname', '/doanh-nghiep/bao-cao/lich-su']]),
+  ),
+}));
+
+vi.mock('next/navigation', () => ({
+  redirect: vi.fn((url: string) => {
+    throw new Error(`REDIRECT:${url}`);
+  }),
+}));
 
 const userSchema = z.object({ id: z.number(), email: z.email() });
 const usersListSchema = z.object({
@@ -187,5 +204,28 @@ describe('serverFetch', () => {
       status: 502,
       code: 'INVALID_RESPONSE',
     });
+  });
+
+  it('redirects through auth refresh when a paginated page receives 401', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            error: { code: 'UNAUTHORIZED', message: 'Unauthorized' },
+          }),
+          { status: 401 },
+        ),
+      ),
+    );
+    vi.stubEnv('API_INTERNAL_URL', 'http://localhost:3000/api');
+
+    await expect(
+      serverFetchPaginatedForPage('/reports/history', {
+        schema: usersListSchema,
+      }),
+    ).rejects.toThrow(
+      'REDIRECT:/api/auth/refresh?next=%2Fdoanh-nghiep%2Fbao-cao%2Flich-su',
+    );
   });
 });

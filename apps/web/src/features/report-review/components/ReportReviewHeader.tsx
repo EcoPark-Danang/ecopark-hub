@@ -62,7 +62,7 @@ export function ReportReviewHeader({
             </li>
             <li aria-hidden="true">/</li>
             <li aria-current="page" className="font-medium text-slate-800">
-              {detail.code}
+              {detail.businessName}
             </li>
           </ol>
         </nav>
