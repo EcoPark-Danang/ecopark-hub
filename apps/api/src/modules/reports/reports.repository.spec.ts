@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import type { ReportReviewQueueQuery } from '@ecopark-hub/api-contract';
 import type { ReportHistoryQuery } from '@ecopark-hub/api-contract';
 
 import { Prisma } from '@generated/prisma/client.js';
@@ -759,5 +760,116 @@ describe('ReportsRepository report review', () => {
     });
     expect(transaction.reportStatusHistory.create).not.toHaveBeenCalled();
     expect(transaction.auditLog.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('ReportsRepository review queue', () => {
+  const query: ReportReviewQueueQuery = {
+    page: 2,
+    limit: 20,
+    search: 'BC-2026-quarterly',
+    businessId: 14,
+    submittedFrom: '2026-11-01T00:00:00.000Z',
+    submittedTo: '2026-11-30T23:59:59.999Z',
+  };
+  const row = {
+    id: 12,
+    version: 7,
+    status: 'under_review',
+    submittedAt: new Date('2026-11-08T16:40:00.000Z'),
+    businessId: 14,
+    businessName: 'Công ty A',
+    periodId: 5,
+    periodName: 'Quý IV/2026',
+    periodStartDate: new Date('2026-10-01T00:00:00.000Z'),
+    cycleType: 'quarterly',
+    submittedById: 62,
+    submittedByFullName: 'Trần Minh Quân',
+  };
+
+  function setup() {
+    const prisma = {
+      $queryRaw: vi.fn().mockResolvedValue([row]),
+      auditLog: { findMany: vi.fn().mockResolvedValue([]) },
+    };
+    const client = prisma as unknown as PrismaService;
+    const repository = new ReportsRepository(
+      client,
+      new AuditLogService(client),
+    ) as unknown as {
+      findReviewQueuePage: (
+        input: ReportReviewQueueQuery,
+        actor: { id: number; role: string },
+        skip: number,
+        take: number,
+      ) => Promise<unknown>;
+      countReviewQueue: (
+        input: ReportReviewQueueQuery,
+        actor: { id: number; role: string },
+      ) => Promise<number>;
+    };
+    return { prisma, repository };
+  }
+
+  it('returns lightweight rows and resolves the report creation audit actor', async () => {
+    const { prisma, repository } = setup();
+    prisma.auditLog.findMany.mockResolvedValue([
+      {
+        entityId: 12,
+        actor: { id: 42, fullName: 'Nguyễn Văn A' },
+      },
+    ]);
+
+    await expect(
+      repository.findReviewQueuePage(query, { id: 42, role: 'admin' }, 20, 20),
+    ).resolves.toEqual([
+      {
+        id: 12,
+        version: 7,
+        status: 'under_review',
+        submittedAt: row.submittedAt,
+        business: { id: 14, name: 'Công ty A' },
+        period: {
+          id: 5,
+          name: 'Quý IV/2026',
+          startDate: row.periodStartDate,
+          cycleType: 'quarterly',
+        },
+        createdBy: { id: 42, fullName: 'Nguyễn Văn A' },
+        submittedBy: { id: 62, fullName: 'Trần Minh Quân' },
+      },
+    ]);
+    expect(prisma.auditLog.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          action: 'report.created',
+          entityType: 'report',
+          entityId: { in: [12] },
+        },
+      }),
+    );
+  });
+
+  it('keeps an unresolved legacy creator nullable and counts with the same queue query', async () => {
+    const { prisma, repository } = setup();
+    prisma.$queryRaw
+      .mockResolvedValueOnce([row])
+      .mockResolvedValueOnce([{ count: BigInt(1) }]);
+
+    await expect(
+      repository.findReviewQueuePage(
+        { page: 1, limit: 20 },
+        { id: 42, role: 'data_entry' },
+        0,
+        20,
+      ),
+    ).resolves.toMatchObject([{ createdBy: null }]);
+    await expect(
+      repository.countReviewQueue(
+        { page: 1, limit: 20 },
+        { id: 42, role: 'data_entry' },
+      ),
+    ).resolves.toBe(1);
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
   });
 });

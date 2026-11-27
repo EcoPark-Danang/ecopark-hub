@@ -4,6 +4,7 @@ import {
   ERROR_CATALOG,
   type ReportDetail,
   type ReportHistoryQuery,
+  type ReportReviewQueueQuery,
 } from '@ecopark-hub/api-contract';
 
 import { AppError } from '@shared/errors/app-error.js';
@@ -48,6 +49,15 @@ function isBusinessActor({ role }: ReportActor): boolean {
 // Reading is wider than isBusinessActor, which guards setup and draft creation.
 function assertCanRead({ role }: ReportActor): void {
   if (REPORT_READER_ROLES.some((reader) => reader === role)) return;
+  throw new AppError({
+    code: ErrorCode.FORBIDDEN,
+    message: ERROR_CATALOG.FORBIDDEN.message,
+    status: ERROR_CATALOG.FORBIDDEN.status,
+  });
+}
+
+function assertCanReadReviewQueue({ role }: ReportActor): void {
+  if (role === 'admin' || role === 'officer' || role === 'data_entry') return;
   throw new AppError({
     code: ErrorCode.FORBIDDEN,
     message: ERROR_CATALOG.FORBIDDEN.message,
@@ -141,6 +151,23 @@ export class ReportsService {
     if (!report) throw reportNotFound();
 
     return this.mapper.toDetail(report);
+  }
+
+  async listReviewQueue(query: ReportReviewQueueQuery, actor: ReportActor) {
+    assertCanReadReviewQueue(actor);
+    const skip = (query.page - 1) * query.limit;
+    const [records, total] = await Promise.all([
+      this.repository.findReviewQueuePage(query, actor, skip, query.limit),
+      this.repository.countReviewQueue(query, actor),
+    ]);
+
+    return {
+      items: records.map((record) => this.mapper.toReviewQueueItem(record)),
+      pagination: buildOffsetPaginationMeta(total, {
+        page: query.page,
+        limit: query.limit,
+      }),
+    };
   }
 
   async listHistory(query: ReportHistoryQuery, actor: ReportActor) {
