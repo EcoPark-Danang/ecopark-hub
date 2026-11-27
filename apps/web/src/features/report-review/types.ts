@@ -1,18 +1,10 @@
-import type { ReportStepKey } from '@ecopark-hub/api-contract';
-
-export type ReviewExceedanceSeverity = 'critical' | 'warning';
-
-export type ReviewExceedance = {
-  id: string;
-  label: string;
-  stepKey: ReportStepKey;
-  severity: ReviewExceedanceSeverity;
-};
+import type { ReportStatus, ReportStepKey } from '@ecopark-hub/api-contract';
 
 export type ReviewStepNote = {
   id: string;
   content: string;
-  createdAt: string;
+  /** `null` for notes read back from the stored review comment. */
+  createdAt: string | null;
 };
 
 export type ReviewStep1GeneralProductionData = {
@@ -36,11 +28,10 @@ export type ReviewStep1GeneralProductionData = {
     otherWorkers: number | null;
     materials: string;
     plantCapacity: { quantity: number | null; unit: string };
-    operatingRatePercent: number | null;
   };
   resources: {
     gridElectricityKwhPerMonth: number | null;
-    rooftopSolarKwp: number | null;
+    renewableElectricityKwhPerMonth: number | null;
     cleanWaterM3PerMonth: number | null;
     boilerCapacityTonPerHour: number | null;
   };
@@ -50,54 +41,42 @@ export type ReviewStep1GeneralProductionData = {
     lpgKgPerMonth: number | null;
     oilLitrePerMonth: number | null;
   };
+  /** VND per month, as entered in the report form. */
   costs: {
-    electricityMillionVndPerMonth: number | null;
-    fuelMillionVndPerMonth: number | null;
-    byproductRevenueMillionVndPerYear: number | null;
+    electricityVndPerMonth: number | null;
+    fuelVndPerMonth: number | null;
+    byproductRevenueVndPerMonth: number | null;
   };
 };
 
-export type ReviewMonitoringFrequency = '3m' | '6m' | '12m' | 'other';
+export type ReviewMonitoringFrequency = '3m' | '4m' | '6m' | '12m' | 'other';
 
 export type ReviewLeadershipInterest = 'high' | 'medium' | 'low';
 
 export type ReviewSupportNeed = 'finance' | 'technology' | 'policy';
 
-export type ReviewAttachment = {
-  name: string;
-  url: string | null;
-};
-
 /**
- * Step 2 view model. Core fields follow
- * `docs/api/contracts/report-step-2-environment-eco-industrial.md`; the
- * reference/note fields are reviewer-only details shown when available.
+ * Step 2 view model, following
+ * `docs/api/contracts/report-step-2-environment-eco-industrial.md`.
  * `null` booleans mean the business has not answered the question.
  */
 export type ReviewStep2EnvironmentEcoIndustrialData = {
   legal: {
     hasEia: boolean | null;
-    /** e.g. `QĐ 2145 (2019)` */
-    eiaReference: string | null;
     hasEnvPermit: boolean | null;
-    /** e.g. `112/GPMT (2024)` */
-    envPermitReference: string | null;
-    envPermitFile: ReviewAttachment | null;
   };
   certifications: {
     hasIso14001: boolean | null;
-    iso14001Year: number | null;
-    iso14001ValidUntil: string | null;
     hasCleanProduction: boolean | null;
   };
   monitoring: {
     isPeriodic: boolean | null;
     frequency: ReviewMonitoringFrequency | null;
+    /** Months between samplings when `frequency` is `other`. */
+    customMonths: number | null;
     /** Free text from the business, comma separated (e.g. `pH, TSS, COD`). */
     parameters: string | null;
-    parametersNote: string | null;
     connectedToZone: boolean | null;
-    connectionNote: string | null;
   };
   ecoAwareness: {
     knowsEcoIndustrialPark: boolean | null;
@@ -137,21 +116,11 @@ export type ReviewWastewaterParameter = {
   effluent: number | null;
 };
 
-export type ReviewMonitoringFile = {
-  id: number;
-  fileName: string;
-  sizeBytes: number | null;
-  /** Download/preview URL; not in the step 3 contract yet. */
-  url: string | null;
-};
-
 /**
  * Step 3 view model, following
  * `docs/api/contracts/report-step-3-wastewater-reuse.md`.
  */
 export type ReviewStep3WastewaterReuseData = {
-  /** Reviewer-only label, e.g. `Q4/2026`. */
-  monitoringPeriodLabel: string | null;
   wastewater: {
     flowM3PerDay: number | null;
     /** Free text with unit, e.g. `12,800 VNĐ/m³` (contract Q3). */
@@ -164,12 +133,12 @@ export type ReviewStep3WastewaterReuseData = {
     systems: { name: string; capacityM3PerDay: number | null }[];
   };
   pollutants: ReviewWastewaterParameter[];
-  monitoringFiles: ReviewMonitoringFile[];
   reuse: {
     desiredVolumeM3PerDay: number | null;
     purposes: ReviewWaterReusePurpose[];
     purposeOther: string | null;
-    qualityTypes: ReviewWaterQualityType[];
+    /** Single choice, like the report form radio group. */
+    qualityType: ReviewWaterQualityType | null;
     quality: {
       pollutantParameters: string | null;
       industryStandard: string | null;
@@ -196,21 +165,14 @@ export type ReviewNetworkFeature =
 export type ReviewExchangePartner = {
   businessName: string;
   productionType: string | null;
-  /**
-   * By-product / solid waste stream exchanged. Shown in the review design but
-   * not yet part of the step 5 contract.
-   */
-  byproduct: string | null;
-  /** Free text with unit, e.g. `14.5 tấn/tháng` (contract Q1). */
-  volume: string | null;
-  frequency: ReviewExchangeFrequency;
-  exchangeType: ReviewExchangeType;
+  volumeTons: number | null;
+  frequency: ReviewExchangeFrequency | null;
+  exchangeType: ReviewExchangeType | null;
 };
 
 export type ReviewMaterialNeed = {
   materialType: string;
   purpose: string | null;
-  requirement: string | null;
 };
 
 /**
@@ -294,8 +256,6 @@ export type ReviewPollutant = {
   parameter: string;
   /** mg/Nm³ */
   concentration: number | null;
-  /** QCVN 19 (Cột B) limit, mg/Nm³. */
-  standard: number | null;
 };
 
 /**
@@ -329,7 +289,9 @@ export type ReviewStep6EmissionsData = {
 
 export type ReportReviewDetail = {
   id: number;
-  code: string;
+  status: ReportStatus;
+  /** Sent as `If-Match` with the review decision. */
+  version: number;
   statusLabel: string;
   periodLabel: string;
   businessName: string;
@@ -337,8 +299,9 @@ export type ReportReviewDetail = {
   submitterLabel: string;
   submittedAt: string | null;
   stepUpdatedAt: Partial<Record<ReportStepKey, string>>;
-  exceedances: ReviewExceedance[];
   stepNotes: Partial<Record<ReportStepKey, ReviewStepNote[]>>;
+  /** Officer's own comment, stored after the `---` line of `reviewNote`. */
+  reviewComment: string;
   steps: {
     'general-production': ReviewStep1GeneralProductionData;
     'environment-eco-industrial': ReviewStep2EnvironmentEcoIndustrialData;

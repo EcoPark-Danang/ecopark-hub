@@ -1,28 +1,21 @@
 import type { ReactNode } from 'react';
 
-import {
-  Banknote,
-  Check,
-  Link as LinkIcon,
-  type LucideIcon,
-  Scale,
-  Wrench,
-} from 'lucide-react';
+import { Banknote, Check, type LucideIcon, Scale, Wrench } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 
 import type {
-  ReviewAttachment,
   ReviewLeadershipInterest,
   ReviewMonitoringFrequency,
   ReviewStep2EnvironmentEcoIndustrialData,
   ReviewSupportNeed,
 } from '../types';
-import { EMPTY_VALUE, formatReviewDate } from '../utils/format';
+import { EMPTY_VALUE } from '../utils/format';
 import { ReviewSectionHeading } from './ReviewPrimitives';
 
 const FREQUENCY_LABELS: Record<ReviewMonitoringFrequency, string> = {
   '3m': '1 lần / 3 tháng',
+  '4m': '1 lần / 4 tháng',
   '6m': '1 lần / 6 tháng',
   '12m': '1 lần / năm',
   other: 'Tần suất đặc thù khác',
@@ -123,14 +116,6 @@ function MutedValue({ children }: { children: ReactNode }) {
   return <span className="font-normal italic text-slate-500">{children}</span>;
 }
 
-function Hint({ children }: { children: ReactNode }) {
-  return (
-    <span className="text-[11px] font-normal leading-4 text-slate-400">
-      {children}
-    </span>
-  );
-}
-
 function YesNo({
   value,
   emphasize = false,
@@ -151,44 +136,12 @@ function YesNo({
   );
 }
 
-function withReference(reference: string | null) {
-  return reference ? `Có — ${reference}` : 'Có';
-}
-
-function AttachmentLink({ file }: { file: ReviewAttachment }) {
-  const content = (
-    <>
-      <LinkIcon aria-hidden="true" className="size-3 shrink-0" />
-      <span className="truncate">{file.name}</span>
-    </>
-  );
-  const className =
-    'flex min-w-0 items-center gap-1 text-[11px] font-normal leading-4 text-emerald-700';
-
-  return file.url ? (
-    <a
-      className={cn(className, 'hover:underline')}
-      href={file.url}
-      rel="noreferrer"
-      target="_blank"
-    >
-      {content}
-    </a>
-  ) : (
-    <span className={className}>{content}</span>
-  );
-}
-
 /** Value cell content for a document that is either present (✓) or missing. */
 function DocumentValue({
   present,
-  reference,
-  attachment,
   strong = false,
 }: {
   present: boolean | null;
-  reference: string | null;
-  attachment?: ReviewAttachment | null;
   strong?: boolean;
 }) {
   if (present === null) {
@@ -207,18 +160,10 @@ function DocumentValue({
   }
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-1">
-      <span className="flex items-center justify-between gap-2">
-        <span className={cn(strong && 'font-semibold')}>
-          {withReference(reference)}
-        </span>
-        <Check
-          aria-label="Đạt"
-          className="size-3.5 shrink-0 text-emerald-500"
-        />
-      </span>
-      {attachment ? <AttachmentLink file={attachment} /> : null}
-    </div>
+    <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
+      <span className={cn(strong && 'font-semibold')}>Có</span>
+      <Check aria-label="Đạt" className="size-3.5 shrink-0 text-emerald-500" />
+    </span>
   );
 }
 
@@ -231,37 +176,17 @@ function LegalAndManagement({
       <ReviewSectionHeading title="I. Hồ sơ pháp lý & Hệ thống quản lý môi trường" />
       <FieldGrid>
         <Field label="ĐTM / KH BVMT">
-          <DocumentValue
-            present={legal.hasEia}
-            reference={legal.eiaReference}
-          />
+          <DocumentValue present={legal.hasEia} />
         </Field>
         <Field label="Giấy phép MT">
-          <DocumentValue
-            attachment={legal.envPermitFile}
-            present={legal.hasEnvPermit}
-            reference={legal.envPermitReference}
-            strong
-          />
+          <DocumentValue present={legal.hasEnvPermit} strong />
         </Field>
         <Field label="ISO 14001">
           {certifications.hasIso14001 === null ? (
             <MutedValue>{UNANSWERED}</MutedValue>
           ) : certifications.hasIso14001 ? (
             <>
-              <span className="flex flex-col">
-                <span>
-                  {certifications.iso14001Year
-                    ? `Có (${certifications.iso14001Year})`
-                    : 'Có'}
-                </span>
-                {certifications.iso14001ValidUntil ? (
-                  <span className="text-[11px] font-normal text-slate-500">
-                    Hiệu lực đến:{' '}
-                    {formatReviewDate(certifications.iso14001ValidUntil)}
-                  </span>
-                ) : null}
-              </span>
+              <span>Có</span>
               <StatusBadge size="sm" tone="success">
                 Hiệu lực
               </StatusBadge>
@@ -301,6 +226,19 @@ function splitParameters(parameters: string | null): string[] {
     .filter(Boolean);
 }
 
+function formatFrequency({
+  frequency,
+  customMonths,
+}: ReviewStep2EnvironmentEcoIndustrialData['monitoring']): string {
+  if (!frequency) {
+    return EMPTY_VALUE;
+  }
+
+  return frequency === 'other' && customMonths
+    ? `1 lần / ${customMonths} tháng`
+    : FREQUENCY_LABELS[frequency];
+}
+
 function PeriodicMonitoring({
   monitoring,
 }: Pick<ReviewStep2EnvironmentEcoIndustrialData, 'monitoring'>) {
@@ -327,20 +265,13 @@ function PeriodicMonitoring({
           {monitoring.isPeriodic === null ? (
             <MutedValue>{UNANSWERED}</MutedValue>
           ) : monitoring.isPeriodic ? (
-            <span>
-              {monitoring.frequency
-                ? FREQUENCY_LABELS[monitoring.frequency]
-                : EMPTY_VALUE}
-            </span>
+            <span>{formatFrequency(monitoring)}</span>
           ) : (
             <MutedValue>Không thực hiện</MutedValue>
           )}
         </Field>
         <Field label="Kết nối dữ liệu KCN">
           <YesNo value={monitoring.connectedToZone} />
-          {monitoring.connectionNote ? (
-            <Hint>({monitoring.connectionNote})</Hint>
-          ) : null}
         </Field>
         <Field label="Thông số" span={5}>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -358,11 +289,6 @@ function PeriodicMonitoring({
             ) : (
               <span className="text-slate-500">{EMPTY_VALUE}</span>
             )}
-            {parameters.length > 0 && monitoring.parametersNote ? (
-              <span className="pl-2">
-                <Hint>({monitoring.parametersNote})</Hint>
-              </span>
-            ) : null}
           </div>
         </Field>
       </FieldGrid>

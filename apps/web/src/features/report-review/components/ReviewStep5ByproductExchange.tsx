@@ -19,7 +19,7 @@ import type {
   ReviewNetworkFeature,
   ReviewStep5ByproductExchangeData,
 } from '../types';
-import { EMPTY_VALUE } from '../utils/format';
+import { EMPTY_VALUE, formatReviewNumber } from '../utils/format';
 import { ReviewSectionHeading } from './ReviewPrimitives';
 
 const UNANSWERED = 'Chưa trả lời';
@@ -215,9 +215,6 @@ function ExchangeStatus({
                   Loại hình sản xuất
                 </th>
                 <th className={TH} scope="col">
-                  Dòng phế phẩm / CTR trao đổi
-                </th>
-                <th className={TH} scope="col">
                   Khối lượng trao đổi
                 </th>
                 <th className={TH} scope="col">
@@ -230,7 +227,9 @@ function ExchangeStatus({
             </thead>
             <tbody>
               {partners.map((partner, index) => {
-                const exchangeType = EXCHANGE_TYPES[partner.exchangeType];
+                const exchangeType = partner.exchangeType
+                  ? EXCHANGE_TYPES[partner.exchangeType]
+                  : null;
 
                 return (
                   <tr
@@ -243,22 +242,27 @@ function ExchangeStatus({
                     <td className={cn(TD, 'text-slate-600')}>
                       {partner.productionType ?? EMPTY_VALUE}
                     </td>
-                    <td className={cn(TD, 'text-slate-900')}>
-                      {partner.byproduct ?? EMPTY_VALUE}
-                    </td>
                     <td
                       className={cn(
                         TD,
                         'whitespace-nowrap font-semibold text-slate-900',
                       )}
                     >
-                      {partner.volume ?? EMPTY_VALUE}
+                      {partner.volumeTons === null
+                        ? EMPTY_VALUE
+                        : `${formatReviewNumber(partner.volumeTons)} tấn`}
                     </td>
                     <td className={cn(TD, 'whitespace-nowrap text-slate-600')}>
-                      {FREQUENCY_LABELS[partner.frequency]}
+                      {partner.frequency
+                        ? FREQUENCY_LABELS[partner.frequency]
+                        : EMPTY_VALUE}
                     </td>
                     <td className={TD}>
-                      <Tag tone={exchangeType.tone}>{exchangeType.label}</Tag>
+                      {exchangeType ? (
+                        <Tag tone={exchangeType.tone}>{exchangeType.label}</Tag>
+                      ) : (
+                        EMPTY_VALUE
+                      )}
                     </td>
                   </tr>
                 );
@@ -274,8 +278,6 @@ function ExchangeStatus({
 function MaterialNeeds({
   materialNeeds,
 }: Pick<ReviewStep5ByproductExchangeData, 'materialNeeds'>) {
-  const showRequirement = materialNeeds.some((need) => need.requirement);
-
   return (
     <Section
       aside={
@@ -297,20 +299,12 @@ function MaterialNeeds({
           <table className="w-full min-w-[640px] table-fixed border-collapse">
             <thead>
               <tr>
-                <th
-                  className={cn(TH, showRequirement ? 'w-[35%]' : 'w-[45%]')}
-                  scope="col"
-                >
+                <th className={cn(TH, 'w-[45%]')} scope="col">
                   Loại phế phẩm công ty muốn thu nhận
                 </th>
                 <th className={TH} scope="col">
                   Mục đích sử dụng
                 </th>
-                {showRequirement ? (
-                  <th className={cn(TH, 'w-[30%]')} scope="col">
-                    Khối lượng & yêu cầu
-                  </th>
-                ) : null}
               </tr>
             </thead>
             <tbody>
@@ -325,11 +319,6 @@ function MaterialNeeds({
                   <td className={cn(TD, 'text-slate-600')}>
                     {need.purpose ?? EMPTY_VALUE}
                   </td>
-                  {showRequirement ? (
-                    <td className={cn(TD, 'text-slate-600')}>
-                      {need.requirement ?? EMPTY_VALUE}
-                    </td>
-                  ) : null}
                 </tr>
               ))}
             </tbody>

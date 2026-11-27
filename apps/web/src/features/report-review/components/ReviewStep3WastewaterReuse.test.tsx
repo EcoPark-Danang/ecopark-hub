@@ -20,9 +20,6 @@ describe('ReviewStep3WastewaterReuse', () => {
   it('renders flow, treatment and reuse descriptions', () => {
     render(<ReviewStep3WastewaterReuse data={sample} />);
 
-    expect(
-      screen.getByText('Dữ liệu cập nhật theo hồ sơ quan trắc Q4/2026'),
-    ).toBeInTheDocument();
     expect(screen.getByText('280 m³/ngày')).toBeInTheDocument();
     expect(screen.getByText('400 m³/ngày đêm')).toBeInTheDocument();
     expect(
@@ -31,11 +28,7 @@ describe('ReviewStep3WastewaterReuse', () => {
     expect(
       screen.getByText('Trực tiếp về trạm XLNT tập trung KCN'),
     ).toBeInTheDocument();
-    expect(screen.getByText('KQ_QuanTrac_Q4_2026.pdf')).toBeInTheDocument();
-    expect(screen.getByText('(3.2 MB)')).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Xem tệp đính kèm' }),
-    ).toBeDisabled();
+    expect(screen.queryByText(/Xem tệp đính kèm/)).toBeNull();
     expect(screen.getByText('180 m³/ngày')).toBeInTheDocument();
     expect(
       screen.getByText(
@@ -61,9 +54,6 @@ describe('ReviewStep3WastewaterReuse', () => {
   it('shows barriers and placeholders when the business is not ready', () => {
     const data: ReviewStep3WastewaterReuseData = {
       ...sample,
-      monitoringFiles: [
-        { id: 1, fileName: 'KQ.pdf', sizeBytes: 2048, url: '/files/1' },
-      ],
       reuse: {
         ...sample.reuse,
         purposes: [],
@@ -75,9 +65,6 @@ describe('ReviewStep3WastewaterReuse', () => {
 
     render(<ReviewStep3WastewaterReuse data={data} />);
 
-    expect(
-      screen.getByRole('link', { name: 'Xem tệp đính kèm' }),
-    ).toHaveAttribute('href', '/files/1');
     expect(screen.getByText('Chưa sẵn sàng')).toBeInTheDocument();
     expect(screen.getByText('Khác: Mặt bằng hạn chế')).toBeInTheDocument();
     expect(screen.getByText('Chưa trả lời')).toBeInTheDocument();

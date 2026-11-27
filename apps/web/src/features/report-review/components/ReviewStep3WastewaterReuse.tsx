@@ -1,12 +1,8 @@
 import type { ReactNode } from 'react';
 
-import { Eye, FileText } from 'lucide-react';
-
-import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 import type {
-  ReviewMonitoringFile,
   ReviewPilotReadiness,
   ReviewStep3WastewaterReuseData,
   ReviewWastewaterConnection,
@@ -92,16 +88,6 @@ function splitRemark(text: string): [string, string | null] {
   return match ? [match[1] ?? text, match[2] ?? null] : [text, null];
 }
 
-function formatFileSize(bytes: number | null) {
-  if (bytes === null) {
-    return null;
-  }
-
-  return bytes >= 1024 * 1024
-    ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
-}
-
 function MutedText({ children }: { children: ReactNode }) {
   return (
     <span className="text-[13px] italic leading-5 text-slate-500">
@@ -173,7 +159,7 @@ function FlowAndTreatment({
 }: {
   data: Pick<
     ReviewStep3WastewaterReuseData,
-    'monitoringPeriodLabel' | 'wastewater' | 'stageAllocations' | 'treatment'
+    'wastewater' | 'stageAllocations' | 'treatment'
   >;
 }) {
   const { wastewater, stageAllocations, treatment } = data;
@@ -185,14 +171,7 @@ function FlowAndTreatment({
     .join(', ');
 
   return (
-    <Section
-      hint={
-        data.monitoringPeriodLabel
-          ? `Dữ liệu cập nhật theo hồ sơ quan trắc ${data.monitoringPeriodLabel}`
-          : undefined
-      }
-      title="I. Lưu lượng & hệ thống xử lý"
-    >
+    <Section title="I. Lưu lượng & hệ thống xử lý">
       <DescriptionGrid className="grid-cols-[minmax(8rem,2fr)_minmax(0,3fr)] md:grid-cols-[minmax(9rem,1fr)_minmax(0,2fr)_minmax(9rem,1fr)_minmax(0,2fr)]">
         <DescriptionItem label="Lưu lượng nước thải phát sinh">
           <div className="flex flex-col gap-2">
@@ -315,56 +294,12 @@ function PollutantTable({
   );
 }
 
-function MonitoringFile({ file }: { file: ReviewMonitoringFile }) {
-  const size = formatFileSize(file.sizeBytes);
-
-  return (
-    <li className="flex flex-wrap items-center justify-between gap-3">
-      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-5 text-slate-700">
-        <FileText aria-hidden="true" className="size-5 shrink-0 text-red-600" />
-        <span>Hồ sơ quan trắc & kết quả phân tích đính kèm:</span>
-        <span className="min-w-0 break-all font-mono text-xs text-slate-800">
-          {file.fileName}
-        </span>
-        {size ? (
-          <span className="text-[11px] text-slate-400">({size})</span>
-        ) : null}
-      </span>
-      {file.url ? (
-        <Button asChild size="sm" variant="outline">
-          <a href={file.url} rel="noreferrer" target="_blank">
-            <Eye aria-hidden="true" />
-            Xem tệp đính kèm
-          </a>
-        </Button>
-      ) : (
-        <Button disabled size="sm" type="button" variant="outline">
-          <Eye aria-hidden="true" />
-          Xem tệp đính kèm
-        </Button>
-      )}
-    </li>
-  );
-}
-
 function WastewaterQuality({
   pollutants,
-  monitoringFiles,
-}: Pick<ReviewStep3WastewaterReuseData, 'pollutants' | 'monitoringFiles'>) {
+}: Pick<ReviewStep3WastewaterReuseData, 'pollutants'>) {
   return (
     <Section title="II. Chất lượng nước thải">
       <PollutantTable pollutants={pollutants} />
-      <div className="rounded-[4px] border border-slate-200 bg-slate-50 px-4 py-3">
-        {monitoringFiles.length > 0 ? (
-          <ul className="flex flex-col gap-3">
-            {monitoringFiles.map((file) => (
-              <MonitoringFile file={file} key={file.id} />
-            ))}
-          </ul>
-        ) : (
-          <MutedText>Chưa đính kèm hồ sơ quan trắc</MutedText>
-        )}
-      </div>
     </Section>
   );
 }
@@ -372,31 +307,24 @@ function WastewaterQuality({
 function QualityRequirement({
   reuse,
 }: Pick<ReviewStep3WastewaterReuseData, 'reuse'>) {
-  const lines = reuse.qualityTypes.map((type) => ({
-    type,
-    text: reuse.quality[QUALITY_KEYS[type]],
-  }));
+  const type = reuse.qualityType;
 
-  if (lines.length === 0) {
+  if (!type) {
     return <MutedText>{UNANSWERED}</MutedText>;
   }
 
-  return (
-    <ul className="flex flex-col gap-1">
-      {lines.map(({ type, text }) => {
-        const [main, remark] = splitRemark(text ?? EMPTY_VALUE);
+  const [main, remark] = splitRemark(
+    reuse.quality[QUALITY_KEYS[type]] ?? EMPTY_VALUE,
+  );
 
-        return (
-          <li key={type}>
-            <span className="font-semibold text-slate-900">
-              {QUALITY_PREFIXES[type]}
-            </span>{' '}
-            {main}
-            {remark ? <span className="text-slate-500"> {remark}</span> : null}
-          </li>
-        );
-      })}
-    </ul>
+  return (
+    <p>
+      <span className="font-semibold text-slate-900">
+        {QUALITY_PREFIXES[type]}
+      </span>{' '}
+      {main}
+      {remark ? <span className="text-slate-500"> {remark}</span> : null}
+    </p>
   );
 }
 
@@ -474,10 +402,7 @@ export function ReviewStep3WastewaterReuse({
   return (
     <div className="flex flex-col gap-7">
       <FlowAndTreatment data={data} />
-      <WastewaterQuality
-        monitoringFiles={data.monitoringFiles}
-        pollutants={data.pollutants}
-      />
+      <WastewaterQuality pollutants={data.pollutants} />
       <ReusePotential reuse={data.reuse} />
     </div>
   );
