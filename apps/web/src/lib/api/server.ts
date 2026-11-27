@@ -148,6 +148,15 @@ export async function serverFetch<T>(
   return parsed.data;
 }
 
+async function handlePageFetchError(error: unknown): Promise<never> {
+  if (error instanceof ApiError && error.status === 401) {
+    const requestPath = safeNext(await getRequestPath()) ?? '/';
+    redirect(`/api/auth/refresh?next=${encodeURIComponent(requestPath)}`);
+  }
+
+  throw error;
+}
+
 export async function serverFetchForPage<T>(
   path: string,
   options: ServerFetchOptions<T>,
@@ -155,12 +164,7 @@ export async function serverFetchForPage<T>(
   try {
     return await serverFetch(path, options);
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401) {
-      const requestPath = safeNext(await getRequestPath()) ?? '/';
-      redirect(`/api/auth/refresh?next=${encodeURIComponent(requestPath)}`);
-    }
-
-    throw error;
+    return handlePageFetchError(error);
   }
 }
 
@@ -209,4 +213,15 @@ export async function serverFetchPaginated<T>(
     pagination: paginationResult.data,
     meta,
   };
+}
+
+export async function serverFetchPaginatedForPage<T>(
+  path: string,
+  options: ServerFetchOptions<T>,
+): Promise<PaginatedServerResponse<T>> {
+  try {
+    return await serverFetchPaginated(path, options);
+  } catch (error) {
+    return handlePageFetchError(error);
+  }
 }
