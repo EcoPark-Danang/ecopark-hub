@@ -44,12 +44,10 @@ export function ReportReviewStepper({
   reportId,
   currentStep,
   visitedSteps,
-  exceedanceCounts,
 }: {
   reportId: number;
   currentStep: ReportStepKey | null;
   visitedSteps: ReadonlySet<ReportStepKey>;
-  exceedanceCounts: Partial<Record<ReportStepKey, number>>;
 }) {
   return (
     <nav
@@ -65,7 +63,6 @@ export function ReportReviewStepper({
                 : visitedSteps.has(step.key)
                   ? 'visited'
                   : 'pending';
-            const exceeded = exceedanceCounts[step.key] ?? 0;
             const isLast = index === REVIEW_STEPS.length - 1;
 
             return (
@@ -102,14 +99,6 @@ export function ReportReviewStepper({
                       )}
                     >
                       {STATE_LABEL[state]}
-                      {exceeded > 0 ? (
-                        <>
-                          {' · '}
-                          <span className="font-semibold text-red-500">
-                            {exceeded} vượt ngưỡng
-                          </span>
-                        </>
-                      ) : null}
                     </span>
                   </span>
                 </Link>

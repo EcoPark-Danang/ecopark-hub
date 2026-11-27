@@ -2,6 +2,7 @@ import type {
   ReportCycleType,
   ReportDetail,
   ReportPeriodStatus,
+  ReportReviewQueueItem,
   ReportStatus,
   ReportStepKey,
   ReportSummary,
@@ -44,3 +45,4 @@ export type ReportDetailResult = {
 };
 
 export type { ReportStatus, ReportStepKey, ReportSummary };
+export type { ReportReviewQueueItem };

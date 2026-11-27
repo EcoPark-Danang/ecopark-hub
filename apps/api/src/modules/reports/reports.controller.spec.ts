@@ -14,9 +14,11 @@ describe('ReportsController API Contract', () => {
   const mockSubmitReport = vi.fn();
   const mockReopenReport = vi.fn();
   const mockReviewReport = vi.fn();
+  const mockListReviewQueue = vi.fn();
   const mockListHistory = vi.fn();
   const mockReportsService = {
     getSetup: vi.fn(),
+    listReviewQueue: mockListReviewQueue,
     listHistory: mockListHistory,
     createOrResumeDraft: vi.fn(),
     saveStepDraft: mockSaveStepDraft,
@@ -32,6 +34,71 @@ describe('ReportsController API Contract', () => {
     ({
       status: vi.fn().mockReturnThis(),
     }) as unknown as Response;
+
+  describe('listReviewQueue', () => {
+    it('forwards the validated query, actor, and returns the paginated envelope', async () => {
+      mockListReviewQueue.mockResolvedValueOnce({
+        items: [
+          {
+            id: 12,
+            business: { id: 14, name: 'Công ty A' },
+            period: { id: 5, name: 'Quý IV/2026' },
+            createdBy: null,
+            submittedBy: { id: 62, fullName: 'Trần Minh Quân' },
+            submittedAt: '2026-11-08T16:40:00.000Z',
+            status: 'under_review',
+            version: 7,
+          },
+        ],
+        pagination: {
+          type: 'offset',
+          page: 2,
+          limit: 5,
+          total: 8,
+          totalPages: 2,
+        },
+      });
+
+      const result = await controller.listReviewQueue(
+        { user: { sub: 42, role: 'officer' } } as never,
+        {
+          page: 2,
+          limit: 5,
+          search: 'Công ty A',
+          businessId: 14,
+          submittedFrom: '2026-11-01T00:00:00.000Z',
+          submittedTo: '2026-11-30T23:59:59.999Z',
+        } as never,
+      );
+
+      expect(mockListReviewQueue).toHaveBeenCalledWith(
+        {
+          page: 2,
+          limit: 5,
+          search: 'Công ty A',
+          businessId: 14,
+          submittedFrom: '2026-11-01T00:00:00.000Z',
+          submittedTo: '2026-11-30T23:59:59.999Z',
+        },
+        { id: 42, role: 'officer' },
+      );
+      expect(isEnveloped(result)).toBe(true);
+      expect(result).toMatchObject({
+        data: { items: expect.any(Array) },
+        meta: { pagination: { page: 2, limit: 5, total: 8 } },
+      });
+    });
+
+    it('throws UNAUTHORIZED when the actor is missing', async () => {
+      await expect(
+        controller.listReviewQueue({ user: undefined } as never, {
+          page: 1,
+          limit: 20,
+        }),
+      ).rejects.toMatchObject({ code: 'UNAUTHORIZED', status: 401 });
+      expect(mockListReviewQueue).not.toHaveBeenCalled();
+    });
+  });
 
   describe('getSetup', () => {
     it('returns enveloped setup data for authenticated user', async () => {

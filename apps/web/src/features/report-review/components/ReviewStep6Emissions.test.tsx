@@ -32,8 +32,8 @@ describe('ReviewStep6Emissions', () => {
     const data: ReviewStep6EmissionsData = {
       ...sample,
       pollutants: [
-        { parameter: 'Bụi tổng (TSP)', concentration: 240, standard: 200 },
-        { parameter: 'SO₂', concentration: 120, standard: 500 },
+        { parameter: 'Bụi tổng (TSP)', concentration: 240 },
+        { parameter: 'SO₂', concentration: 120 },
       ],
     };
 

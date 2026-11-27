@@ -19,6 +19,7 @@ describe('ReviewStep5ByproductExchange', () => {
       screen.getByText('Công ty TNHH Cơ Khí Hoà Khánh'),
     ).toBeInTheDocument();
     expect(screen.getByText('Định kỳ hàng tuần')).toBeInTheDocument();
+    expect(screen.getByText('14.5 tấn')).toBeInTheDocument();
     expect(screen.getByText('Miễn phí')).toBeInTheDocument();
     expect(screen.getByText('5 danh mục thu nhận')).toBeInTheDocument();
     expect(
@@ -61,7 +62,6 @@ describe('ReviewStep5ByproductExchange', () => {
         {
           materialType: 'Pallet gỗ thải',
           purpose: null,
-          requirement: '5 tấn/tháng, độ ẩm < 20%',
         },
       ],
       barriers: {
@@ -76,9 +76,6 @@ describe('ReviewStep5ByproductExchange', () => {
 
     expect(screen.getByText('Chưa thực hiện')).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Tần suất' })).toBeNull();
-    expect(
-      screen.getByRole('columnheader', { name: 'Khối lượng & yêu cầu' }),
-    ).toBeInTheDocument();
     expect(
       screen.getByText('Khác: Chưa có kho trung chuyển'),
     ).toBeInTheDocument();

@@ -22,7 +22,7 @@ another report status through this endpoint.
 | --------------- | ---------------- | -------- | ----------------------------------------------------------------------- |
 | `page`          | integer          | No       | Page number, default `1`.                                               |
 | `limit`         | integer          | No       | Page size, default `20`, maximum `100`. Dashboard previews may use `5`. |
-| `search`        | string           | No       | Trimmed search text for report code, business name, or period name.     |
+| `search`        | string           | No       | Trimmed search text for report id, business name, or period name.       |
 | `businessId`    | positive integer | No       | Internal business filter.                                               |
 | `submittedFrom` | ISO datetime     | No       | Inclusive submitted-at lower bound.                                     |
 | `submittedTo`   | ISO datetime     | No       | Inclusive submitted-at upper bound.                                     |
@@ -37,7 +37,6 @@ Results are sorted by `submittedAt DESC, id DESC`.
     "items": [
       {
         "id": 12,
-        "reportCode": "BC-2026-Q4-0012",
         "business": {
           "id": 14,
           "name": "Công ty TNHH Bao bì Thuận Phát"

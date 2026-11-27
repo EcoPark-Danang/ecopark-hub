@@ -1,15 +1,26 @@
+import { Suspense } from 'react';
+
 import type { Metadata } from 'next';
 
-import { ModulePlaceholder } from '@/features/navigation';
+import {
+  BusinessReportHistoryPageContent,
+  BusinessReportHistoryPageSkeleton,
+} from '@/features/report-history';
 
 export const metadata: Metadata = { title: 'Lịch sử báo cáo' };
 
-export default function BusinessReportHistoryPage() {
+type BusinessReportHistoryPageProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export default function BusinessReportHistoryPage({
+  searchParams,
+}: BusinessReportHistoryPageProps) {
   return (
-    <ModulePlaceholder
-      description="Theo dõi lịch sử nộp và xử lý báo cáo môi trường của doanh nghiệp."
-      sectionLabel="Báo cáo"
-      title="Lịch sử báo cáo"
-    />
+    <Suspense fallback={<BusinessReportHistoryPageSkeleton />}>
+      {searchParams.then((resolvedSearchParams) => (
+        <BusinessReportHistoryPageContent searchParams={resolvedSearchParams} />
+      ))}
+    </Suspense>
   );
 }
