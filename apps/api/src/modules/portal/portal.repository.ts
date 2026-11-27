@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 
-import type { Prisma } from '@generated/prisma/client.js';
+import { AuditLogService } from '@infrastructure/audit/audit-log.service.js';
 import { PrismaService } from '@infrastructure/prisma/prisma.service.js';
 import {
   BUSINESS_CYCLE_CHANGED_ACTION,
@@ -11,7 +11,10 @@ import {
 
 @Injectable()
 export class PortalRepository {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(AuditLogService) private readonly audit: AuditLogService,
+  ) {}
 
   findBusinessPortal(userId: number) {
     return Promise.all([
@@ -116,26 +119,20 @@ export class PortalRepository {
           onboardedAt,
         },
       });
-      await transaction.auditLog.create({
-        data: {
-          actorId: userId,
-          action: 'business.onboarding_confirmed',
-          entityType: 'business',
-          entityId: businessId,
-          metadata: {
-            changedFields: Object.keys(input),
-          } as Prisma.InputJsonValue,
-        },
+      await this.audit.recordInTransaction(transaction, {
+        actorId: userId,
+        action: 'business.onboarding_confirmed',
+        entityType: 'business',
+        entityId: businessId,
+        metadata: { changedFields: Object.keys(input) },
       });
       if (cycleChange) {
-        await transaction.auditLog.create({
-          data: {
-            actorId: userId,
-            action: BUSINESS_CYCLE_CHANGED_ACTION,
-            entityType: 'business',
-            entityId: businessId,
-            metadata: cycleChange as Prisma.InputJsonValue,
-          },
+        await this.audit.recordInTransaction(transaction, {
+          actorId: userId,
+          action: BUSINESS_CYCLE_CHANGED_ACTION,
+          entityType: 'business',
+          entityId: businessId,
+          metadata: cycleChange,
         });
       }
       const reportCycleLockedYear = await findCycleLockedYear(
