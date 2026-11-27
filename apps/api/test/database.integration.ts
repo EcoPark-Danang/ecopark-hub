@@ -663,9 +663,9 @@ describe('API database readiness and seed', () => {
       release();
       await holder;
       // The lock check runs after the wait, so it sees the committed report.
-      await expect(change).rejects.toMatchObject({
-        code: 'CYCLE_LOCKED_FOR_YEAR',
-        details: { year: 2091, changeAllowedFrom: '2092-01-01' },
+      await expect(change).resolves.toEqual({
+        status: 'cycle_locked',
+        year: 2091,
       });
       await expect(
         database.business.findUnique({ where: { id: business.id } }),
@@ -1316,6 +1316,14 @@ describe('API database readiness and seed', () => {
       return new ReportPeriodsService(repository, new ReportPeriodsMapper());
     }
 
+    /** The period of a write that must have succeeded. */
+    function savedPeriod(outcome: { status: string; period?: { id: number } }) {
+      if (outcome.status !== 'saved' || !outcome.period) {
+        throw new Error(`expected a saved period, got ${outcome.status}`);
+      }
+      return outcome.period;
+    }
+
     function quarterlyInput(
       name: string,
       cycleTypeId: number,
@@ -1402,7 +1410,7 @@ describe('API database readiness and seed', () => {
       );
 
       try {
-        const results = await Promise.allSettled([
+        const results = await Promise.all([
           repository.createWithAudit(
             quarterlyInput(
               'Race A 2097',
@@ -1423,15 +1431,10 @@ describe('API database readiness and seed', () => {
           ),
         ]);
 
-        const fulfilled = results.filter(
-          (result) => result.status === 'fulfilled',
-        );
-        const rejected = results.filter(
-          (result) => result.status === 'rejected',
-        );
-        expect(fulfilled).toHaveLength(1);
-        expect(rejected).toHaveLength(1);
-        expect(rejected[0]?.reason).toMatchObject({ code: 'PERIOD_OVERLAP' });
+        expect(results.map((result) => result.status).sort()).toEqual([
+          'overlap',
+          'saved',
+        ]);
         // The loser hit the serialization failure and retried its read once.
         expect(periodReads).toBe(3);
 
@@ -1570,7 +1573,7 @@ describe('API database readiness and seed', () => {
         ).toMatchObject({
           outcome: 'skip_existing',
           skipReason: 'start_date',
-          conflictWithId: single.id,
+          conflictWithId: savedPeriod(single).id,
         });
         // The first attempt lost the race and the retry re-read the year.
         expect(periodReads).toBe(2);
@@ -1751,16 +1754,15 @@ describe('API database readiness and seed', () => {
         });
         const repository = app.get(ReportPeriodsRepository);
 
-        const results = await Promise.allSettled([
+        const results = await Promise.all([
           repository.archiveWithAudit(period.id, 1, 'first'),
           repository.archiveWithAudit(period.id, 1, 'second'),
         ]);
 
-        expect(
-          results.filter((result) => result.status === 'fulfilled'),
-        ).toHaveLength(1);
-        const rejected = results.find((result) => result.status === 'rejected');
-        expect(rejected?.reason).toMatchObject({ code: 'PERIOD_ARCHIVED' });
+        expect(results.map((result) => result.status).sort()).toEqual([
+          'archived',
+          'saved',
+        ]);
         await expect(
           database.auditLog.count({
             where: {
@@ -1772,7 +1774,7 @@ describe('API database readiness and seed', () => {
         ).resolves.toBe(1);
         await expect(
           repository.archiveWithAudit(period.id + 1_000_000, 1),
-        ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+        ).resolves.toEqual({ status: 'not_found' });
       } finally {
         await removePeriodsInYears([2093]);
       }
@@ -1833,10 +1835,7 @@ describe('API database readiness and seed', () => {
 
         await expect(
           app.get(ReportPeriodsRepository).deleteWithAudit(period.id, 1),
-        ).rejects.toMatchObject({
-          code: 'PERIOD_IN_USE',
-          details: { reportCount: 1 },
-        });
+        ).resolves.toEqual({ status: 'in_use', reportCount: 1 });
         await expect(
           database.reportPeriod.count({ where: { id: period.id } }),
         ).resolves.toBe(1);
@@ -1862,16 +1861,18 @@ describe('API database readiness and seed', () => {
 
       try {
         const repository = app.get(ReportPeriodsRepository);
-        const existing = await repository.createWithAudit(
-          {
-            name,
-            cycleTypeId: supplementary,
-            isSupplementary: true,
-            startDate: day('2089-03-01'),
-            endDate: day('2089-03-31'),
-            submissionDeadline: endOfDay('2089-03-31'),
-          },
-          1,
+        const existing = savedPeriod(
+          await repository.createWithAudit(
+            {
+              name,
+              cycleTypeId: supplementary,
+              isSupplementary: true,
+              startDate: day('2089-03-01'),
+              endDate: day('2089-03-31'),
+              submissionDeadline: endOfDay('2089-03-31'),
+            },
+            1,
+          ),
         );
         const probe = (candidateName: string) =>
           repository.findConflicts(database, {

@@ -85,12 +85,14 @@ export class PortalRepository {
         where: { id: businessId },
         select: { reportCycleTypeId: true },
       });
-      const cycleChange = await resolveCycleChange(transaction, {
+      const resolved = await resolveCycleChange(transaction, {
         businessId,
         current: existing.reportCycleTypeId,
         next: input.reportCycleTypeId,
         now: onboardedAt,
       });
+      if (resolved.status !== 'resolved') return resolved;
+      const cycleChange = resolved.change;
       const business = await transaction.business.update({
         where: { id: businessId },
         data: {
@@ -140,7 +142,10 @@ export class PortalRepository {
         businessId,
         onboardedAt,
       );
-      return { ...business, onboardedAt, reportCycleLockedYear };
+      return {
+        status: 'confirmed' as const,
+        business: { ...business, onboardedAt, reportCycleLockedYear },
+      };
     });
   }
 }

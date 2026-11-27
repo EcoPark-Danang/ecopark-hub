@@ -1,7 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import {
-  ERROR_CATALOG,
   type GenerateReportPeriodsRequest,
   type RecurringReportCycleType,
   type ReportCycleType,
@@ -15,8 +14,6 @@ import {
 import { Prisma, type ReportCycleCode } from '@generated/prisma/client.js';
 import { AuditLogService } from '@infrastructure/audit/audit-log.service.js';
 import { PrismaService } from '@infrastructure/prisma/prisma.service.js';
-import { AppError } from '@shared/errors/app-error.js';
-import { ErrorCode } from '@shared/errors/error-code.js';
 import {
   isSerializationConflict,
   isUniqueViolationOn,
@@ -160,6 +157,7 @@ export type CreateReportPeriodData = {
 type PeriodSnapshot = Record<string, string | null>;
 
 export type PeriodUpdatePlan = {
+  status: 'planned';
   data: Prisma.ReportPeriodUpdateInput;
   before: PeriodSnapshot;
   after: PeriodSnapshot;
@@ -228,40 +226,30 @@ export function classifyPeriodConflict(
   return null;
 }
 
-function validationError(path: string, message: string): AppError {
-  return new AppError({
-    code: ErrorCode.VALIDATION_ERROR,
-    message: ERROR_CATALOG.VALIDATION_ERROR.message,
-    status: 400,
-    details: { issues: [{ path, message }] },
-  });
+/**
+ * Why a period write was refused. The repository returns these as domain
+ * outcomes, before any write in the transaction; the service maps them to HTTP
+ * errors (contract 4).
+ */
+export type PeriodFailure =
+  | { status: 'not_found' }
+  | { status: 'archived' }
+  | { status: 'not_archived' }
+  | { status: 'in_use'; reportCount: number | null }
+  | { status: 'overlap'; conflicts: PeriodConflict[] }
+  | {
+      status: 'invalid_schedule';
+      path: 'endDate' | 'submissionDeadlineDate';
+      message: string;
+    };
+
+type OverlapFailure = Extract<PeriodFailure, { status: 'overlap' }>;
+
+function overlap(conflicts: PeriodConflict[]): OverlapFailure {
+  return { status: 'overlap', conflicts };
 }
 
-function overlapError(conflicts: PeriodConflict[]): AppError {
-  return new AppError({
-    code: ErrorCode.PERIOD_OVERLAP,
-    message: ERROR_CATALOG.PERIOD_OVERLAP.message,
-    status: 409,
-    details: { conflicts },
-  });
-}
-
-function notFoundError(): AppError {
-  return new AppError({
-    code: ErrorCode.NOT_FOUND,
-    message: 'Report period not found.',
-    status: 404,
-  });
-}
-
-function inUseError(reportCount: number): AppError {
-  return new AppError({
-    code: ErrorCode.PERIOD_IN_USE,
-    message: ERROR_CATALOG.PERIOD_IN_USE.message,
-    status: 409,
-    details: { reportCount },
-  });
-}
+export type PeriodSaved = { status: 'saved'; period: ReportPeriodRecord };
 
 function snapshotOf(fields: {
   name: string;
@@ -288,7 +276,9 @@ export function planPeriodUpdate(
     'name' | 'startDate' | 'endDate' | 'submissionDeadline' | '_count'
   >,
   patch: UpdateReportPeriodRequest,
-): PeriodUpdatePlan {
+):
+  | PeriodUpdatePlan
+  | Extract<PeriodFailure, { status: 'in_use' | 'invalid_schedule' }> {
   const name = patch.name?.trim() ?? current.name;
   const startDate =
     patch.startDate === undefined
@@ -301,11 +291,7 @@ export function planPeriodUpdate(
     endChanged || startDate.getTime() !== current.startDate.getTime();
 
   if (datesChanged && current._count.reports > 0) {
-    throw new AppError({
-      code: ErrorCode.PERIOD_IN_USE,
-      message: ERROR_CATALOG.PERIOD_IN_USE.message,
-      status: 409,
-    });
+    return { status: 'in_use', reportCount: null };
   }
 
   const followsDefault =
@@ -320,16 +306,21 @@ export function planPeriodUpdate(
   }
 
   if (endDate < startDate) {
-    throw validationError('endDate', 'endDate must not be before startDate');
+    return {
+      status: 'invalid_schedule',
+      path: 'endDate',
+      message: 'endDate must not be before startDate',
+    };
   }
   if (
     submissionDeadline !== null &&
     reportCalendarDate(submissionDeadline) < endDate
   ) {
-    throw validationError(
-      'submissionDeadlineDate',
-      'submissionDeadlineDate must not be before endDate',
-    );
+    return {
+      status: 'invalid_schedule',
+      path: 'submissionDeadlineDate',
+      message: 'submissionDeadlineDate must not be before endDate',
+    };
   }
 
   const before = snapshotOf(current);
@@ -341,6 +332,7 @@ export function planPeriodUpdate(
     Object.fromEntries(changed.map((key) => [key, snapshot[key] ?? null]));
 
   return {
+    status: 'planned',
     data: {
       ...(changed.includes('name') ? { name } : {}),
       ...(changed.includes('startDate') ? { startDate } : {}),
@@ -461,9 +453,17 @@ function isPeriodRace(error: unknown): boolean {
 type SerializableOptions = {
   /** Whether a race (P2034 or the start-date P2002) may be retried once. */
   retry: (error: unknown) => boolean;
-  /** Conflicts reported with PERIOD_OVERLAP when the race is final. */
+  /** Conflicts returned with the overlap outcome when the race is final. */
   conflicts: () => Promise<PeriodConflict[]>;
 };
+
+export type GenerateOutcome =
+  | {
+      status: 'generated';
+      created: ReportPeriodRecord[];
+      planned: PlannedOutcome[];
+    }
+  | OverlapFailure;
 
 @Injectable()
 export class ReportPeriodsRepository {
@@ -560,7 +560,7 @@ export class ReportPeriodsRepository {
   createWithAudit(
     data: CreateReportPeriodData,
     actorId: number,
-  ): Promise<ReportPeriodRecord> {
+  ): Promise<PeriodSaved | OverlapFailure> {
     const conflictInput: PeriodConflictInput = {
       cycleTypeId: data.cycleTypeId,
       isSupplementary: data.isSupplementary,
@@ -571,7 +571,7 @@ export class ReportPeriodsRepository {
     return this.runSerializable(
       async (tx) => {
         const conflicts = await this.findConflicts(tx, conflictInput);
-        if (conflicts.length > 0) throw overlapError(conflicts);
+        if (conflicts.length > 0) return overlap(conflicts);
         const period = await tx.reportPeriod.create({
           data: {
             name: data.name,
@@ -592,7 +592,7 @@ export class ReportPeriodsRepository {
             cycleType: toPublicCycleCode(period.cycleType.code),
           },
         });
-        return period;
+        return { status: 'saved', period };
       },
       {
         retry: isSerializationConflict,
@@ -605,7 +605,7 @@ export class ReportPeriodsRepository {
     id: number,
     patch: UpdateReportPeriodRequest,
     actorId: number,
-  ): Promise<ReportPeriodRecord> {
+  ): Promise<PeriodSaved | PeriodFailure> {
     let conflictInput: PeriodConflictInput | undefined;
     return this.runSerializable(
       async (tx) => {
@@ -613,17 +613,14 @@ export class ReportPeriodsRepository {
           where: { id },
           include: REPORT_PERIOD_INCLUDE,
         });
-        if (!current) throw notFoundError();
-        if (current.archivedAt !== null) {
-          throw new AppError({
-            code: ErrorCode.PERIOD_ARCHIVED,
-            message: ERROR_CATALOG.PERIOD_ARCHIVED.message,
-            status: 409,
-          });
-        }
+        if (!current) return { status: 'not_found' };
+        if (current.archivedAt !== null) return { status: 'archived' };
         const plan = planPeriodUpdate(current, patch);
+        if (plan.status !== 'planned') return plan;
         // A PATCH that restates the stored values is a no-op: no write, no audit.
-        if (Object.keys(plan.after).length === 0) return current;
+        if (Object.keys(plan.after).length === 0) {
+          return { status: 'saved', period: current };
+        }
         if (plan.checkConflicts) {
           conflictInput = {
             ...plan.conflictInput,
@@ -632,7 +629,7 @@ export class ReportPeriodsRepository {
             excludeId: id,
           };
           const conflicts = await this.findConflicts(tx, conflictInput);
-          if (conflicts.length > 0) throw overlapError(conflicts);
+          if (conflicts.length > 0) return overlap(conflicts);
         }
         const period = await tx.reportPeriod.update({
           where: { id },
@@ -646,7 +643,7 @@ export class ReportPeriodsRepository {
           entityId: id,
           metadata: { before: plan.before, after: plan.after },
         });
-        return period;
+        return { status: 'saved', period };
       },
       {
         retry: isSerializationConflict,
@@ -665,7 +662,9 @@ export class ReportPeriodsRepository {
     id: number,
     actorId: number,
     reason?: string,
-  ): Promise<ReportPeriodRecord> {
+  ): Promise<
+    PeriodSaved | Extract<PeriodFailure, { status: 'not_found' | 'archived' }>
+  > {
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.reportPeriod.updateMany({
         where: { id, archivedAt: null },
@@ -676,12 +675,7 @@ export class ReportPeriodsRepository {
           where: { id },
           select: { id: true },
         });
-        if (!existing) throw notFoundError();
-        throw new AppError({
-          code: ErrorCode.PERIOD_ARCHIVED,
-          message: ERROR_CATALOG.PERIOD_ARCHIVED.message,
-          status: 409,
-        });
+        return existing ? { status: 'archived' } : { status: 'not_found' };
       }
       await this.audit.recordInTransaction(tx, {
         actorId,
@@ -690,12 +684,12 @@ export class ReportPeriodsRepository {
         entityId: id,
         metadata: { reason: reason ?? null },
       });
-      const period = await tx.reportPeriod.findUnique({
+      // The row was just updated in this transaction, so it still exists.
+      const period = await tx.reportPeriod.findUniqueOrThrow({
         where: { id },
         include: REPORT_PERIOD_INCLUDE,
       });
-      if (!period) throw notFoundError();
-      return period;
+      return { status: 'saved', period };
     });
   }
 
@@ -703,7 +697,10 @@ export class ReportPeriodsRepository {
    * Re-checks the integrity rules as if the period were created now with its
    * current values (contract 2.5); any conflict leaves it archived.
    */
-  unarchiveWithAudit(id: number, actorId: number): Promise<ReportPeriodRecord> {
+  unarchiveWithAudit(
+    id: number,
+    actorId: number,
+  ): Promise<PeriodSaved | PeriodFailure> {
     let conflictInput: PeriodConflictInput | undefined;
     return this.runSerializable(
       async (tx) => {
@@ -711,14 +708,8 @@ export class ReportPeriodsRepository {
           where: { id },
           include: REPORT_PERIOD_INCLUDE,
         });
-        if (!current) throw notFoundError();
-        if (current.archivedAt === null) {
-          throw new AppError({
-            code: ErrorCode.PERIOD_STATUS_INVALID,
-            message: ERROR_CATALOG.PERIOD_STATUS_INVALID.message,
-            status: 409,
-          });
-        }
+        if (!current) return { status: 'not_found' };
+        if (current.archivedAt === null) return { status: 'not_archived' };
         conflictInput = {
           cycleTypeId: current.cycleTypeId,
           isSupplementary: current.cycleType.code === 'supplementary',
@@ -728,7 +719,7 @@ export class ReportPeriodsRepository {
           excludeId: id,
         };
         const conflicts = await this.findConflicts(tx, conflictInput);
-        if (conflicts.length > 0) throw overlapError(conflicts);
+        if (conflicts.length > 0) return overlap(conflicts);
         const period = await tx.reportPeriod.update({
           where: { id },
           data: { archivedAt: null, archivedBy: { disconnect: true } },
@@ -741,7 +732,7 @@ export class ReportPeriodsRepository {
           entityId: id,
           metadata: {},
         });
-        return period;
+        return { status: 'saved', period };
       },
       {
         retry: isSerializationConflict,
@@ -753,21 +744,30 @@ export class ReportPeriodsRepository {
 
   /**
    * Hard-deletes a period without reports. A report inserted after the count
-   * makes the period delete fail its foreign key (P2003), which is reported
-   * as PERIOD_IN_USE too; only that call is mapped, so a foreign key failure
-   * from the audit insert surfaces unchanged.
+   * makes the period delete fail its foreign key (P2003), which is returned
+   * as `in_use` too; only that call is mapped, so a foreign key failure from
+   * the audit insert surfaces unchanged.
    */
-  async deleteWithAudit(id: number, actorId: number): Promise<void> {
+  async deleteWithAudit(
+    id: number,
+    actorId: number,
+  ): Promise<
+    | { status: 'deleted' }
+    | Extract<PeriodFailure, { status: 'not_found' | 'in_use' }>
+  > {
     let reportInsertedConcurrently = false;
     try {
-      await this.prisma.$transaction(async (tx) => {
+      return await this.prisma.$transaction(async (tx) => {
         const current = await tx.reportPeriod.findUnique({
           where: { id },
           include: REPORT_PERIOD_INCLUDE,
         });
-        if (!current) throw notFoundError();
+        if (!current) return { status: 'not_found' as const };
         if (current._count.reports > 0) {
-          throw inUseError(current._count.reports);
+          return {
+            status: 'in_use' as const,
+            reportCount: current._count.reports,
+          };
         }
         try {
           await tx.reportPeriod.delete({ where: { id } });
@@ -787,11 +787,15 @@ export class ReportPeriodsRepository {
             cycleType: toPublicCycleCode(current.cycleType.code),
           },
         });
+        return { status: 'deleted' as const };
       });
     } catch (error) {
       if (reportInsertedConcurrently) {
         const latest = await this.findById(id);
-        throw inUseError(Math.max(latest?._count.reports ?? 0, 1));
+        return {
+          status: 'in_use',
+          reportCount: Math.max(latest?._count.reports ?? 0, 1),
+        };
       }
       throw error;
     }
@@ -806,33 +810,41 @@ export class ReportPeriodsRepository {
     input: GenerateReportPeriodsRequest,
     planned: PlannedPeriod[],
     actorId: number,
-  ): Promise<{ created: ReportPeriodRecord[]; planned: PlannedOutcome[] }> {
+  ): Promise<GenerateOutcome> {
     const lookup = {
       year: input.year,
       cycleTypeIds: [...new Set(planned.map((period) => period.cycleTypeId))],
       names: planned.map((period) => period.name),
     };
-    const classify = async (client: Prisma.TransactionClient) => {
+    const classify = async (
+      client: Prisma.TransactionClient,
+    ): Promise<PlannedOutcome[] | OverlapFailure> => {
       const existing = await this.findGenerateConflicts(client, lookup);
       const outcomes = classifyPlanned(planned, existing);
       const conflicts = plannedConflicts(outcomes, existing);
       if (!input.skipExisting && conflicts.length > 0) {
-        throw overlapError(conflicts);
+        return overlap(conflicts);
       }
       return outcomes;
     };
 
     if (input.dryRun) {
-      return { created: [], planned: await classify(this.prisma) };
+      const outcomes = await classify(this.prisma);
+      return Array.isArray(outcomes)
+        ? { status: 'generated', created: [], planned: outcomes }
+        : outcomes;
     }
 
     return this.runSerializable(
-      async (tx) => {
+      async (tx): Promise<GenerateOutcome> => {
         const outcomes = await classify(tx);
+        if (!Array.isArray(outcomes)) return outcomes;
         const toCreate = outcomes.filter(
           (outcome) => outcome.outcome === 'create',
         );
-        if (toCreate.length === 0) return { created: [], planned: outcomes };
+        if (toCreate.length === 0) {
+          return { status: 'generated', created: [], planned: outcomes };
+        }
         const rows = await tx.reportPeriod.createManyAndReturn({
           data: toCreate.map((period) => ({
             name: period.name,
@@ -862,7 +874,7 @@ export class ReportPeriodsRepository {
             },
           })),
         );
-        return { created, planned: outcomes };
+        return { status: 'generated', created, planned: outcomes };
       },
       {
         // The retry re-runs the conflict query and skips the new period.
@@ -882,13 +894,13 @@ export class ReportPeriodsRepository {
    * Runs a period write under SERIALIZABLE isolation (contract 7). A
    * serialization failure or a (cycle_type_id, start_date) unique violation
    * means a concurrent write took the slot: it is retried once when
-   * `options.retry` allows, otherwise reported as PERIOD_OVERLAP with the
+   * `options.retry` allows, otherwise returned as an overlap outcome with the
    * conflicts visible now. Any other error is rethrown.
    */
   private async runSerializable<T>(
     run: (tx: Prisma.TransactionClient) => Promise<T>,
     options: SerializableOptions,
-  ): Promise<T> {
+  ): Promise<T | OverlapFailure> {
     for (let attempt = 0; ; attempt += 1) {
       try {
         return await this.prisma.$transaction(run, {
@@ -897,7 +909,7 @@ export class ReportPeriodsRepository {
       } catch (error) {
         if (!isPeriodRace(error)) throw error;
         if (attempt === 0 && options.retry(error)) continue;
-        throw overlapError(await options.conflicts());
+        return overlap(await options.conflicts());
       }
     }
   }

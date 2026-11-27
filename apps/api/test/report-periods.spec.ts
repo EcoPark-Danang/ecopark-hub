@@ -63,6 +63,10 @@ const prisma = {
   reportPeriod: {
     findMany: vi.fn(),
     findUnique: vi.fn(),
+    // Archive re-reads the row it just updated with findUniqueOrThrow.
+    findUniqueOrThrow: vi.fn((args: unknown) =>
+      prisma.reportPeriod.findUnique(args),
+    ),
     count: vi.fn(),
     create: vi.fn(),
     createManyAndReturn: vi.fn(),

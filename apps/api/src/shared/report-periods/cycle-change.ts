@@ -1,8 +1,6 @@
-import { ERROR_CATALOG, type ReportCycleType } from '@ecopark-hub/api-contract';
+import type { ReportCycleType } from '@ecopark-hub/api-contract';
 
 import type { Prisma } from '@generated/prisma/client.js';
-import { AppError } from '@shared/errors/app-error.js';
-import { ErrorCode } from '@shared/errors/error-code.js';
 
 import { findReportedCyclesByYear, lockedYear } from './cycle-lock.js';
 import { parseIsoDate, toPublicCycleCode, vnYear } from './period-rules.js';
@@ -20,7 +18,15 @@ export type CycleChange = {
   to: ReportCycleType | null;
 };
 
-const CYCLE_PATH = 'reportCycleTypeId';
+/**
+ * Why a requested cycle was refused. Repositories return it as a domain
+ * outcome; services map it to an HTTP error (see cycle-change-errors.ts).
+ */
+export type CycleRejection =
+  { status: 'supplementary_cycle' } | { status: 'cycle_locked'; year: number };
+
+export type CycleChangeOutcome =
+  { status: 'resolved'; change: CycleChange | null } | CycleRejection;
 
 /**
  * Locks the business row until the transaction ends. Cycle changes and draft
@@ -34,31 +40,6 @@ export async function lockBusinessRow(
   await tx.$queryRaw`SELECT id FROM businesses WHERE id = ${businessId} FOR UPDATE`;
 }
 
-function supplementaryCycleError(): AppError {
-  return new AppError({
-    code: ErrorCode.VALIDATION_ERROR,
-    message: ERROR_CATALOG.VALIDATION_ERROR.message,
-    status: 400,
-    details: {
-      issues: [
-        {
-          path: CYCLE_PATH,
-          message: 'A business cannot use the supplementary cycle',
-        },
-      ],
-    },
-  });
-}
-
-function cycleLockedError(year: number): AppError {
-  return new AppError({
-    code: ErrorCode.CYCLE_LOCKED_FOR_YEAR,
-    message: ERROR_CATALOG.CYCLE_LOCKED_FOR_YEAR.message,
-    status: 409,
-    details: { year, changeAllowedFrom: `${year + 1}-01-01` },
-  });
-}
-
 function findCycleType(db: CycleChangeClient, id: number) {
   return db.reportCycleType.findUnique({
     where: { id },
@@ -67,22 +48,24 @@ function findCycleType(db: CycleChangeClient, id: number) {
 }
 
 /**
- * Rejects `supplementary` as a business cycle (contract 2.3). An unknown id
- * passes through so the write keeps its existing foreign-key behaviour.
+ * False for `supplementary`, which a business cannot use (contract 2.3). An
+ * unknown id is assignable so the write keeps its existing foreign-key
+ * behaviour.
  */
-export async function assertAssignableCycleType(
+export async function isAssignableCycleType(
   db: CycleChangeClient,
   cycleTypeId: number | null | undefined,
-): Promise<void> {
-  if (cycleTypeId === null || cycleTypeId === undefined) return;
+): Promise<boolean> {
+  if (cycleTypeId === null || cycleTypeId === undefined) return true;
   const cycleType = await findCycleType(db, cycleTypeId);
-  if (cycleType?.code === 'supplementary') throw supplementaryCycleError();
+  return cycleType?.code !== 'supplementary';
 }
 
 /**
  * Validates a requested cycle and applies the per-year lock (contract 2.7).
- * Returns the change to audit, or null when the stored cycle stays the same.
- * Run it in the transaction that writes the cycle.
+ * Resolves to the change to audit, or null when the stored cycle stays the
+ * same; a refused cycle comes back as a `CycleRejection`. Run it in the
+ * transaction that writes the cycle, before any write.
  */
 export async function resolveCycleChange(
   db: CycleChangeClient,
@@ -92,15 +75,17 @@ export async function resolveCycleChange(
     next: number | null;
     now: Date;
   },
-): Promise<CycleChange | null> {
-  await assertAssignableCycleType(db, input.next);
-  if (input.next === input.current) return null;
+): Promise<CycleChangeOutcome> {
+  if (!(await isAssignableCycleType(db, input.next))) {
+    return { status: 'supplementary_cycle' };
+  }
+  if (input.next === input.current) return { status: 'resolved', change: null };
 
   const year = lockedYear(
     await findReportedCyclesByYear(db, input.businessId),
     input.now,
   );
-  if (year !== null) throw cycleLockedError(year);
+  if (year !== null) return { status: 'cycle_locked', year };
 
   const [from, to] = await Promise.all(
     [input.current, input.next].map((id) =>
@@ -108,8 +93,11 @@ export async function resolveCycleChange(
     ),
   );
   return {
-    from: from ? toPublicCycleCode(from.code) : null,
-    to: to ? toPublicCycleCode(to.code) : null,
+    status: 'resolved',
+    change: {
+      from: from ? toPublicCycleCode(from.code) : null,
+      to: to ? toPublicCycleCode(to.code) : null,
+    },
   };
 }
 

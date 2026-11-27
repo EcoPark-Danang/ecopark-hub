@@ -28,6 +28,7 @@ import {
 
 import { ReportPeriodsMapper } from './report-periods.mapper.js';
 import {
+  type PeriodFailure,
   type PlannedPeriod,
   ReportPeriodsRepository,
 } from './report-periods.repository.js';
@@ -39,6 +40,66 @@ function unknownCycleTypeError(path: string): AppError {
     status: 400,
     details: { issues: [{ path, message: 'Unknown cycle type' }] },
   });
+}
+
+function notFoundError(): AppError {
+  return new AppError({
+    code: ErrorCode.NOT_FOUND,
+    message: 'Report period not found.',
+    status: 404,
+  });
+}
+
+/** Maps a repository outcome to the HTTP error of contract 4. */
+function periodFailureError(failure: PeriodFailure): AppError {
+  switch (failure.status) {
+    case 'not_found':
+      return notFoundError();
+    case 'archived':
+      return new AppError({
+        code: ErrorCode.PERIOD_ARCHIVED,
+        message: ERROR_CATALOG.PERIOD_ARCHIVED.message,
+        status: 409,
+      });
+    case 'not_archived':
+      return new AppError({
+        code: ErrorCode.PERIOD_STATUS_INVALID,
+        message: ERROR_CATALOG.PERIOD_STATUS_INVALID.message,
+        status: 409,
+      });
+    case 'in_use':
+      return new AppError({
+        code: ErrorCode.PERIOD_IN_USE,
+        message: ERROR_CATALOG.PERIOD_IN_USE.message,
+        status: 409,
+        ...(failure.reportCount === null
+          ? {}
+          : { details: { reportCount: failure.reportCount } }),
+      });
+    case 'overlap':
+      return new AppError({
+        code: ErrorCode.PERIOD_OVERLAP,
+        message: ERROR_CATALOG.PERIOD_OVERLAP.message,
+        status: 409,
+        details: { conflicts: failure.conflicts },
+      });
+    case 'invalid_schedule':
+      return new AppError({
+        code: ErrorCode.VALIDATION_ERROR,
+        message: ERROR_CATALOG.VALIDATION_ERROR.message,
+        status: 400,
+        details: { issues: [{ path: failure.path, message: failure.message }] },
+      });
+  }
+}
+
+/** Returns the successful outcome, throwing the mapped error otherwise. */
+function unwrap<T extends { status: string }>(
+  outcome: T | PeriodFailure,
+  success: T['status'],
+): T {
+  if (outcome.status === success) return outcome as T;
+  throw periodFailureError(outcome as PeriodFailure);
 }
 
 export type ReportPeriodActor = { id: number; role: UserRole };
@@ -76,13 +137,7 @@ export class ReportPeriodsService {
 
   async get(id: number, actorRole: UserRole): Promise<ReportPeriod> {
     const record = await this.repository.findById(id);
-    if (!record) {
-      throw new AppError({
-        code: ErrorCode.NOT_FOUND,
-        message: 'Report period not found.',
-        status: 404,
-      });
-    }
+    if (!record) throw notFoundError();
     return this.mapper.toPeriod(record, new Date(Date.now()), actorRole);
   }
 
@@ -94,7 +149,7 @@ export class ReportPeriodsService {
       toDbCycleCode(input.cycleType),
     );
     if (!cycleType) throw unknownCycleTypeError('cycleType');
-    const record = await this.repository.createWithAudit(
+    const outcome = await this.repository.createWithAudit(
       {
         name: input.name.trim(),
         cycleTypeId: cycleType.id,
@@ -107,7 +162,8 @@ export class ReportPeriodsService {
       },
       actor.id,
     );
-    return this.mapper.toPeriod(record, new Date(Date.now()), actor.role);
+    const { period } = unwrap(outcome, 'saved');
+    return this.mapper.toPeriod(period, new Date(Date.now()), actor.role);
   }
 
   /**
@@ -139,10 +195,9 @@ export class ReportPeriodsService {
         };
       },
     );
-    const result = await this.repository.generateWithAudit(
-      input,
-      planned,
-      actor.id,
+    const result = unwrap(
+      await this.repository.generateWithAudit(input, planned, actor.id),
+      'generated',
     );
     const now = new Date(Date.now());
     return {
@@ -161,8 +216,11 @@ export class ReportPeriodsService {
     input: UpdateReportPeriodRequest,
     actor: ReportPeriodActor,
   ): Promise<ReportPeriod> {
-    const record = await this.repository.updateWithAudit(id, input, actor.id);
-    return this.mapper.toPeriod(record, new Date(Date.now()), actor.role);
+    const { period } = unwrap(
+      await this.repository.updateWithAudit(id, input, actor.id),
+      'saved',
+    );
+    return this.mapper.toPeriod(period, new Date(Date.now()), actor.role);
   }
 
   async archive(
@@ -170,20 +228,22 @@ export class ReportPeriodsService {
     input: ArchiveReportPeriodRequest,
     actor: ReportPeriodActor,
   ): Promise<ReportPeriod> {
-    const record = await this.repository.archiveWithAudit(
-      id,
-      actor.id,
-      input.reason,
+    const { period } = unwrap(
+      await this.repository.archiveWithAudit(id, actor.id, input.reason),
+      'saved',
     );
-    return this.mapper.toPeriod(record, new Date(Date.now()), actor.role);
+    return this.mapper.toPeriod(period, new Date(Date.now()), actor.role);
   }
 
   async unarchive(id: number, actor: ReportPeriodActor): Promise<ReportPeriod> {
-    const record = await this.repository.unarchiveWithAudit(id, actor.id);
-    return this.mapper.toPeriod(record, new Date(Date.now()), actor.role);
+    const { period } = unwrap(
+      await this.repository.unarchiveWithAudit(id, actor.id),
+      'saved',
+    );
+    return this.mapper.toPeriod(period, new Date(Date.now()), actor.role);
   }
 
-  delete(id: number, actor: ReportPeriodActor): Promise<void> {
-    return this.repository.deleteWithAudit(id, actor.id);
+  async delete(id: number, actor: ReportPeriodActor): Promise<void> {
+    unwrap(await this.repository.deleteWithAudit(id, actor.id), 'deleted');
   }
 }

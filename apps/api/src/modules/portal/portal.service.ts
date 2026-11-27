@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import { AppError } from '@shared/errors/app-error.js';
 import { ErrorCode } from '@shared/errors/error-code.js';
+import { cycleRejectionError } from '@shared/report-periods/cycle-change-errors.js';
 
 import { PortalMapper } from './portal.mapper.js';
 import { PortalRepository } from './portal.repository.js';
@@ -64,12 +65,14 @@ export class PortalService {
     const businessId = account.businessId;
     // Also the clock for the cycle lock, so both use the same instant.
     const onboardedAt = new Date(Date.now());
-    const business = await this.repository.confirmOnboarding(
+    const outcome = await this.repository.confirmOnboarding(
       userId,
       businessId,
       input,
       onboardedAt,
     );
+    if (outcome.status !== 'confirmed') throw cycleRejectionError(outcome);
+    const { business } = outcome;
     const reportCycleTypes = await this.repository.listReportCycleTypes();
 
     return { ...business, reportCycleTypes };

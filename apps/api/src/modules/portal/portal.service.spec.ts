@@ -374,8 +374,8 @@ describe('PortalService', () => {
       reportCycleType: { id: 2, name: 'Hàng quý' },
     };
     const confirmOnboarding = vi.fn().mockResolvedValue({
-      ...updatedBusiness,
-      onboardedAt: new Date(),
+      status: 'confirmed',
+      business: { ...updatedBusiness, onboardedAt: new Date() },
     });
     const listReportCycleTypes = vi.fn().mockResolvedValue([
       { id: 1, name: 'Hàng tháng' },
