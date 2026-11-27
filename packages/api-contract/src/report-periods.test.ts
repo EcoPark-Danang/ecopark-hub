@@ -3,6 +3,7 @@ import {
   buildAnnualReportPeriods,
   createReportPeriodRequestSchema,
   generateReportPeriodsRequestSchema,
+  reportCycleTypeOptionSchema,
   reportPeriodListQuerySchema,
   updateReportPeriodRequestSchema,
 } from './report-periods.js';
@@ -158,6 +159,33 @@ describe('archiveReportPeriodRequestSchema', () => {
     expect(
       archiveReportPeriodRequestSchema.safeParse({ reason: 'x'.repeat(501) })
         .success,
+    ).toBe(false);
+  });
+});
+
+describe('reportCycleTypeOptionSchema', () => {
+  it('accepts a public cycle option and rejects unknown codes or extra keys', () => {
+    const option = {
+      id: 4,
+      code: 'biannual',
+      name: '6 tháng/lần',
+      monthCount: 6,
+    };
+
+    expect(reportCycleTypeOptionSchema.safeParse(option).success).toBe(true);
+    expect(
+      reportCycleTypeOptionSchema.safeParse({
+        ...option,
+        code: 'supplementary',
+        monthCount: null,
+      }).success,
+    ).toBe(true);
+    expect(
+      reportCycleTypeOptionSchema.safeParse({ ...option, code: 'semi_annual' })
+        .success,
+    ).toBe(false);
+    expect(
+      reportCycleTypeOptionSchema.safeParse({ ...option, extra: 1 }).success,
     ).toBe(false);
   });
 });

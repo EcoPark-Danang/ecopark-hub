@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 
-import type { Prisma } from '@generated/prisma/client.js';
+import type { Business, Prisma } from '@generated/prisma/client.js';
 import {
   type AuditEventInput,
   AuditLogService,
@@ -9,9 +9,10 @@ import { PrismaService } from '@infrastructure/prisma/prisma.service.js';
 import { AccountTokensRepository } from '@modules/account-tokens/index.js';
 import {
   type CycleChange,
-  assertAssignableCycleType,
+  type CycleRejection,
   findCycleLockedYear,
   findCycleLockedYears,
+  isAssignableCycleType,
   lockBusinessRow,
   resolveCycleChange,
 } from '@shared/report-periods/cycle-change.js';
@@ -35,7 +36,11 @@ export type BusinessUpdateOutcome =
       reportCycleLockedYear: number | null;
     }
   | { status: 'not_found' }
-  | { status: 'forbidden' };
+  | { status: 'forbidden' }
+  | CycleRejection;
+export type BusinessCreateOutcome =
+  | { status: 'created'; business: Business }
+  | Extract<CycleRejection, { status: 'supplementary_cycle' }>;
 export type BusinessDeleteOutcome =
   | { status: 'deleted'; id: number; deletedAt: Date }
   | { status: 'not_found' }
@@ -106,9 +111,13 @@ export class BusinessesRepository {
     input: CreateBusinessDto,
     actorId: number,
     event: AuditEventInput,
-  ) {
+  ): Promise<BusinessCreateOutcome> {
     return this.prisma.$transaction(async (transaction) => {
-      await assertAssignableCycleType(transaction, input.reportCycleTypeId);
+      if (
+        !(await isAssignableCycleType(transaction, input.reportCycleTypeId))
+      ) {
+        return { status: 'supplementary_cycle' };
+      }
       const business = await transaction.business.create({
         data: {
           name: input.name,
@@ -130,7 +139,7 @@ export class BusinessesRepository {
         ...event,
         entityId: business.id,
       });
-      return business;
+      return { status: 'created', business };
     });
   }
 
@@ -153,12 +162,14 @@ export class BusinessesRepository {
         if (options.requireNoUser && existing.user) {
           return { status: 'forbidden' };
         }
-        cycleChange = await resolveCycleChange(transaction, {
+        const resolved = await resolveCycleChange(transaction, {
           businessId: id,
           current: existing.reportCycleTypeId,
           next: input.reportCycleTypeId,
           now: options.now,
         });
+        if (resolved.status !== 'resolved') return resolved;
+        cycleChange = resolved.change;
       }
 
       const where: Prisma.BusinessWhereInput = { id, deletedAt: null };

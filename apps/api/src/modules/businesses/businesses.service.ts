@@ -11,6 +11,10 @@ import { AppError } from '@shared/errors/app-error.js';
 import { ErrorCode } from '@shared/errors/error-code.js';
 import { getInvitationExpiryHours } from '@shared/invitation/invitation.config.js';
 import { buildOffsetPaginationMeta } from '@shared/pagination/pagination.helpers.js';
+import {
+  cycleRejectionError,
+  isCycleRejection,
+} from '@shared/report-periods/cycle-change-errors.js';
 
 import { BUSINESS_AUDIT_ACTIONS } from './businesses.constants.js';
 import { BusinessesMapper } from './businesses.mapper.js';
@@ -43,7 +47,7 @@ export class BusinessesService {
         status: 409,
       });
     }
-    const created = await this.businessesRepository.createWithAudit(
+    const outcome = await this.businessesRepository.createWithAudit(
       input,
       actorId,
       {
@@ -52,8 +56,9 @@ export class BusinessesService {
         entityType: 'business',
       },
     );
+    if (outcome.status !== 'created') throw cycleRejectionError(outcome);
     // A new business has no reports, so its cycle is never locked yet.
-    return this.businessesMapper.toMutationResult(created, null);
+    return this.businessesMapper.toMutationResult(outcome.business, null);
   }
 
   async update(
@@ -73,6 +78,7 @@ export class BusinessesService {
         entityType: 'business',
       },
     );
+    if (isCycleRejection(outcome)) throw cycleRejectionError(outcome);
     if (outcome.status === 'not_found') {
       throw new AppError({
         code: ErrorCode.NOT_FOUND,

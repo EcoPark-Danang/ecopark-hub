@@ -1,7 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { AppError } from '@shared/errors/app-error.js';
-
 import { ReportPeriodsMapper } from './report-periods.mapper.js';
 import {
   type ReportPeriodRecord,
@@ -31,22 +29,23 @@ const record: ReportPeriodRecord = {
   _count: { reports: 0 },
 };
 
-function errorOf(run: () => unknown): AppError {
-  try {
-    run();
-  } catch (error) {
-    if (error instanceof AppError) return error;
-    throw error;
-  }
-  throw new Error('expected an AppError');
+/** The plan of an update that `planPeriodUpdate` must accept. */
+function planOf(...args: Parameters<typeof planPeriodUpdate>) {
+  const plan = planPeriodUpdate(...args);
+  if (plan.status !== 'planned') throw new Error(`refused: ${plan.status}`);
+  return plan;
 }
 
 describe('ReportPeriodsService', () => {
   function setup() {
     const repository = {
       findCycleType: vi.fn().mockResolvedValue({ id: 3 }),
-      createWithAudit: vi.fn().mockResolvedValue(record),
-      updateWithAudit: vi.fn().mockResolvedValue(record),
+      createWithAudit: vi
+        .fn()
+        .mockResolvedValue({ status: 'saved', period: record }),
+      updateWithAudit: vi
+        .fn()
+        .mockResolvedValue({ status: 'saved', period: record }),
       findCycleTypes: vi.fn(),
       generateWithAudit: vi.fn(),
     };
@@ -129,6 +128,7 @@ describe('ReportPeriodsService', () => {
     repository.generateWithAudit.mockImplementation(
       (_input: unknown, planned: Array<Record<string, unknown>>) =>
         Promise.resolve({
+          status: 'generated',
           created: [],
           planned: planned.map((item) => ({
             ...item,
@@ -178,6 +178,7 @@ describe('ReportPeriodsService', () => {
     const { repository, service } = setup();
     repository.findCycleTypes.mockResolvedValue([{ id: 3, code: 'quarterly' }]);
     repository.generateWithAudit.mockResolvedValue({
+      status: 'generated',
       created: [record],
       planned: [],
     });
@@ -420,7 +421,7 @@ describe('classifyPlanned', () => {
 
 describe('planPeriodUpdate', () => {
   it('moves a default deadline when endDate changes', () => {
-    const plan = planPeriodUpdate(record, { endDate: '2026-04-30' });
+    const plan = planOf(record, { endDate: '2026-04-30' });
     expect(plan.data).toEqual({
       endDate: new Date('2026-04-30T00:00:00.000Z'),
       submissionDeadline: deadlineOf('2026-04-30'),
@@ -433,7 +434,7 @@ describe('planPeriodUpdate', () => {
   });
 
   it('keeps a custom deadline that still follows endDate', () => {
-    const plan = planPeriodUpdate(
+    const plan = planOf(
       { ...record, submissionDeadline: deadlineOf('2026-05-15') },
       { endDate: '2026-04-30' },
     );
@@ -442,40 +443,37 @@ describe('planPeriodUpdate', () => {
     });
   });
 
-  it('rejects a custom deadline before the new endDate', () => {
-    const error = errorOf(() =>
+  it('refuses a custom deadline before the new endDate', () => {
+    expect(
       planPeriodUpdate(
         { ...record, submissionDeadline: deadlineOf('2026-04-15') },
         { endDate: '2026-04-30' },
       ),
-    );
-    expect(error.code).toBe('VALIDATION_ERROR');
-    expect(error.details?.issues).toEqual([
-      expect.objectContaining({ path: 'submissionDeadlineDate' }),
-    ]);
+    ).toMatchObject({
+      status: 'invalid_schedule',
+      path: 'submissionDeadlineDate',
+    });
   });
 
-  it('rejects a merged endDate before startDate', () => {
-    const error = errorOf(() =>
-      planPeriodUpdate(record, { startDate: '2026-04-01' }),
+  it('refuses a merged endDate before startDate', () => {
+    expect(planPeriodUpdate(record, { startDate: '2026-04-01' })).toMatchObject(
+      { status: 'invalid_schedule', path: 'endDate' },
     );
-    expect(error.details?.issues).toEqual([
-      expect.objectContaining({ path: 'endDate' }),
-    ]);
   });
 
-  it('rejects date changes on a used period', () => {
+  it('refuses date changes on a used period', () => {
     const used = { ...record, _count: { reports: 2 } };
+    expect(planPeriodUpdate(used, { startDate: '2026-01-02' })).toEqual({
+      status: 'in_use',
+      reportCount: null,
+    });
     expect(
-      errorOf(() => planPeriodUpdate(used, { startDate: '2026-01-02' })).code,
-    ).toBe('PERIOD_IN_USE');
-    expect(
-      planPeriodUpdate(used, { startDate: '2026-01-01', name: 'Kỳ mới' }).data,
+      planOf(used, { startDate: '2026-01-01', name: 'Kỳ mới' }).data,
     ).toEqual({ name: 'Kỳ mới' });
   });
 
   it('keeps a legacy null deadline when endDate changes', () => {
-    const plan = planPeriodUpdate(
+    const plan = planOf(
       { ...record, submissionDeadline: null },
       { endDate: '2026-04-30' },
     );
@@ -485,7 +483,7 @@ describe('planPeriodUpdate', () => {
   });
 
   it('does not check conflicts for a deadline-only change', () => {
-    const plan = planPeriodUpdate(record, {
+    const plan = planOf(record, {
       submissionDeadlineDate: '2026-04-10',
     });
     expect(plan.checkConflicts).toBe(false);

@@ -10,6 +10,8 @@ import {
   UserCheck,
 } from 'lucide-react';
 
+import type { RecurringReportCycleType } from '@ecopark-hub/api-contract';
+
 import { INVITATION_EXPIRY_HOURS } from '@/config/invitation';
 
 import type {
@@ -51,17 +53,18 @@ export const BUSINESS_OPERATING_STATUSES: ReadonlyArray<{
   },
 ] as const;
 
-export const REPORT_CYCLE_OPTIONS: ReadonlyArray<{
-  readonly id: number;
-  readonly name: string;
-  readonly description: string;
-}> = [
-  { id: 1, name: 'Hàng tháng', description: '1 tháng/kỳ (12 kỳ/năm)' },
-  { id: 2, name: 'Hàng quý (Mặc định)', description: '3 tháng/kỳ (4 kỳ/năm)' },
-  { id: 3, name: '4 tháng/lần', description: '4 tháng/kỳ (3 kỳ/năm)' },
-  { id: 4, name: '6 tháng/lần', description: 'Bán niên (2 kỳ/năm)' },
-  { id: 5, name: 'Hàng năm', description: '1 năm/kỳ (1 kỳ/năm)' },
-] as const;
+export const REPORT_CYCLE_DESCRIPTIONS: Readonly<
+  Record<RecurringReportCycleType, string>
+> = {
+  monthly: '1 tháng/kỳ (12 kỳ/năm)',
+  bimonthly: '2 tháng/kỳ (6 kỳ/năm)',
+  quarterly: '3 tháng/kỳ (4 kỳ/năm)',
+  every_4_months: '4 tháng/kỳ (3 kỳ/năm)',
+  biannual: 'Bán niên (2 kỳ/năm)',
+  annual: '1 năm/kỳ (1 kỳ/năm)',
+};
+
+export const DEFAULT_REPORT_CYCLE_CODE: RecurringReportCycleType = 'quarterly';
 
 export type BusinessStatusConfigItem = {
   readonly value: BusinessInvitationStatus;

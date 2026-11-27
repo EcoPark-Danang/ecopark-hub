@@ -11,18 +11,21 @@ import { BusinessesService } from './businesses.service.js';
 describe('BusinessesService', () => {
   it('creates a business with the actor audit fields', async () => {
     const createWithAudit = vi.fn().mockResolvedValue({
-      id: 11,
-      name: 'Example Co',
-      taxCode: '0401234567',
-      email: 'contact@example.com',
-      phone: '0900000000',
-      address: 'Da Nang',
-      zoneId: 1,
-      operatingStatus: 'active',
-      isFdi: false,
-      reportCycleTypeId: null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
+      status: 'created',
+      business: {
+        id: 11,
+        name: 'Example Co',
+        taxCode: '0401234567',
+        email: 'contact@example.com',
+        phone: '0900000000',
+        address: 'Da Nang',
+        zoneId: 1,
+        operatingStatus: 'active',
+        isFdi: false,
+        reportCycleTypeId: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
     });
     const service = new BusinessesService(
       {
