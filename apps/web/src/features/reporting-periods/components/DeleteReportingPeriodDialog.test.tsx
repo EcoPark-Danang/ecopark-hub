@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/lib/api/errors';
 
-import { buildReportPeriod } from '../testing/fixtures';
+import { buildReportPeriod } from '../test/report-period';
 import { DeleteReportingPeriodDialog } from './DeleteReportingPeriodDialog';
 
 const mocks = vi.hoisted(() => ({ remove: vi.fn() }));

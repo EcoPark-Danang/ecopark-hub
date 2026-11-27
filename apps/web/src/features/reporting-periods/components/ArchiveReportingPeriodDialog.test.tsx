@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { buildReportPeriod } from '../testing/fixtures';
+import { buildReportPeriod } from '../test/report-period';
 import { ArchiveReportingPeriodDialog } from './ArchiveReportingPeriodDialog';
 
 const mocks = vi.hoisted(() => ({ archive: vi.fn() }));
