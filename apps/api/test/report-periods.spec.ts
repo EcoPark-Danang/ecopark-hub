@@ -24,12 +24,12 @@ import { LoggerModule } from '../src/infrastructure/logger/logger.module.js';
 import { EmailDeliveryService } from '../src/infrastructure/mail/email-delivery.service.js';
 import { MailTemplateService } from '../src/infrastructure/mail/mail-template.service.js';
 import { PrismaService } from '../src/infrastructure/prisma/prisma.service.js';
+import { ReportPeriodsModule } from '../src/modules/report-periods/index.js';
+import { ReportPeriodsMapper } from '../src/modules/report-periods/report-periods.mapper.js';
 import {
   type ReportPeriodRecord,
-  ReportPeriodsMapper,
-  ReportPeriodsModule,
   statusWhere,
-} from '../src/modules/report-periods/index.js';
+} from '../src/modules/report-periods/report-periods.repository.js';
 import { SESSION_VERIFIER } from '../src/shared/auth/session-verifier.js';
 import {
   endOfVnDay,
