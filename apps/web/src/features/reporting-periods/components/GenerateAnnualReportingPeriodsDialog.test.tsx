@@ -76,12 +76,59 @@ beforeEach(() => {
 });
 
 describe('GenerateAnnualReportingPeriodsDialog', () => {
-  it('previews through a dryRun call with the skipExisting choice', async () => {
+  it('shows the fixed period count without calling the API', () => {
     renderDialog();
 
-    expect(await screen.findByText('2 kỳ báo cáo')).toBeInTheDocument();
-    expect(screen.getByText('Năm 2026 - Quý 2')).toBeInTheDocument();
-    expect(screen.getByText('Đã tồn tại, bỏ qua')).toBeInTheDocument();
+    expect(screen.getByText('28 kỳ báo cáo')).toBeInTheDocument();
+    expect(screen.getByText('4 kỳ (Q1 → Q4)')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Hạn nộp/)).not.toBeInTheDocument();
+    expect(mocks.generate).not.toHaveBeenCalled();
+  });
+
+  it('counts only the selected cycle and still does not call the API', async () => {
+    const { user } = renderDialog();
+
+    await user.click(screen.getByRole('combobox', { name: /Loại chu kỳ/ }));
+    await user.click(screen.getByRole('option', { name: 'Theo Quý - 4 kỳ' }));
+
+    expect(screen.getByText('4 kỳ báo cáo')).toBeInTheDocument();
+    expect(mocks.generate).not.toHaveBeenCalled();
+  });
+
+  it('offers the six recurring cycles and no supplementary option', async () => {
+    const { user } = renderDialog();
+
+    await user.click(screen.getByRole('combobox', { name: /Loại chu kỳ/ }));
+
+    expect(
+      screen.getByRole('option', { name: 'Đợt 2 tháng - 6 kỳ' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('option', {
+        name: '★ Tất cả các loại chu kỳ (Mặc định khuyến nghị - 28 kỳ)',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('option')).toHaveLength(7);
+    expect(
+      screen.queryByRole('option', { name: /Bổ sung/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('commits once with dryRun false and reports created and skipped counts', async () => {
+    const { onOpenChangeAction, user } = renderDialog();
+    mocks.generate.mockResolvedValueOnce({
+      created: [{}, {}],
+      planned: PREVIEW.planned,
+    });
+
+    await user.click(confirm());
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        'Đã tạo 2 kỳ, bỏ qua 1 kỳ đã tồn tại',
+      ),
+    );
+    expect(mocks.generate).toHaveBeenCalledTimes(1);
     expect(mocks.generate).toHaveBeenCalledWith({
       year: 2026,
       cycleTypes: [
@@ -93,52 +140,13 @@ describe('GenerateAnnualReportingPeriodsDialog', () => {
         'annual',
       ],
       skipExisting: true,
-      dryRun: true,
+      dryRun: false,
     });
-    expect(screen.queryByLabelText(/Hạn nộp/)).not.toBeInTheDocument();
-  });
-
-  it('offers the six recurring cycles and no supplementary option', async () => {
-    const { user } = renderDialog();
-    await screen.findByText('2 kỳ báo cáo');
-
-    await user.click(screen.getByRole('combobox', { name: /Loại chu kỳ/ }));
-
-    expect(
-      screen.getByRole('option', { name: /6 lần \/ năm \(2 tháng\)/ }),
-    ).toBeInTheDocument();
-    expect(screen.getAllByRole('option')).toHaveLength(7);
-    expect(
-      screen.queryByRole('option', { name: /Bổ sung/ }),
-    ).not.toBeInTheDocument();
-  });
-
-  it('commits with dryRun false and reports created and skipped counts', async () => {
-    const { onOpenChangeAction, user } = renderDialog();
-    await screen.findByText('2 kỳ báo cáo');
-    mocks.generate.mockResolvedValueOnce({
-      created: [{}, {}],
-      planned: PREVIEW.planned,
-    });
-
-    await user.click(confirm());
-
-    await waitFor(() =>
-      expect(mocks.generate).toHaveBeenLastCalledWith(
-        expect.objectContaining({ dryRun: false, skipExisting: true }),
-      ),
-    );
-    await waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith(
-        'Đã tạo 2 kỳ, bỏ qua 1 kỳ đã tồn tại',
-      ),
-    );
     expect(onOpenChangeAction).toHaveBeenCalledWith(false);
   });
 
-  it('re-runs the preview when skipExisting is unchecked and blocks on a conflict', async () => {
-    const { user } = renderDialog();
-    await screen.findByText('2 kỳ báo cáo');
+  it('shows the conflict and stays open when skipExisting is unchecked', async () => {
+    const { onOpenChangeAction, user } = renderDialog();
     mocks.generate.mockRejectedValue(
       new ApiError({
         status: 409,
@@ -151,14 +159,15 @@ describe('GenerateAnnualReportingPeriodsDialog', () => {
     );
 
     await user.click(screen.getByRole('checkbox', { name: /Bỏ qua nếu/ }));
+    await user.click(confirm());
 
     expect(
       await screen.findByText(/Năm 2026 - Cả năm.*trùng/),
     ).toBeInTheDocument();
-    expect(mocks.generate).toHaveBeenLastCalledWith(
-      expect.objectContaining({ skipExisting: false, dryRun: true }),
+    expect(mocks.generate).toHaveBeenCalledWith(
+      expect.objectContaining({ skipExisting: false, dryRun: false }),
     );
-    expect(confirm()).toBeDisabled();
+    expect(onOpenChangeAction).not.toHaveBeenCalledWith(false);
   });
 
   describe('default year', () => {
@@ -173,8 +182,8 @@ describe('GenerateAnnualReportingPeriodsDialog', () => {
       // 23:30 on 31 December 2026 in Vietnam, already 2027 in UTC+14.
       ['2026-12-31T16:30:00.000Z', 2026],
     ])(
-      'previews the Vietnam calendar year at %s',
-      async (instant, expectedYear) => {
+      'defaults to the Vietnam calendar year at %s',
+      (instant, expectedYear) => {
         // Node applies a TZ change at runtime: run with a non-Vietnam zone.
         vi.stubEnv(
           'TZ',
@@ -190,11 +199,9 @@ describe('GenerateAnnualReportingPeriodsDialog', () => {
           />,
         );
 
-        await waitFor(() =>
-          expect(mocks.generate).toHaveBeenCalledWith(
-            expect.objectContaining({ year: expectedYear, dryRun: true }),
-          ),
-        );
+        expect(
+          screen.getByRole('combobox', { name: /Năm áp dụng/ }),
+        ).toHaveTextContent(String(expectedYear));
       },
     );
   });

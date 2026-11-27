@@ -63,6 +63,47 @@ export const REPORTING_CYCLE_OPTIONS: readonly ReportCycleType[] = [
 export const RECURRING_CYCLE_TYPES: readonly RecurringReportCycleType[] =
   RECURRING_REPORT_CYCLE_TYPES;
 
+/** Summary shown by the annual generator for each recurring cycle. */
+export const RECURRING_CYCLE_CONFIG: Record<
+  RecurringReportCycleType,
+  { periodsPerYear: number; shortLabel: string; breakdownLabel: string }
+> = {
+  annual: {
+    periodsPerYear: 1,
+    shortLabel: 'Niên độ',
+    breakdownLabel: '1 kỳ (Cả năm)',
+  },
+  biannual: {
+    periodsPerYear: 2,
+    shortLabel: 'Bán niên',
+    breakdownLabel: '2 kỳ (6 tháng/kỳ)',
+  },
+  quarterly: {
+    periodsPerYear: 4,
+    shortLabel: 'Theo Quý',
+    breakdownLabel: '4 kỳ (Q1 → Q4)',
+  },
+  monthly: {
+    periodsPerYear: 12,
+    shortLabel: 'Hàng Tháng',
+    breakdownLabel: '12 kỳ (Th1 - Th12)',
+  },
+  every_4_months: {
+    periodsPerYear: 3,
+    shortLabel: 'Đợt 4 tháng',
+    breakdownLabel: '3 kỳ báo cáo',
+  },
+  bimonthly: {
+    periodsPerYear: 6,
+    shortLabel: 'Đợt 2 tháng',
+    breakdownLabel: '6 kỳ luân phiên',
+  },
+};
+
+/** Order of the cycle cards and options in the annual generator. */
+export const RECURRING_CYCLE_DISPLAY_ORDER: readonly RecurringReportCycleType[] =
+  ['annual', 'biannual', 'quarterly', 'monthly', 'every_4_months', 'bimonthly'];
+
 export const REPORTING_PERIOD_STATUS_CONFIG: Record<
   ReportPeriodStatus,
   { label: string; className: string }

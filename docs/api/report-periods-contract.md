@@ -662,11 +662,13 @@ No email or other external side effect is triggered by period changes in the MVP
   with `endDate` and kept in sync while the user has not edited it; map
   `PERIOD_OVERLAP` to a form error on `startDate` or `name`. For `supplementary`,
   show a hint that the round applies to all businesses.
-- `GenerateAnnualReportingPeriodsDialog`: call `generate` with `dryRun: true` to
-  render the preview, then without it to commit. Keep `bimonthly`; never offer
-  `supplementary`. No deadline input: deadlines follow `endDate`. The preview
-  marks skipped periods ("Đã tồn tại, bỏ qua"); after commit, show
-  "Đã tạo {created} kỳ, bỏ qua {skipped} kỳ đã tồn tại".
+- `GenerateAnnualReportingPeriodsDialog`: keep the existing summary (cycle cards
+  and "Dự kiến khởi tạo: N kỳ", where N is the fixed per-year count of the selected
+  cycles) and call `generate` once, without `dryRun`, on submit. Changing the year
+  or cycle does not call the API. Keep `bimonthly`; never offer `supplementary`.
+  No deadline input: deadlines follow `endDate`. After commit, show "Đã tạo
+  {created} kỳ, bỏ qua {skipped} kỳ đã tồn tại". `dryRun` stays in the API for
+  other clients.
 - Status filter adds "Đã lưu trữ"; enable row actions "Chỉnh sửa", "Lưu trữ",
   "Xóa" based on `permissions`.
 - Remove the "Thời gian tiếp nhận trung bình" card and `averageIntakeDays`.
