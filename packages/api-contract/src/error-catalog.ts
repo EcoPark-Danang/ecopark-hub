@@ -28,6 +28,11 @@ export const ERROR_CODES = {
   REPORT_NOT_READY: 'REPORT_NOT_READY',
   REPORT_STATUS_INVALID: 'REPORT_STATUS_INVALID',
   PERIOD_NOT_ELIGIBLE: 'PERIOD_NOT_ELIGIBLE',
+  PERIOD_OVERLAP: 'PERIOD_OVERLAP',
+  PERIOD_IN_USE: 'PERIOD_IN_USE',
+  PERIOD_ARCHIVED: 'PERIOD_ARCHIVED',
+  PERIOD_STATUS_INVALID: 'PERIOD_STATUS_INVALID',
+  CYCLE_LOCKED_FOR_YEAR: 'CYCLE_LOCKED_FOR_YEAR',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -176,5 +181,30 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorDefinition> = {
     status: 409,
     retryable: false,
     message: 'Kỳ báo cáo không đủ điều kiện cho thao tác này.',
+  },
+  PERIOD_OVERLAP: {
+    status: 409,
+    retryable: false,
+    message: 'Kỳ báo cáo bị trùng với kỳ đã có.',
+  },
+  PERIOD_IN_USE: {
+    status: 409,
+    retryable: false,
+    message: 'Kỳ báo cáo đã có báo cáo, không thể thay đổi.',
+  },
+  PERIOD_ARCHIVED: {
+    status: 409,
+    retryable: false,
+    message: 'Kỳ báo cáo đã được lưu trữ.',
+  },
+  PERIOD_STATUS_INVALID: {
+    status: 409,
+    retryable: false,
+    message: 'Trạng thái kỳ báo cáo không cho phép thao tác này.',
+  },
+  CYCLE_LOCKED_FOR_YEAR: {
+    status: 409,
+    retryable: false,
+    message: 'Chu kỳ báo cáo năm nay đã cố định.',
   },
 };

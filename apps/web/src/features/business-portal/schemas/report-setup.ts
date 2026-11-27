@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import {
+  reportCycleTypeSchema,
   reportStatusSchema,
   reportStepKeySchema,
 } from '@ecopark-hub/api-contract';
@@ -36,7 +37,7 @@ export type ReportSetupBusiness = z.infer<typeof reportSetupBusinessSchema>;
 export const reportSetupPeriodSchema = z.object({
   id: z.number().int().positive(),
   name: z.string(),
-  cycleType: z.string(),
+  cycleType: reportCycleTypeSchema,
   startDate: z.string(),
   endDate: z.string(),
   submissionDeadline: z.string().nullable(),

@@ -123,15 +123,20 @@ async function parseServerPayload(response: Response): Promise<unknown> {
   return payload;
 }
 
-export async function serverFetch<T>(
+export type ServerFetchWithStatusResponse<T> = {
+  data: T;
+  status: number;
+};
+
+export async function serverFetchWithStatus<T>(
   path: string,
   options: ServerFetchOptions<T>,
-): Promise<T> {
+): Promise<ServerFetchWithStatusResponse<T>> {
   const response = await executeServerFetch(path, options);
   const payload = await parseServerPayload(response);
 
   if (payload === undefined) {
-    return undefined as T;
+    return { data: undefined as T, status: response.status };
   }
 
   const record = payload as Record<string, unknown>;
@@ -145,7 +150,15 @@ export async function serverFetch<T>(
     });
   }
 
-  return parsed.data;
+  return { data: parsed.data, status: response.status };
+}
+
+export async function serverFetch<T>(
+  path: string,
+  options: ServerFetchOptions<T>,
+): Promise<T> {
+  const { data } = await serverFetchWithStatus(path, options);
+  return data;
 }
 
 async function handlePageFetchError(error: unknown): Promise<never> {

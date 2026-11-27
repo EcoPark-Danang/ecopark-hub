@@ -17,6 +17,8 @@ import { REPORT_MESSAGES } from './reports.messages.js';
 import type { ReportStepMutationRecord } from './reports.repository.js';
 import { ReportsService, ReportsStepsService } from './reports.service.js';
 
+const noReportedCycles = () => vi.fn().mockResolvedValue([]);
+
 describe('ReportsService', () => {
   const mapper = new ReportsMapper();
 
@@ -323,7 +325,11 @@ describe('ReportsService', () => {
       const findOwnSetupBusiness = vi.fn().mockResolvedValue(businessRecord);
       const listSetupPeriods = vi.fn().mockResolvedValue([periodRecord]);
       const service = new ReportsService(
-        { findOwnSetupBusiness, listSetupPeriods } as never,
+        {
+          findOwnSetupBusiness,
+          listSetupPeriods,
+          findReportedCyclesByYear: noReportedCycles(),
+        } as never,
         mapper,
       );
 
@@ -336,7 +342,12 @@ describe('ReportsService', () => {
       expect(listSetupPeriods).toHaveBeenCalledWith(
         expect.objectContaining({
           businessId: 101,
-          cycleTypeId: 6,
+          cycleScope: {
+            OR: [
+              { cycleType: { is: { code: 'supplementary' } } },
+              { cycleTypeId: 6 },
+            ],
+          },
           includeClosed: false,
         }),
       );
@@ -349,7 +360,11 @@ describe('ReportsService', () => {
       const findSetupBusiness = vi.fn().mockResolvedValue(businessRecord);
       const listSetupPeriods = vi.fn().mockResolvedValue([periodRecord]);
       const service = new ReportsService(
-        { findSetupBusiness, listSetupPeriods } as never,
+        {
+          findSetupBusiness,
+          listSetupPeriods,
+          findReportedCyclesByYear: noReportedCycles(),
+        } as never,
         mapper,
       );
 
@@ -362,7 +377,12 @@ describe('ReportsService', () => {
       expect(listSetupPeriods).toHaveBeenCalledWith(
         expect.objectContaining({
           businessId: 101,
-          cycleTypeId: 6,
+          cycleScope: {
+            OR: [
+              { cycleType: { is: { code: 'supplementary' } } },
+              { cycleTypeId: 6 },
+            ],
+          },
           includeClosed: true,
         }),
       );
@@ -401,7 +421,6 @@ describe('ReportsService', () => {
   describe('createOrResumeDraft', () => {
     it('creates a new draft and writes audit record with REPORT_AUDIT_ACTIONS.created', async () => {
       const findOwnSetupBusiness = vi.fn().mockResolvedValue(businessRecord);
-      const findEligiblePeriod = vi.fn().mockResolvedValue({ id: 202 });
       const createOrFindDraftWithAudit = vi.fn().mockResolvedValue({
         created: true,
         report: draftReport,
@@ -410,7 +429,6 @@ describe('ReportsService', () => {
       const service = new ReportsService(
         {
           findOwnSetupBusiness,
-          findEligiblePeriod,
           createOrFindDraftWithAudit,
         } as never,
         mapper,
@@ -426,6 +444,11 @@ describe('ReportsService', () => {
       expect(result.summary.status).toBe('draft');
       expect(createOrFindDraftWithAudit).toHaveBeenCalledWith(
         { businessId: 101, periodId: 202 },
+        {
+          includeClosed: false,
+          now: expect.any(Date),
+          calendarDate: expect.any(Date),
+        },
         expect.objectContaining({
           action: REPORT_AUDIT_ACTIONS.created,
           actorId: 42,
@@ -457,9 +480,12 @@ describe('ReportsService', () => {
 
     it('throws AppError PERIOD_NOT_ELIGIBLE when selected period is ineligible', async () => {
       const findSetupBusiness = vi.fn().mockResolvedValue(businessRecord);
-      const findEligiblePeriod = vi.fn().mockResolvedValue(null);
+      const createOrFindDraftWithAudit = vi.fn().mockResolvedValue(null);
       const service = new ReportsService(
-        { findSetupBusiness, findEligiblePeriod } as never,
+        {
+          findSetupBusiness,
+          createOrFindDraftWithAudit,
+        } as never,
         mapper,
       );
 
@@ -476,7 +502,6 @@ describe('ReportsService', () => {
 
     it('throws AppError REPORT_IMMUTABLE when existing report is in immutable status', async () => {
       const findSetupBusiness = vi.fn().mockResolvedValue(businessRecord);
-      const findEligiblePeriod = vi.fn().mockResolvedValue({ id: 202 });
       const createOrFindDraftWithAudit = vi.fn().mockResolvedValue({
         created: false,
         report: { ...draftReport, status: 'approved' },
@@ -485,7 +510,6 @@ describe('ReportsService', () => {
       const service = new ReportsService(
         {
           findSetupBusiness,
-          findEligiblePeriod,
           createOrFindDraftWithAudit,
         } as never,
         mapper,
@@ -504,7 +528,6 @@ describe('ReportsService', () => {
 
     it('resumes draft report when existing report status is draft or rejected', async () => {
       const findSetupBusiness = vi.fn().mockResolvedValue(businessRecord);
-      const findEligiblePeriod = vi.fn().mockResolvedValue({ id: 202 });
       const createOrFindDraftWithAudit = vi.fn().mockResolvedValue({
         created: false,
         report: { ...draftReport, status: 'rejected' },
@@ -513,7 +536,6 @@ describe('ReportsService', () => {
       const service = new ReportsService(
         {
           findSetupBusiness,
-          findEligiblePeriod,
           createOrFindDraftWithAudit,
         } as never,
         mapper,

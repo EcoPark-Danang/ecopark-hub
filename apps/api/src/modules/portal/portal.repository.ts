@@ -1,11 +1,20 @@
 import { Inject, Injectable } from '@nestjs/common';
 
-import type { Prisma } from '@generated/prisma/client.js';
+import { AuditLogService } from '@infrastructure/audit/audit-log.service.js';
 import { PrismaService } from '@infrastructure/prisma/prisma.service.js';
+import {
+  BUSINESS_CYCLE_CHANGED_ACTION,
+  findCycleLockedYear,
+  lockBusinessRow,
+  resolveCycleChange,
+} from '@shared/report-periods/cycle-change.js';
 
 @Injectable()
 export class PortalRepository {
-  constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(AuditLogService) private readonly audit: AuditLogService,
+  ) {}
 
   findBusinessPortal(userId: number) {
     return Promise.all([
@@ -33,9 +42,14 @@ export class PortalRepository {
 
   listReportCycleTypes() {
     return this.prisma.reportCycleType.findMany({
+      where: { code: { not: 'supplementary' } },
       orderBy: { monthCount: 'asc' },
       select: { id: true, name: true },
     });
+  }
+
+  findCycleLockedYear(businessId: number, now: Date) {
+    return findCycleLockedYear(this.prisma, businessId, now);
   }
 
   findBusinessAccount(userId: number) {
@@ -66,6 +80,19 @@ export class PortalRepository {
     onboardedAt: Date,
   ) {
     return this.prisma.$transaction(async (transaction) => {
+      await lockBusinessRow(transaction, businessId);
+      const existing = await transaction.business.findUniqueOrThrow({
+        where: { id: businessId },
+        select: { reportCycleTypeId: true },
+      });
+      const resolved = await resolveCycleChange(transaction, {
+        businessId,
+        current: existing.reportCycleTypeId,
+        next: input.reportCycleTypeId,
+        now: onboardedAt,
+      });
+      if (resolved.status !== 'resolved') return resolved;
+      const cycleChange = resolved.change;
       const business = await transaction.business.update({
         where: { id: businessId },
         data: {
@@ -94,18 +121,31 @@ export class PortalRepository {
           onboardedAt,
         },
       });
-      await transaction.auditLog.create({
-        data: {
+      await this.audit.recordInTransaction(transaction, {
+        actorId: userId,
+        action: 'business.onboarding_confirmed',
+        entityType: 'business',
+        entityId: businessId,
+        metadata: { changedFields: Object.keys(input) },
+      });
+      if (cycleChange) {
+        await this.audit.recordInTransaction(transaction, {
           actorId: userId,
-          action: 'business.onboarding_confirmed',
+          action: BUSINESS_CYCLE_CHANGED_ACTION,
           entityType: 'business',
           entityId: businessId,
-          metadata: {
-            changedFields: Object.keys(input),
-          } as Prisma.InputJsonValue,
-        },
-      });
-      return { ...business, onboardedAt };
+          metadata: cycleChange,
+        });
+      }
+      const reportCycleLockedYear = await findCycleLockedYear(
+        transaction,
+        businessId,
+        onboardedAt,
+      );
+      return {
+        status: 'confirmed' as const,
+        business: { ...business, onboardedAt, reportCycleLockedYear },
+      };
     });
   }
 }

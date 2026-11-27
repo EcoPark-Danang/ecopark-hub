@@ -30,7 +30,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { toUserError } from '@/lib/api/error-presentation';
+import {
+  cycleLockedMessage,
+  cycleLockedYearFromError,
+  toUserError,
+} from '@/lib/api/error-presentation';
 import { applyFieldIssues } from '@/lib/api/form-errors';
 
 import { useConfirmBusinessOnboarding } from '../hooks/useBusinessOnboarding';
@@ -46,6 +50,8 @@ export function BusinessOnboardingForm({
   business: BusinessPortal;
 }) {
   const confirmOnboarding = useConfirmBusinessOnboarding();
+  const lockedCycleYear = business.reportCycleLockedYear;
+  const cycleLocked = lockedCycleYear !== null;
   const form = useForm<BusinessOnboardingFormInput>({
     resolver: zodResolver(businessOnboardingFormSchema),
     defaultValues: {
@@ -69,6 +75,16 @@ export function BusinessOnboardingForm({
             : null,
       });
     } catch (error) {
+      const lockedYear = cycleLockedYearFromError(
+        error,
+        business.reportCycleLockedYear,
+      );
+      if (lockedYear !== null) {
+        form.setError('reportCycleTypeId', {
+          message: cycleLockedMessage(lockedYear),
+        });
+        return;
+      }
       const userError = toUserError(error, 'form');
       applyFieldIssues(form, userError.fieldIssues);
       if (userError.fieldIssues.length === 0) {
@@ -208,6 +224,7 @@ export function BusinessOnboardingForm({
               <FormItem>
                 <FormLabel>Chu kỳ báo cáo</FormLabel>
                 <Select
+                  disabled={cycleLocked}
                   value={field.value || 'none'}
                   onValueChange={(value) =>
                     field.onChange(value === 'none' ? '' : value)
@@ -227,6 +244,11 @@ export function BusinessOnboardingForm({
                     ))}
                   </SelectContent>
                 </Select>
+                {lockedCycleYear !== null ? (
+                  <FormDescription>
+                    {cycleLockedMessage(lockedCycleYear)}
+                  </FormDescription>
+                ) : null}
                 <FormMessage />
               </FormItem>
             )}

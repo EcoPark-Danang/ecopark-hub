@@ -46,10 +46,12 @@ overdue overdue
 
         report_cycle_code {
             monthly monthly
+bimonthly bimonthly
 quarterly quarterly
 every_4_months every_4_months
 semi_annual semi_annual
 annual annual
+supplementary supplementary
         }
     
 
@@ -199,7 +201,7 @@ failed failed
     Int id "🗝️"
     ReportCycleCode code 
     String name 
-    Int month_count 
+    Int month_count "❓"
     DateTime created_at 
     DateTime updated_at 
     }

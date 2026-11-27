@@ -2,8 +2,15 @@ import 'server-only';
 import type { ZodType } from 'zod';
 
 import { requireAuthenticatedAccessToken } from './auth';
-import { serverFetch, serverFetchPaginated } from './server';
-import type { PaginatedServerResponse } from './server';
+import {
+  serverFetch,
+  serverFetchPaginated,
+  serverFetchWithStatus,
+} from './server';
+import type {
+  PaginatedServerResponse,
+  ServerFetchWithStatusResponse,
+} from './server';
 
 export type AuthenticatedFetchOptions<T> = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -55,4 +62,17 @@ export async function authenticatedFetchPaginated<T>(
   const accessToken = await requireAuthenticatedAccessToken();
 
   return serverFetchPaginated(path, { ...options, token: accessToken });
+}
+
+/**
+ * Same as `authenticatedFetch`, but also returns the upstream HTTP status so a
+ * BFF route can forward it (for example 200 vs 201 on a generate endpoint).
+ */
+export async function authenticatedFetchWithStatus<T>(
+  path: string,
+  options: AuthenticatedFetchOptions<T>,
+): Promise<ServerFetchWithStatusResponse<T>> {
+  const accessToken = await requireAuthenticatedAccessToken();
+
+  return serverFetchWithStatus(path, { ...options, token: accessToken });
 }

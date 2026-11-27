@@ -13,6 +13,16 @@ import {
   AuditLogService,
 } from '@infrastructure/audit/audit-log.service.js';
 import { PrismaService } from '@infrastructure/prisma/prisma.service.js';
+import {
+  isSerializationConflict,
+  isUniqueViolationOn,
+} from '@shared/prisma/prisma-errors.js';
+import { lockBusinessRow } from '@shared/report-periods/cycle-change.js';
+import {
+  cycleScopeWhere,
+  findReportedCyclesByYear,
+} from '@shared/report-periods/cycle-lock.js';
+import { reportCalendarDate } from '@shared/report-periods/period-rules.js';
 
 import type { CreateReportDraftDto } from './dto/create-report-draft.dto.js';
 import type { ReportReopenCommand } from './dto/report-reopen.dto.js';
@@ -395,11 +405,40 @@ export type ReportSetupPeriodRecord = Prisma.ReportPeriodGetPayload<{
 }>;
 
 type PeriodEligibility = {
-  cycleTypeId: number;
+  cycleScope: Prisma.ReportPeriodWhereInput;
   includeClosed: boolean;
   now: Date;
   calendarDate: Date;
 };
+
+/** Eligibility inputs of draft creation; the cycle scope is read in its transaction. */
+export type DraftEligibility = Omit<PeriodEligibility, 'cycleScope'>;
+
+/**
+ * Re-reads the business cycle and its reported cycles with `transaction`, so
+ * the period check sees the state the business row lock protects.
+ */
+async function findEligibleDraftPeriod(
+  transaction: Prisma.TransactionClient,
+  input: CreateReportDraftDto,
+  eligibility: DraftEligibility,
+) {
+  const business = await transaction.business.findUnique({
+    where: { id: input.businessId },
+    select: { reportCycleTypeId: true },
+  });
+  const cycleScope = cycleScopeWhere(
+    business?.reportCycleTypeId ?? null,
+    await findReportedCyclesByYear(transaction, input.businessId),
+  );
+  return transaction.reportPeriod.findFirst({
+    where: {
+      id: input.periodId,
+      ...eligiblePeriodWhere({ ...eligibility, cycleScope }),
+    },
+    select: { id: true },
+  });
+}
 
 type ReviewQueueRawRow = {
   id: number;
@@ -474,12 +513,13 @@ function eligiblePeriodWhere(
   input: PeriodEligibility,
 ): Prisma.ReportPeriodWhereInput {
   return {
-    cycleTypeId: input.cycleTypeId,
     archivedAt: null,
     startDate: { lte: input.calendarDate },
     submissionDeadline: input.includeClosed
       ? { not: null }
       : { gte: input.now },
+    // Wrapped in AND: the cycle scope filters startDate by year itself.
+    AND: [input.cycleScope],
   };
 }
 
@@ -518,6 +558,11 @@ function reviewReportScope(actor: ReportActor): Prisma.ReportWhereInput {
   };
 }
 
+const REPORT_IDENTITY_CONSTRAINT = {
+  index: 'reports_business_id_period_id_key',
+  fields: ['business_id', 'period_id'],
+} as const;
+
 function reportCodeId(search: string | undefined): number | undefined {
   if (!search) return undefined;
   const match = search.match(/(?:^|-)\d+$/);
@@ -543,55 +588,7 @@ function reviewSummary(record: ReportHistoryRecord) {
 }
 
 function isReportIdentityConflict(error: unknown): boolean {
-  if (
-    !(error instanceof Prisma.PrismaClientKnownRequestError) ||
-    error.code !== 'P2002'
-  ) {
-    return false;
-  }
-
-  // Prisma's PostgreSQL adapter exposes the constraint under the driver cause.
-  const meta = error.meta as
-    | {
-        target?: unknown;
-        driverAdapterError?: {
-          cause?: { constraint?: { fields?: unknown; index?: unknown } };
-        };
-      }
-    | undefined;
-  const constraint = meta?.driverAdapterError?.cause?.constraint;
-  const target = constraint?.fields ?? constraint?.index ?? meta?.target;
-  return (
-    target === 'reports_business_id_period_id_key' ||
-    (Array.isArray(target) &&
-      target.length === 2 &&
-      target.includes('business_id') &&
-      target.includes('period_id'))
-  );
-}
-
-function isSerializationConflict(error: unknown): boolean {
-  return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === 'P2034'
-  );
-}
-
-const reportDateFormatter = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Ho_Chi_Minh',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-
-// Prisma represents PostgreSQL DATE values as UTC midnight. Encode the local
-// reporting date the same way before filtering startDate.
-export function reportCalendarDate(now: Date): Date {
-  const parts = reportDateFormatter.formatToParts(now);
-  const year = parts.find((part) => part.type === 'year')?.value;
-  const month = parts.find((part) => part.type === 'month')?.value;
-  const day = parts.find((part) => part.type === 'day')?.value;
-  return new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+  return isUniqueViolationOn(error, REPORT_IDENTITY_CONSTRAINT);
 }
 
 @Injectable()
@@ -760,6 +757,10 @@ export class ReportsRepository {
     return user?.business ?? null;
   }
 
+  findReportedCyclesByYear(businessId: number) {
+    return findReportedCyclesByYear(this.prisma, businessId);
+  }
+
   listSetupPeriods(input: PeriodEligibility & { businessId: number }) {
     return this.prisma.reportPeriod.findMany({
       where: eligiblePeriodWhere(input),
@@ -772,13 +773,6 @@ export class ReportsRepository {
           take: 1,
         },
       },
-    });
-  }
-
-  findEligiblePeriod(periodId: number, input: PeriodEligibility) {
-    return this.prisma.reportPeriod.findFirst({
-      where: { id: periodId, ...eligiblePeriodWhere(input) },
-      select: { id: true },
     });
   }
 
@@ -1238,8 +1232,13 @@ export class ReportsRepository {
     });
   }
 
+  /**
+   * Returns null when the period is not eligible for the business. The
+   * business row lock serializes this with cycle changes (contract 2.7).
+   */
   async createOrFindDraftWithAudit(
     input: CreateReportDraftDto,
+    eligibility: DraftEligibility,
     event: AuditEventInput,
   ) {
     const lookup = {
@@ -1249,6 +1248,14 @@ export class ReportsRepository {
 
     try {
       return await this.prisma.$transaction(async (transaction) => {
+        await lockBusinessRow(transaction, input.businessId);
+        const period = await findEligibleDraftPeriod(
+          transaction,
+          input,
+          eligibility,
+        );
+        if (!period) return null;
+
         const existing = await transaction.report.findUnique(lookup);
         if (existing) return { created: false, report: existing };
 

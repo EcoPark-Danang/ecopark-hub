@@ -60,6 +60,11 @@ export class PortalController {
 
   @Put('onboarding')
   @ApiBody({ type: ConfirmBusinessOnboardingRequestDto })
+  @ApiErrorResponse({
+    status: 409,
+    code: ErrorCode.CYCLE_LOCKED_FOR_YEAR,
+    description: ERROR_CATALOG.CYCLE_LOCKED_FOR_YEAR.message,
+  })
   async confirmOnboarding(
     @Req() request: AuthenticatedRequest,
     @Body() input: unknown,

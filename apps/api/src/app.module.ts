@@ -15,6 +15,7 @@ import { BusinessesModule } from '@modules/businesses/index.js';
 import { HealthModule } from '@modules/health/index.js';
 import { PortalModule } from '@modules/portal/index.js';
 import { ProfileModule } from '@modules/profile/index.js';
+import { ReportPeriodsModule } from '@modules/report-periods/index.js';
 import { ReportsModule } from '@modules/reports/index.js';
 import { UsersModule } from '@modules/users/index.js';
 import { SharedModule } from '@shared/shared.module.js';
@@ -38,6 +39,7 @@ import { SharedModule } from '@shared/shared.module.js';
     HealthModule,
     PortalModule,
     ProfileModule,
+    ReportPeriodsModule,
     ReportsModule,
     UsersModule,
   ],

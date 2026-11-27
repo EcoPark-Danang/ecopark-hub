@@ -1,14 +1,24 @@
 import { Inject, Injectable } from '@nestjs/common';
 
-import type { Prisma } from '@generated/prisma/client.js';
+import type { Business, Prisma } from '@generated/prisma/client.js';
 import {
   type AuditEventInput,
   AuditLogService,
 } from '@infrastructure/audit/audit-log.service.js';
 import { PrismaService } from '@infrastructure/prisma/prisma.service.js';
 import { AccountTokensRepository } from '@modules/account-tokens/index.js';
+import {
+  type CycleChange,
+  type CycleRejection,
+  findCycleLockedYear,
+  findCycleLockedYears,
+  isAssignableCycleType,
+  lockBusinessRow,
+  resolveCycleChange,
+} from '@shared/report-periods/cycle-change.js';
 
 import {
+  BUSINESS_AUDIT_ACTIONS,
   type BusinessInvitationFilter,
   type BusinessStatsStatus,
 } from './businesses.constants.js';
@@ -20,9 +30,17 @@ import type { UpdateBusinessDto } from './dto/update-business.dto.js';
 type BusinessBaseQuery = Pick<BusinessesQueryDto, 'search' | 'zoneId'>;
 
 export type BusinessUpdateOutcome =
-  | { status: 'updated'; business: BusinessMutationRecord }
+  | {
+      status: 'updated';
+      business: BusinessMutationRecord;
+      reportCycleLockedYear: number | null;
+    }
   | { status: 'not_found' }
-  | { status: 'forbidden' };
+  | { status: 'forbidden' }
+  | CycleRejection;
+export type BusinessCreateOutcome =
+  | { status: 'created'; business: Business }
+  | Extract<CycleRejection, { status: 'supplementary_cycle' }>;
 export type BusinessDeleteOutcome =
   | { status: 'deleted'; id: number; deletedAt: Date }
   | { status: 'not_found' }
@@ -93,8 +111,13 @@ export class BusinessesRepository {
     input: CreateBusinessDto,
     actorId: number,
     event: AuditEventInput,
-  ) {
+  ): Promise<BusinessCreateOutcome> {
     return this.prisma.$transaction(async (transaction) => {
+      if (
+        !(await isAssignableCycleType(transaction, input.reportCycleTypeId))
+      ) {
+        return { status: 'supplementary_cycle' };
+      }
       const business = await transaction.business.create({
         data: {
           name: input.name,
@@ -116,7 +139,7 @@ export class BusinessesRepository {
         ...event,
         entityId: business.id,
       });
-      return business;
+      return { status: 'created', business };
     });
   }
 
@@ -124,10 +147,31 @@ export class BusinessesRepository {
     id: number,
     input: UpdateBusinessDto,
     actorId: number,
-    options: { requireNoUser: boolean },
+    options: { requireNoUser: boolean; now: Date },
     event: AuditEventInput,
   ): Promise<BusinessUpdateOutcome> {
     return this.prisma.$transaction(async (transaction) => {
+      let cycleChange: CycleChange | null = null;
+      if (input.reportCycleTypeId !== undefined) {
+        await lockBusinessRow(transaction, id);
+        const existing = await transaction.business.findFirst({
+          where: { id, deletedAt: null },
+          select: { reportCycleTypeId: true, user: { select: { id: true } } },
+        });
+        if (!existing) return { status: 'not_found' };
+        if (options.requireNoUser && existing.user) {
+          return { status: 'forbidden' };
+        }
+        const resolved = await resolveCycleChange(transaction, {
+          businessId: id,
+          current: existing.reportCycleTypeId,
+          next: input.reportCycleTypeId,
+          now: options.now,
+        });
+        if (resolved.status !== 'resolved') return resolved;
+        cycleChange = resolved.change;
+      }
+
       const where: Prisma.BusinessWhereInput = { id, deletedAt: null };
       if (options.requireNoUser) where.user = { is: null };
       const result = await transaction.business.updateMany({
@@ -166,7 +210,21 @@ export class BusinessesRepository {
           changedFields: Object.keys(input),
         },
       });
-      return { status: 'updated', business };
+      if (cycleChange) {
+        await this.audit.recordInTransaction(transaction, {
+          actorId: event.actorId,
+          action: BUSINESS_AUDIT_ACTIONS.cycleChanged,
+          entityType: 'business',
+          entityId: id,
+          metadata: cycleChange,
+        });
+      }
+      const reportCycleLockedYear = await findCycleLockedYear(
+        transaction,
+        id,
+        options.now,
+      );
+      return { status: 'updated', business, reportCycleLockedYear };
     });
   }
 
@@ -350,6 +408,11 @@ export class BusinessesRepository {
       include: businessPageInclude,
       orderBy: { createdAt: 'desc' },
     });
+  }
+
+  /** `reportCycleLockedYear` of a page of businesses, in one query. */
+  findCycleLockedYears(businessIds: readonly number[], now: Date) {
+    return findCycleLockedYears(this.prisma, businessIds, now);
   }
 
   countFiltered(query: BusinessesQueryDto, now: Date) {

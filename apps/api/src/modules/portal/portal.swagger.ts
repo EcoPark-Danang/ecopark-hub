@@ -19,6 +19,11 @@ export class ConfirmBusinessOnboardingRequestDto {
   @ApiProperty({ default: false })
   isFdi!: boolean;
 
-  @ApiPropertyOptional({ example: 1, nullable: true })
+  @ApiPropertyOptional({
+    example: 1,
+    nullable: true,
+    description:
+      'A recurring cycle type; supplementary is rejected. Locked for the current year once the business has a recurring report in it (CYCLE_LOCKED_FOR_YEAR).',
+  })
   reportCycleTypeId!: number | null;
 }

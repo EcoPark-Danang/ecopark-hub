@@ -6,6 +6,7 @@ import {
   serverFetch,
   serverFetchPaginated,
   serverFetchPaginatedForPage,
+  serverFetchWithStatus,
 } from './server';
 
 vi.mock('next/headers', () => ({
@@ -227,5 +228,28 @@ describe('serverFetch', () => {
     ).rejects.toThrow(
       'REDIRECT:/api/auth/refresh?next=%2Fdoanh-nghiep%2Fbao-cao%2Flich-su',
     );
+  });
+});
+
+describe('serverFetchWithStatus', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it('returns validated data together with the upstream status', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ data: { id: 1, email: 'a@b.co' } }), {
+          status: 201,
+        }),
+      ),
+    );
+    vi.stubEnv('API_INTERNAL_URL', 'http://localhost:3000/api');
+
+    await expect(
+      serverFetchWithStatus('/x', { method: 'POST', schema: userSchema }),
+    ).resolves.toEqual({ data: { id: 1, email: 'a@b.co' }, status: 201 });
   });
 });

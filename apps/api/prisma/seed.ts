@@ -16,10 +16,12 @@ const passwords = new PasswordService();
 
 const cycleTypes = [
   { code: 'monthly', name: 'Hàng tháng', monthCount: 1 },
+  { code: 'bimonthly', name: '2 tháng/lần', monthCount: 2 },
   { code: 'quarterly', name: 'Hàng quý', monthCount: 3 },
   { code: 'every_4_months', name: '4 tháng/lần', monthCount: 4 },
   { code: 'semi_annual', name: '6 tháng/lần', monthCount: 6 },
   { code: 'annual', name: 'Hàng năm', monthCount: 12 },
+  { code: 'supplementary', name: 'Bổ sung', monthCount: null },
 ] as const;
 
 const zones = [

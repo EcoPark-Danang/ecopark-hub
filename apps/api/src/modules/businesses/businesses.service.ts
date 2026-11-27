@@ -11,6 +11,10 @@ import { AppError } from '@shared/errors/app-error.js';
 import { ErrorCode } from '@shared/errors/error-code.js';
 import { getInvitationExpiryHours } from '@shared/invitation/invitation.config.js';
 import { buildOffsetPaginationMeta } from '@shared/pagination/pagination.helpers.js';
+import {
+  cycleRejectionError,
+  isCycleRejection,
+} from '@shared/report-periods/cycle-change-errors.js';
 
 import { BUSINESS_AUDIT_ACTIONS } from './businesses.constants.js';
 import { BusinessesMapper } from './businesses.mapper.js';
@@ -43,7 +47,7 @@ export class BusinessesService {
         status: 409,
       });
     }
-    const created = await this.businessesRepository.createWithAudit(
+    const outcome = await this.businessesRepository.createWithAudit(
       input,
       actorId,
       {
@@ -52,7 +56,9 @@ export class BusinessesService {
         entityType: 'business',
       },
     );
-    return this.businessesMapper.toMutationResult(created);
+    if (outcome.status !== 'created') throw cycleRejectionError(outcome);
+    // A new business has no reports, so its cycle is never locked yet.
+    return this.businessesMapper.toMutationResult(outcome.business, null);
   }
 
   async update(
@@ -65,13 +71,14 @@ export class BusinessesService {
       businessId,
       input,
       actorId,
-      { requireNoUser: actorRole === 'data_entry' },
+      { requireNoUser: actorRole === 'data_entry', now: new Date(Date.now()) },
       {
         actorId,
         action: BUSINESS_AUDIT_ACTIONS.updated,
         entityType: 'business',
       },
     );
+    if (isCycleRejection(outcome)) throw cycleRejectionError(outcome);
     if (outcome.status === 'not_found') {
       throw new AppError({
         code: ErrorCode.NOT_FOUND,
@@ -86,7 +93,10 @@ export class BusinessesService {
         status: 403,
       });
     }
-    return this.businessesMapper.toMutationResult(outcome.business);
+    return this.businessesMapper.toMutationResult(
+      outcome.business,
+      outcome.reportCycleLockedYear,
+    );
   }
 
   async remove(businessId: number, actorId: number) {
@@ -172,7 +182,7 @@ export class BusinessesService {
   }
 
   async findAll(query: BusinessesQueryDto) {
-    const now = new Date();
+    const now = new Date(Date.now());
     const skip = (query.page - 1) * query.limit;
     const baseQuery = { search: query.search, zoneId: query.zoneId };
 
@@ -194,8 +204,16 @@ export class BusinessesService {
       this.businessesRepository.countByStatus(baseQuery, 'disabled', now),
     ]);
 
+    const lockedYears = await this.businessesRepository.findCycleLockedYears(
+      businesses.map((business) => business.id),
+      now,
+    );
     const items = businesses.map((business) =>
-      this.businessesMapper.toListItem(business, now),
+      this.businessesMapper.toListItem(
+        business,
+        now,
+        lockedYears.get(business.id) ?? null,
+      ),
     );
 
     return {

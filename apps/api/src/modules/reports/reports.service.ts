@@ -10,6 +10,8 @@ import {
 import { AppError } from '@shared/errors/app-error.js';
 import { ErrorCode } from '@shared/errors/error-code.js';
 import { buildOffsetPaginationMeta } from '@shared/pagination/pagination.helpers.js';
+import { cycleScopeWhere } from '@shared/report-periods/cycle-lock.js';
+import { reportCalendarDate } from '@shared/report-periods/period-rules.js';
 
 import type { CreateReportDraftDto } from './dto/create-report-draft.dto.js';
 import type { ReportReopenCommand } from './dto/report-reopen.dto.js';
@@ -34,7 +36,7 @@ import {
 } from './reports.constants.js';
 import { ReportsMapper } from './reports.mapper.js';
 import { REPORT_MESSAGES } from './reports.messages.js';
-import { ReportsRepository, reportCalendarDate } from './reports.repository.js';
+import { ReportsRepository } from './reports.repository.js';
 
 function isBusinessActor({ role }: ReportActor): boolean {
   if (role === 'business') return true;
@@ -116,23 +118,17 @@ export class ReportsService {
     }
 
     const now = new Date(Date.now());
-    const calendarDate = reportCalendarDate(now);
-    const periods =
-      business.reportCycleTypeId === null
-        ? []
-        : await this.repository.listSetupPeriods({
-            businessId: business.id,
-            cycleTypeId: business.reportCycleTypeId,
-            includeClosed: !ownBusinessOnly,
-            now,
-            calendarDate,
-          });
+    const periods = await this.repository.listSetupPeriods({
+      businessId: business.id,
+      cycleScope: await this.cycleScopeOf(business),
+      includeClosed: !ownBusinessOnly,
+      now,
+      calendarDate: reportCalendarDate(now),
+    });
 
     return {
       businesses: [this.mapper.toSetupBusiness(business)],
-      periods: periods.map((period) =>
-        this.mapper.toSetupPeriod(period, now, calendarDate),
-      ),
+      periods: periods.map((period) => this.mapper.toSetupPeriod(period, now)),
     };
   }
 
@@ -209,27 +205,28 @@ export class ReportsService {
     }
 
     const now = new Date(Date.now());
-    const period =
-      business.reportCycleTypeId === null
-        ? null
-        : await this.repository.findEligiblePeriod(input.periodId, {
-            cycleTypeId: business.reportCycleTypeId,
-            includeClosed: !ownBusinessOnly,
-            now,
-            calendarDate: reportCalendarDate(now),
-          });
-    if (!period) {
-      const code = ErrorCode.PERIOD_NOT_ELIGIBLE;
-      throw new AppError({ code, ...ERROR_CATALOG[code] });
-    }
-
-    const { created, report } =
-      await this.repository.createOrFindDraftWithAudit(input, {
+    // Period eligibility is checked inside the draft transaction, after the
+    // business row lock, so a concurrent cycle change cannot slip between.
+    const outcome = await this.repository.createOrFindDraftWithAudit(
+      input,
+      {
+        includeClosed: !ownBusinessOnly,
+        now,
+        calendarDate: reportCalendarDate(now),
+      },
+      {
         actorId: actor.id,
         action: REPORT_AUDIT_ACTIONS.created,
         entityType: 'report',
         metadata: { businessId: input.businessId, periodId: input.periodId },
-      });
+      },
+    );
+    if (!outcome) {
+      const code = ErrorCode.PERIOD_NOT_ELIGIBLE;
+      throw new AppError({ code, ...ERROR_CATALOG[code] });
+    }
+
+    const { created, report } = outcome;
     if (report.status !== 'draft' && report.status !== 'rejected') {
       const code = ErrorCode.REPORT_IMMUTABLE;
       throw new AppError({ code, ...ERROR_CATALOG[code] });
@@ -431,6 +428,16 @@ export class ReportsService {
     }
 
     return detailOnly(await this.getDetail(command.reportId, actor));
+  }
+
+  private async cycleScopeOf(business: {
+    id: number;
+    reportCycleTypeId: number | null;
+  }) {
+    const reported = await this.repository.findReportedCyclesByYear(
+      business.id,
+    );
+    return cycleScopeWhere(business.reportCycleTypeId, reported);
   }
 }
 

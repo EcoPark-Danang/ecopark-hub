@@ -142,6 +142,11 @@ export class BusinessesController {
   @Patch(':id')
   @Roles('admin', 'data_entry')
   @ApiBody({ type: UpdateBusinessRequestDto })
+  @ApiErrorResponse({
+    status: 409,
+    code: ErrorCode.CYCLE_LOCKED_FOR_YEAR,
+    description: ERROR_CATALOG.CYCLE_LOCKED_FOR_YEAR.message,
+  })
   async update(
     @Req() request: AuthenticatedRequest,
     @Param('id', ParseIntPipe) businessId: number,
