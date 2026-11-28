@@ -464,6 +464,20 @@ describe('POST /api/reports/drafts', () => {
       app,
       new DocumentBuilder().build(),
     );
+    const schema = document.components?.schemas
+      ?.CreateReportDraftRequestDto as {
+      required?: string[];
+      properties?: Record<string, { description?: string }>;
+    };
+
+    expect(schema.required).toEqual(['periodId']);
+    expect(schema.properties?.businessId?.description).toContain(
+      'Optional for business actors',
+    );
+    expect(schema.properties?.businessId?.description).toContain(
+      'Required for staff actors',
+    );
+
     expect(document.paths['/api/reports/drafts']?.post).toMatchObject({
       requestBody: { required: true },
       responses: {

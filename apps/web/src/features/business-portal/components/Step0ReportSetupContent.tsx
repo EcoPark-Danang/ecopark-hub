@@ -5,6 +5,7 @@ import { getCurrentUser } from '@/lib/auth/current-user';
 import { roleHome } from '@/types/role';
 
 import { getReportSetup } from '../api/report-setup.server';
+import { buildStep0ReportSetupKey } from '../report-form-helpers';
 import { Step0ReportSetup } from './Step0ReportSetup';
 
 export async function Step0ReportSetupContent() {
@@ -25,15 +26,10 @@ export async function Step0ReportSetupContent() {
   const { periods } = onlyBusiness
     ? await getReportSetup(session.accessToken, onlyBusiness.id)
     : setup;
-  const setupKey = JSON.stringify({
+  const setupKey = buildStep0ReportSetupKey({
     businessLocked,
-    businessIds: setup.businesses.map(({ id }) => id),
-    periodContext: periods.map(({ id, report }) => [
-      id,
-      report?.id ?? null,
-      report?.version ?? null,
-      report?.status ?? null,
-    ]),
+    businesses: setup.businesses,
+    periods,
   });
 
   return (
