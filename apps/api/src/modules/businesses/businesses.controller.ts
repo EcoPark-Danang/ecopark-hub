@@ -16,6 +16,7 @@ import {
   ApiBearerAuth,
   ApiBody,
   ApiExtraModels,
+  ApiOkResponse,
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
@@ -41,6 +42,7 @@ import {
 } from './businesses.constants.js';
 import { BusinessesService } from './businesses.service.js';
 import {
+  BusinessDetailResponseDto,
   CreateBusinessRequestDto,
   UpdateBusinessRequestDto,
 } from './businesses.swagger.js';
@@ -66,7 +68,11 @@ type Actor = { id: number; role: string };
 @Controller('businesses')
 @UseGuards(JwtAuthGuard, RolesGuard)
 @ApiTags('businesses')
-@ApiExtraModels(CreateBusinessRequestDto, UpdateBusinessRequestDto)
+@ApiExtraModels(
+  CreateBusinessRequestDto,
+  UpdateBusinessRequestDto,
+  BusinessDetailResponseDto,
+)
 @ApiBearerAuth('accessToken')
 @ApiCommonErrorResponses()
 @ApiErrorResponse({
@@ -126,6 +132,18 @@ export class BusinessesController {
     const result = await this.businesses.findAll(query);
     const { pagination, ...data } = result;
     return envelope(data, { pagination });
+  }
+
+  @Get(':id')
+  @Roles('admin', 'data_entry', 'officer', 'viewer', 'business')
+  @ApiOkResponse({ type: BusinessDetailResponseDto })
+  async getById(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) businessId: number,
+  ) {
+    return envelope(
+      await this.businesses.getById(businessId, this.requireActor(request)),
+    );
   }
 
   @Post(':id/invitation')

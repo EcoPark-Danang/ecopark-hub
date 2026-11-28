@@ -264,6 +264,36 @@ describe('API database readiness and seed', () => {
       const businessToken = await loginBusiness();
 
       for (const [role, token] of [
+        ['admin', adminToken],
+        ['data_entry', dataEntryToken],
+        ['officer', officerToken],
+        ['viewer', viewerToken],
+      ] as const) {
+        const detailResponse = await request(app.getHttpServer())
+          .get(`/api/businesses/${target.id}`)
+          .set('Authorization', `Bearer ${token}`);
+        expect(detailResponse.status, `${role} GET detail`).toBe(200);
+        expect(detailResponse.body).toMatchObject({
+          data: {
+            id: target.id,
+            name: 'HTTP Authorization Target',
+            zone: { id: 1 },
+          },
+        });
+      }
+
+      const ownDetailResponse = await request(app.getHttpServer())
+        .get(`/api/businesses/${businessOwner.id}`)
+        .set('Authorization', `Bearer ${businessToken}`);
+      expect(ownDetailResponse.status).toBe(200);
+      expect(ownDetailResponse.body.data.id).toBe(businessOwner.id);
+
+      const foreignDetailResponse = await request(app.getHttpServer())
+        .get(`/api/businesses/${target.id}`)
+        .set('Authorization', `Bearer ${businessToken}`);
+      expect(foreignDetailResponse.status).toBe(404);
+
+      for (const [role, token] of [
         ['officer', officerToken],
         ['viewer', viewerToken],
         ['business', businessToken],
