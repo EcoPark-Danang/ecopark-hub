@@ -1,7 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { REPORT_STEP_KEYS } from '@ecopark-hub/api-contract';
 
 import { ApiError } from '@/lib/api/errors';
 
@@ -47,9 +49,29 @@ const NO_EMISSION_SECTION = {
   reductionPotential: null,
 };
 
+const WITH_EMISSION_SECTION = {
+  hasEmission: 'yes',
+  emissionSources: ['boiler'],
+  otherSource: '',
+  totalFlow: 1200,
+  pollutants: [{ parameter: 'SO2', concentration: 45 }],
+  treatmentStatus: 'direct',
+  treatmentTechnology: '',
+  treatmentEfficiency: null,
+  treatmentCost: null,
+  ghgStatus: 'no',
+  ghgTotal: null,
+  solutions: ['none'],
+  otherSolution: '',
+  reductionPotential: null,
+};
+
 async function completeAndConfirm() {
   const user = userEvent.setup();
-  completeMock.mockResolvedValue({ version: 9 } as ReportDetail);
+  completeMock.mockResolvedValue({
+    version: 9,
+    completedSteps: [...REPORT_STEP_KEYS],
+  } as ReportDetail);
   render(
     <Step6Emissions
       report={reportStepContext({ section: NO_EMISSION_SECTION })}
@@ -57,18 +79,21 @@ async function completeAndConfirm() {
   );
 
   await user.click(
-    screen.getByRole('button', { name: 'Hoàn tất & Nộp Báo Cáo' }),
+    screen.getByRole('button', { name: 'Hoàn tất & Nộp báo cáo' }),
   );
-  await screen.findByRole('heading', { name: 'Báo cáo đã hoàn thành' });
-  await user.click(screen.getByRole('button', { name: 'Nộp báo cáo' }));
+  const dialog = await screen.findByRole('dialog');
+  await user.click(within(dialog).getByRole('button', { name: 'Nộp báo cáo' }));
 }
 
 describe('Step6Emissions', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('completes the step, then asks to submit instead of navigating', async () => {
+  it('completes the step, updates progress, and asks to submit instead of navigating', async () => {
     const user = userEvent.setup();
-    completeMock.mockResolvedValue({ version: 9 } as ReportDetail);
+    completeMock.mockResolvedValue({
+      version: 9,
+      completedSteps: [...REPORT_STEP_KEYS],
+    } as ReportDetail);
     render(
       <Step6Emissions
         report={reportStepContext({ section: NO_EMISSION_SECTION })}
@@ -76,7 +101,7 @@ describe('Step6Emissions', () => {
     );
 
     await user.click(
-      screen.getByRole('button', { name: 'Hoàn tất & Nộp Báo Cáo' }),
+      screen.getByRole('button', { name: 'Hoàn tất & Nộp báo cáo' }),
     );
 
     expect(
@@ -88,11 +113,136 @@ describe('Step6Emissions', () => {
     });
     expect(push).not.toHaveBeenCalled();
     expect(submitMock).not.toHaveBeenCalled();
-    // The step is completed now, so it can no longer be saved as a draft.
+    // The step is completed now, so draft saving disappears and the progress
+    // bar reflects completion immediately.
     await waitFor(() =>
       expect(
         screen.queryByRole('button', { name: 'Lưu nháp' }),
       ).not.toBeInTheDocument(),
+    );
+    expect(
+      document.querySelector(
+        '[data-step-key="emissions"] [data-step-state="completed"]',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('opens the submit dialog directly without re-completing after cancelling', async () => {
+    const user = userEvent.setup();
+    completeMock.mockResolvedValue({
+      version: 9,
+      completedSteps: [...REPORT_STEP_KEYS],
+    } as ReportDetail);
+    submitMock.mockResolvedValue({ version: 10 } as ReportDetail);
+
+    render(
+      <Step6Emissions
+        report={reportStepContext({ section: NO_EMISSION_SECTION })}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Hoàn tất & Nộp báo cáo' }),
+    );
+    const firstDialog = await screen.findByRole('dialog');
+    await user.click(
+      within(firstDialog).getByRole('button', { name: 'Để sau' }),
+    );
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.getByText(/Báo cáo đã hoàn thành đủ 6 bước và sẵn sàng nộp/),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Nộp báo cáo' }));
+    const secondDialog = await screen.findByRole('dialog');
+    expect(completeMock).toHaveBeenCalledTimes(1);
+
+    await user.click(
+      within(secondDialog).getByRole('button', { name: 'Nộp báo cáo' }),
+    );
+
+    await waitFor(() =>
+      expect(submitMock).toHaveBeenCalledWith({ reportId: 77, version: 9 }),
+    );
+  });
+
+  it('re-saves via complete before opening submit dialog when a completed step is edited', async () => {
+    const user = userEvent.setup();
+    completeMock.mockResolvedValue({
+      version: 10,
+      completedSteps: [...REPORT_STEP_KEYS],
+    } as ReportDetail);
+    submitMock.mockResolvedValue({ version: 11 } as ReportDetail);
+
+    render(
+      <Step6Emissions
+        report={reportStepContext({
+          version: 9,
+          stepStatus: 'completed',
+          completedSteps: [...REPORT_STEP_KEYS],
+          section: WITH_EMISSION_SECTION,
+        })}
+      />,
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Nộp báo cáo' }),
+    ).toBeInTheDocument();
+
+    // Edit via radio (form.setValue with shouldDirty: true).
+    await user.click(screen.getByLabelText('Không phát sinh'));
+
+    expect(
+      screen.getByText(/Bạn có thay đổi chưa lưu ở bước 6/),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Lưu & Nộp báo cáo' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(completeMock).toHaveBeenCalledOnce();
+    expect(completeMock.mock.calls[0]![0]).toMatchObject({
+      reportId: 77,
+      stepKey: 'emissions',
+      version: 9,
+      data: { hasEmission: 'no', totalFlow: null, pollutants: [] },
+    });
+
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Nộp báo cáo' }),
+    );
+
+    await waitFor(() =>
+      expect(submitMock).toHaveBeenCalledWith({ reportId: 77, version: 10 }),
+    );
+  });
+
+  it('submits a pre-completed step directly with the loaded report version', async () => {
+    const user = userEvent.setup();
+    submitMock.mockResolvedValue({ version: 9 } as ReportDetail);
+
+    render(
+      <Step6Emissions
+        report={reportStepContext({
+          version: 8,
+          stepStatus: 'completed',
+          completedSteps: [...REPORT_STEP_KEYS],
+          section: NO_EMISSION_SECTION,
+        })}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Nộp báo cáo' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(completeMock).not.toHaveBeenCalled();
+
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Nộp báo cáo' }),
+    );
+
+    await waitFor(() =>
+      expect(submitMock).toHaveBeenCalledWith({ reportId: 77, version: 8 }),
     );
   });
 

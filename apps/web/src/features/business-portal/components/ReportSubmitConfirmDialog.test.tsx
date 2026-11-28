@@ -16,13 +16,14 @@ describe('ReportSubmitConfirmDialog', () => {
     );
 
     expect(screen.getByText('Báo cáo đã hoàn thành')).toBeInTheDocument();
+    expect(screen.getByText(/Dữ liệu bước 6 đã được lưu/)).toBeInTheDocument();
     expect(screen.getByText(/sẵn sàng để nộp/)).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Nộp báo cáo' }));
     expect(onConfirm).toHaveBeenCalledOnce();
   });
 
-  it('closes on "Hủy" without submitting', async () => {
+  it('closes on "Để sau" without submitting', async () => {
     const onConfirm = vi.fn();
     const onOpenChange = vi.fn();
     render(
@@ -33,7 +34,7 @@ describe('ReportSubmitConfirmDialog', () => {
       />,
     );
 
-    await userEvent.click(screen.getByRole('button', { name: 'Hủy' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Để sau' }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(onConfirm).not.toHaveBeenCalled();
   });
@@ -48,7 +49,7 @@ describe('ReportSubmitConfirmDialog', () => {
       />,
     );
 
-    expect(screen.getByRole('button', { name: 'Hủy' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Để sau' })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Đang nộp/ })).toBeDisabled();
   });
 });
