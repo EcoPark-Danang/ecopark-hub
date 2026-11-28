@@ -10,6 +10,8 @@ import {
 
 import { Input } from '@/components/ui/input';
 
+import { ReportDevAutofillBar } from '../dev/ReportDevAutofillBar';
+import { generateStep5Sample } from '../dev/report-sample-generator';
 import { useReportStep } from '../hooks/useReportStep';
 import { reportStepHref } from '../report-form-helpers';
 import { type FormDefaults, asFormDefaults } from '../report-section-values';
@@ -83,10 +85,20 @@ export function Step5ByproductExchange({
       completedSteps={report.completedSteps}
       currentStep="byproduct-exchange"
       description="Hiện trạng trao đổi phụ phẩm và cộng sinh công nghiệp trong KCN."
+      devTools={
+        <ReportDevAutofillBar
+          disabled={step.isCompleting || step.isSavingDraft}
+          onFillCurrentStep={() => step.resetForm(generateStep5Sample())}
+          onVersionChange={step.setVersion}
+          reportId={report.reportId}
+          stepKey="byproduct-exchange"
+          version={step.version}
+        />
+      }
       title="Báo Cáo Hiện Trạng Môi Trường & Xử Lý Chất Thải Doanh Nghiệp"
     >
       <FormProvider {...form}>
-        <ReportStepForm onSubmit={step.complete}>
+        <ReportStepForm key={step.formResetKey} onSubmit={step.complete}>
           <ReportSection title="1. Trao đổi phụ phẩm trong KCN">
             <ReportRadioGroup
               label="Doanh nghiệp đã từng trao đổi phụ phẩm / CTR với đơn vị khác trong KCN?"

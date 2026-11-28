@@ -10,6 +10,8 @@ import {
   useWatch,
 } from 'react-hook-form';
 
+import { ReportDevAutofillBar } from '../dev/ReportDevAutofillBar';
+import { generateStep3Sample } from '../dev/report-sample-generator';
 import { useReportStep } from '../hooks/useReportStep';
 import { isAllowedReportFile, reportStepHref } from '../report-form-helpers';
 import { type FormDefaults, asFormDefaults } from '../report-section-values';
@@ -195,10 +197,20 @@ export function Step3WastewaterReuse({
           tiêu chuẩn chất lượng phù hợp với mục đích sử dụng dự kiến.
         </ReportInfoAlert>
       }
+      devTools={
+        <ReportDevAutofillBar
+          disabled={step.isCompleting || step.isSavingDraft}
+          onFillCurrentStep={() => step.resetForm(generateStep3Sample())}
+          onVersionChange={step.setVersion}
+          reportId={report.reportId}
+          stepKey="wastewater-reuse"
+          version={step.version}
+        />
+      }
       title="Báo Cáo Hiện Trạng Môi Trường & Xử Lý Chất Thải Doanh Nghiệp"
     >
       <FormProvider {...form}>
-        <ReportStepForm onSubmit={step.complete}>
+        <ReportStepForm key={step.formResetKey} onSubmit={step.complete}>
           <ReportWastewaterTables
             appendPollutant={pollutants.append}
             appendProcess={processRows.append}

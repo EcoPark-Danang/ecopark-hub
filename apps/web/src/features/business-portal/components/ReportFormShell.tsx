@@ -9,6 +9,7 @@ export function ReportFormShell({
   currentStep,
   completedSteps,
   alert,
+  devTools,
   children,
 }: ReportFormShellProps) {
   return (
@@ -26,6 +27,7 @@ export function ReportFormShell({
             currentStep={currentStep}
           />
           {alert}
+          {devTools}
           {children}
         </section>
       </div>

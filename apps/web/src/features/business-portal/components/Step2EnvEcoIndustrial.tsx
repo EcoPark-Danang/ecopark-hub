@@ -13,6 +13,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 
+import { ReportDevAutofillBar } from '../dev/ReportDevAutofillBar';
+import { generateStep2Sample } from '../dev/report-sample-generator';
 import { useReportStep } from '../hooks/useReportStep';
 import { reportStepHref } from '../report-form-helpers';
 import {
@@ -128,10 +130,24 @@ export function Step2EnvEcoIndustrial({
           ứng tiêu chí sinh thái công nghiệp theo Nghị định 35/2022/NĐ-CP.
         </ReportInfoAlert>
       }
+      devTools={
+        <ReportDevAutofillBar
+          disabled={step.isCompleting || step.isSavingDraft}
+          onFillCurrentStep={() => step.resetForm(generateStep2Sample())}
+          onVersionChange={step.setVersion}
+          reportId={report.reportId}
+          stepKey="environment-eco-industrial"
+          version={step.version}
+        />
+      }
       title="Báo Cáo Hiện Trạng Môi Trường & Xử Lý Chất Thải Doanh Nghiệp"
     >
       <FormProvider {...form}>
-        <ReportStepForm className="space-y-7" onSubmit={step.complete}>
+        <ReportStepForm
+          className="space-y-7"
+          key={step.formResetKey}
+          onSubmit={step.complete}
+        >
           <ReportSection title="1. Hồ sơ pháp lý môi trường">
             <ReportRadioGroup
               label="Hồ sơ môi trường đã phê duyệt (ĐTM / Kế hoạch BVMT)"
