@@ -237,12 +237,14 @@ Request:
 
 ```json
 {
-  "businessId": 101,
   "periodId": 202
 }
 ```
 
-The operation is idempotent for `(businessId, periodId)`:
+For a `business` actor, the API derives `businessId` from the authenticated
+actor. The `businessId` field is therefore omitted by the web client. Staff
+actors must provide `businessId`; the API validates that the actor can access
+the selected business. The operation is idempotent for `(businessId, periodId)`:
 
 - if a draft or rejected report exists, return its summary for resume;
 - if no report exists, create one with status `draft`, `version: 1`, the first

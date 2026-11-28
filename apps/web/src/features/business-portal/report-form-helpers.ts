@@ -5,6 +5,11 @@ import {
   type ReportStepKey,
 } from '@ecopark-hub/api-contract';
 
+import type {
+  ReportSetupBusiness,
+  ReportSetupPeriod,
+} from './schemas/report-setup';
+
 export const REPORT_STEP_HREFS = {
   'general-production': '/doanh-nghiep/bao-cao/nop-bao-cao/1',
   'environment-eco-industrial': '/doanh-nghiep/bao-cao/nop-bao-cao/2',
@@ -58,4 +63,12 @@ export function firstIssueStep(
     issues.map(({ path }) => path.split('.')[1]).filter(Boolean),
   );
   return REPORT_STEP_KEYS.find((key) => keys.has(key));
+}
+
+export function buildStep0ReportSetupKey(input: {
+  businessLocked: boolean;
+  businesses: readonly ReportSetupBusiness[];
+  periods: readonly ReportSetupPeriod[];
+}): string {
+  return JSON.stringify(input);
 }

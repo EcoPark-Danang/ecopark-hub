@@ -419,6 +419,84 @@ describe('ReportsService', () => {
   });
 
   describe('createOrResumeDraft', () => {
+    it('derives the business for a business actor when businessId is omitted', async () => {
+      const findOwnSetupBusiness = vi.fn().mockResolvedValue(businessRecord);
+      const createOrFindDraftWithAudit = vi.fn().mockResolvedValue({
+        created: true,
+        report: draftReport,
+      });
+      const service = new ReportsService(
+        { findOwnSetupBusiness, createOrFindDraftWithAudit } as never,
+        mapper,
+      );
+
+      await service.createOrResumeDraft(
+        { periodId: 202 },
+        { id: 42, role: 'business' },
+      );
+
+      expect(findOwnSetupBusiness).toHaveBeenCalledWith(42);
+      expect(createOrFindDraftWithAudit).toHaveBeenCalledWith(
+        { businessId: 101, periodId: 202 },
+        expect.any(Object),
+        expect.any(Object),
+      );
+    });
+
+    it('rejects a legacy business ID that differs from the actor business', async () => {
+      const findOwnSetupBusiness = vi
+        .fn()
+        .mockResolvedValue({ ...businessRecord, id: 101 });
+      const createOrFindDraftWithAudit = vi.fn();
+      const logger = { warn: vi.fn() };
+      const service = new ReportsService(
+        { findOwnSetupBusiness, createOrFindDraftWithAudit } as never,
+        mapper,
+        logger as never,
+      );
+
+      await expect(
+        service.createOrResumeDraft(
+          { businessId: 999, periodId: 202 },
+          { id: 42, role: 'business' },
+        ),
+      ).rejects.toMatchObject({
+        code: ErrorCode.REPORT_BUSINESS_CONTEXT_MISMATCH,
+        status: 409,
+      });
+      expect(createOrFindDraftWithAudit).not.toHaveBeenCalled();
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actorId: 42,
+          actorBusinessId: 101,
+          inputBusinessId: 999,
+          periodId: 202,
+        }),
+        'report.business_context_mismatch',
+      );
+    });
+
+    it('rejects a staff draft request without businessId', async () => {
+      const findSetupBusiness = vi.fn();
+      const createOrFindDraftWithAudit = vi.fn();
+      const service = new ReportsService(
+        { findSetupBusiness, createOrFindDraftWithAudit } as never,
+        mapper,
+      );
+
+      await expect(
+        service.createOrResumeDraft(
+          { periodId: 202 },
+          { id: 1, role: 'officer' },
+        ),
+      ).rejects.toMatchObject({
+        code: ErrorCode.VALIDATION_ERROR,
+        status: 400,
+      });
+      expect(findSetupBusiness).not.toHaveBeenCalled();
+      expect(createOrFindDraftWithAudit).not.toHaveBeenCalled();
+    });
+
     it('creates a new draft and writes audit record with REPORT_AUDIT_ACTIONS.created', async () => {
       const findOwnSetupBusiness = vi.fn().mockResolvedValue(businessRecord);
       const createOrFindDraftWithAudit = vi.fn().mockResolvedValue({
@@ -458,7 +536,7 @@ describe('ReportsService', () => {
       );
     });
 
-    it('throws AppError FORBIDDEN if business actor attempts to create draft for a different business', async () => {
+    it('throws a context mismatch if business actor attempts to create draft for a different business', async () => {
       const findOwnSetupBusiness = vi
         .fn()
         .mockResolvedValue({ ...businessRecord, id: 101 });
@@ -473,8 +551,8 @@ describe('ReportsService', () => {
           { id: 42, role: 'business' },
         ),
       ).rejects.toMatchObject({
-        code: ErrorCode.FORBIDDEN,
-        status: 403,
+        code: ErrorCode.REPORT_BUSINESS_CONTEXT_MISMATCH,
+        status: 409,
       });
     });
 

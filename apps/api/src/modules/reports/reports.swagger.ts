@@ -15,12 +15,14 @@ import {
 } from '@ecopark-hub/api-contract';
 
 export class CreateReportDraftRequestDto {
-  @ApiProperty({
+  @ApiPropertyOptional({
     example: 101,
     minimum: 1,
     maximum: 2_147_483_647,
+    description:
+      'Optional for business actors; the API derives the business from the authenticated actor. Required for staff actors.',
   })
-  businessId!: number;
+  businessId?: number;
 
   @ApiProperty({
     example: 202,

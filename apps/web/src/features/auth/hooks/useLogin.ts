@@ -24,6 +24,7 @@ export function useLogin(next: string | null) {
           ? '/doanh-nghiep/xac-nhan-thong-tin'
           : (safeNext(next) ?? roleHome(user.role))) as Route,
       );
+      router.refresh();
     },
   });
 }

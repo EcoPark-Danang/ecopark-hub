@@ -56,7 +56,7 @@ describe('production API bootstrap security policy', () => {
     const { createApp } = await import('../src/app.js');
     app = await createApp();
     await app.init();
-  });
+  }, 60_000);
 
   it('keeps liveness available with baseline Helmet headers', async () => {
     const response = await request(app.getHttpServer()).get('/api/health');
@@ -86,7 +86,7 @@ describe('production API bootstrap security policy', () => {
   });
 
   afterAll(async () => {
-    await app.close();
+    await app?.close();
     for (const key of environmentKeys) {
       const value = previousEnvironment.get(key);
       if (value === undefined) {

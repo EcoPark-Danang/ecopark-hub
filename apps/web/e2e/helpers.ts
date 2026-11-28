@@ -31,6 +31,12 @@ export const USERS = {
     password: 'Business@12345',
     home: '/doanh-nghiep',
   },
+  business_b: {
+    email: 'business-b@ecopark.local',
+    taxCode: '0401892341',
+    password: 'BusinessB@12345',
+    home: '/doanh-nghiep',
+  },
 } as const;
 
 export type MockRole = keyof typeof USERS;
@@ -46,7 +52,7 @@ export async function login(
     next ? `/dang-nhap?next=${encodeURIComponent(next)}` : '/dang-nhap',
   );
   await page.waitForTimeout(5_000);
-  if (role === 'business') {
+  if (user.taxCode) {
     await page.getByLabel(/^Mã số thuế/).fill(user.taxCode ?? '');
   } else {
     const staffTab = page.getByRole('tab', {

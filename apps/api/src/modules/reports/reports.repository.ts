@@ -24,7 +24,7 @@ import {
 } from '@shared/report-periods/cycle-lock.js';
 import { reportCalendarDate } from '@shared/report-periods/period-rules.js';
 
-import type { CreateReportDraftDto } from './dto/create-report-draft.dto.js';
+import type { CreateReportDraftCommand } from './dto/create-report-draft.dto.js';
 import type { ReportReopenCommand } from './dto/report-reopen.dto.js';
 import type { ReportReviewCommand } from './dto/report-review.dto.js';
 import type { ReportStepCommand } from './dto/report-step-command.dto.js';
@@ -420,7 +420,7 @@ export type DraftEligibility = Omit<PeriodEligibility, 'cycleScope'>;
  */
 async function findEligibleDraftPeriod(
   transaction: Prisma.TransactionClient,
-  input: CreateReportDraftDto,
+  input: CreateReportDraftCommand,
   eligibility: DraftEligibility,
 ) {
   const business = await transaction.business.findUnique({
@@ -1237,7 +1237,7 @@ export class ReportsRepository {
    * business row lock serializes this with cycle changes (contract 2.7).
    */
   async createOrFindDraftWithAudit(
-    input: CreateReportDraftDto,
+    input: CreateReportDraftCommand,
     eligibility: DraftEligibility,
     event: AuditEventInput,
   ) {

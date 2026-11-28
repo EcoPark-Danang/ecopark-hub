@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 
 import {
   ERROR_CATALOG,
@@ -7,13 +7,17 @@ import {
   type ReportReviewQueueQuery,
 } from '@ecopark-hub/api-contract';
 
+import { ApplicationLogger } from '@infrastructure/logger/application.logger.js';
 import { AppError } from '@shared/errors/app-error.js';
 import { ErrorCode } from '@shared/errors/error-code.js';
 import { buildOffsetPaginationMeta } from '@shared/pagination/pagination.helpers.js';
 import { cycleScopeWhere } from '@shared/report-periods/cycle-lock.js';
 import { reportCalendarDate } from '@shared/report-periods/period-rules.js';
 
-import type { CreateReportDraftDto } from './dto/create-report-draft.dto.js';
+import type {
+  CreateReportDraftCommand,
+  CreateReportDraftDto,
+} from './dto/create-report-draft.dto.js';
 import type { ReportReopenCommand } from './dto/report-reopen.dto.js';
 import type { ReportReviewCommand } from './dto/report-review.dto.js';
 import type { ReportStepCommand } from './dto/report-step-command.dto.js';
@@ -91,6 +95,9 @@ export class ReportsService {
   constructor(
     @Inject(ReportsRepository) private readonly repository: ReportsRepository,
     @Inject(ReportsMapper) private readonly mapper: ReportsMapper,
+    @Optional()
+    @Inject(ApplicationLogger)
+    private readonly logger?: Pick<ApplicationLogger, 'warn'>,
   ) {}
 
   async getSetup({ businessId }: ReportsSetupQueryDto, actor: ReportActor) {
@@ -185,9 +192,17 @@ export class ReportsService {
 
   async createOrResumeDraft(input: CreateReportDraftDto, actor: ReportActor) {
     const ownBusinessOnly = isBusinessActor(actor);
+    if (!ownBusinessOnly && input.businessId === undefined) {
+      throw new AppError({
+        code: ErrorCode.VALIDATION_ERROR,
+        message: ERROR_CATALOG.VALIDATION_ERROR.message,
+        status: ERROR_CATALOG.VALIDATION_ERROR.status,
+      });
+    }
+
     const business = ownBusinessOnly
       ? await this.repository.findOwnSetupBusiness(actor.id)
-      : await this.repository.findSetupBusiness(input.businessId);
+      : await this.repository.findSetupBusiness(input.businessId!);
 
     if (!business) {
       throw new AppError({
@@ -196,19 +211,38 @@ export class ReportsService {
         status: 404,
       });
     }
-    if (business.id !== input.businessId) {
+    if (
+      ownBusinessOnly &&
+      input.businessId !== undefined &&
+      business.id !== input.businessId
+    ) {
+      this.logger?.warn(
+        {
+          event: 'report.business_context_mismatch',
+          actorId: actor.id,
+          actorBusinessId: business.id,
+          inputBusinessId: input.businessId,
+          periodId: input.periodId,
+        },
+        'report.business_context_mismatch',
+      );
       throw new AppError({
-        code: ErrorCode.FORBIDDEN,
-        message: ERROR_CATALOG.FORBIDDEN.message,
-        status: ERROR_CATALOG.FORBIDDEN.status,
+        code: ErrorCode.REPORT_BUSINESS_CONTEXT_MISMATCH,
+        message: ERROR_CATALOG.REPORT_BUSINESS_CONTEXT_MISMATCH.message,
+        status: ERROR_CATALOG.REPORT_BUSINESS_CONTEXT_MISMATCH.status,
       });
     }
+
+    const command: CreateReportDraftCommand = {
+      businessId: business.id,
+      periodId: input.periodId,
+    };
 
     const now = new Date(Date.now());
     // Period eligibility is checked inside the draft transaction, after the
     // business row lock, so a concurrent cycle change cannot slip between.
     const outcome = await this.repository.createOrFindDraftWithAudit(
-      input,
+      command,
       {
         includeClosed: !ownBusinessOnly,
         now,
@@ -218,7 +252,7 @@ export class ReportsService {
         actorId: actor.id,
         action: REPORT_AUDIT_ACTIONS.created,
         entityType: 'report',
-        metadata: { businessId: input.businessId, periodId: input.periodId },
+        metadata: command,
       },
     );
     if (!outcome) {
