@@ -99,6 +99,38 @@ describe('Step1GeneralProduction', () => {
     expect(input).toBeInvalid();
   });
 
+  it('allows two-decimal input on resource, fuel, and cost fields while keeping headcounts whole numbers', () => {
+    render(<Step1GeneralProduction report={reportStepContext()} />);
+
+    const decimalLabels = [
+      'Nước sạch',
+      'Điện lưới quốc gia (EVN)',
+      'Điện tái tạo tự dùng',
+      'Công suất lò hơi',
+      'Khối lượng than',
+      'Sinh khối (Viên nén/Trấu)',
+      'Khí dầu mỏ hóa lỏng (LPG/Gas)',
+      'Dầu máy phát / xe nâng (DO / FO)',
+      'Khối lượng nhiên liệu khác mỗi tháng',
+      'Chi phí tiền điện',
+      'Chi phí mua nhiên liệu đốt',
+      'Doanh thu phụ phẩm / tái chế',
+    ];
+    for (const label of decimalLabels) {
+      expect(screen.getByLabelText(label)).toHaveAttribute('step', '0.01');
+    }
+
+    const integerLabels = [
+      'Tổng số nhân viên',
+      'Công nhân chính thức',
+      'Công nhân thời vụ',
+      'Lao động khác',
+    ];
+    for (const label of integerLabels) {
+      expect(screen.getByLabelText(label)).not.toHaveAttribute('step');
+    }
+  });
+
   it('saves the whole form as a draft with empty numbers as null', async () => {
     const user = userEvent.setup();
     saveDraftMock.mockResolvedValue(detail(5));

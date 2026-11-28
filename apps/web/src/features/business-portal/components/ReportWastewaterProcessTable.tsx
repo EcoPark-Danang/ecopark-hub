@@ -48,6 +48,7 @@ export function ReportWastewaterProcessTable({
                 <td className="px-3 py-2">
                   <input
                     className="w-full min-w-0 rounded border px-1.5 py-1 text-xs"
+                    step="0.01"
                     type="number"
                     {...register(`processRows.${index}.percentage` as const, {
                       setValueAs: (value: string) => Number(value),

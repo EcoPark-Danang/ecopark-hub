@@ -212,6 +212,7 @@ export function Step3WastewaterReuse({
                   label="Lưu lượng nước thải trung bình"
                   name="wastewaterFlow"
                   required
+                  step="0.01"
                   unit="m³/ngày"
                 />
                 <ReportFieldLabel help="Ước tính % tổng lưu lượng, ghi rõ tên công đoạn và phần trăm nước sử dụng cho công đoạn (nếu có)">
@@ -238,6 +239,7 @@ export function Step3WastewaterReuse({
                   inputClassName="sm:max-w-[calc(50%-0.5rem)]"
                   label="Tổng công suất hệ thống xử lý nước thải tại chỗ"
                   name="treatmentCapacity"
+                  step="0.01"
                   unit="m³/ngày đêm"
                 />
                 <ReportFieldLabel help="Mô tả tổng hệ thống xử lý nước thải gồm những hệ nào và công suất xử lý của từng hệ">
