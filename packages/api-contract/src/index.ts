@@ -14,6 +14,10 @@ export {
   type ErrorIssue,
 } from './error-envelope.js';
 export {
+  businessDetailSchema,
+  type BusinessDetail,
+} from './business-detail.js';
+export {
   AIR_EMISSION_SOURCE_CODES,
   DISCHARGE_MODE_CODES,
   EMISSION_REDUCTION_MEASURE_CODES,
