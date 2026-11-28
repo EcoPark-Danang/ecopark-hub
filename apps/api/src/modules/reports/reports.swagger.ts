@@ -198,12 +198,23 @@ export class ReportReviewQueuePersonDto {
   fullName!: string;
 }
 
+export class ReportReviewQueueZoneDto {
+  @ApiProperty({ example: 2 })
+  id!: number;
+
+  @ApiProperty({ example: 'KCN Hòa Khánh' })
+  name!: string;
+}
+
 export class ReportReviewQueueBusinessDto {
   @ApiProperty({ example: 14 })
   id!: number;
 
   @ApiProperty({ example: 'Công ty TNHH Bao bì Thuận Phát' })
   name!: string;
+
+  @ApiProperty({ type: ReportReviewQueueZoneDto })
+  zone!: ReportReviewQueueZoneDto;
 }
 
 export class ReportReviewQueuePeriodDto {

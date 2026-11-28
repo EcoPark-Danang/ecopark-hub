@@ -41,7 +41,11 @@ describe('ReportsController API Contract', () => {
         items: [
           {
             id: 12,
-            business: { id: 14, name: 'Công ty A' },
+            business: {
+              id: 14,
+              name: 'Công ty A',
+              zone: { id: 2, name: 'KCN Hòa Khánh' },
+            },
             period: { id: 5, name: 'Quý IV/2026' },
             createdBy: null,
             submittedBy: { id: 62, fullName: 'Trần Minh Quân' },

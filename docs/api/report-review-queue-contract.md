@@ -39,7 +39,11 @@ Results are sorted by `submittedAt DESC, id DESC`.
         "id": 12,
         "business": {
           "id": 14,
-          "name": "Công ty TNHH Bao bì Thuận Phát"
+          "name": "Công ty TNHH Bao bì Thuận Phát",
+          "zone": {
+            "id": 2,
+            "name": "KCN Hòa Khánh"
+          }
         },
         "period": {
           "id": 5,
