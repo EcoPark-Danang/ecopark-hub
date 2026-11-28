@@ -18,6 +18,7 @@ import {
   type Step1GeneralProductionValues,
   fromStep1Section,
   step1GeneralProductionSchema,
+  toIndustrialParkOption,
   toStep1Payload,
 } from '../schemas/step1-general-production';
 import type { ReportStepContext } from '../types/report-form';
@@ -79,12 +80,22 @@ export function Step1GeneralProduction({
   report: ReportStepContext;
 }) {
   const form = useForm<Step1GeneralProductionValues>({
-    // TODO: auto-fill the business block (name, tax code, zone, address) from
-    // the business API by `businessId` once it exists; typed in until then.
-    defaultValues: fromStep1Section(DEFAULT_VALUES, report.section),
+    defaultValues: fromStep1Section(
+      DEFAULT_VALUES,
+      report.section,
+      report.businessDetail,
+    ),
     mode: 'onBlur',
     resolver: zodResolver(step1GeneralProductionSchema),
   });
+  const businessPark = report.businessDetail
+    ? toIndustrialParkOption(report.businessDetail.zone.name)
+    : null;
+  const industrialParkOptions = businessPark
+    ? INDUSTRIAL_PARK_OPTIONS.some(({ value }) => value === businessPark.value)
+      ? INDUSTRIAL_PARK_OPTIONS
+      : [...INDUSTRIAL_PARK_OPTIONS, businessPark]
+    : INDUSTRIAL_PARK_OPTIONS;
   const step = useReportStep({
     report,
     stepKey: 'general-production',
@@ -113,12 +124,14 @@ export function Step1GeneralProduction({
               label="Tên Đơn vị / Doanh nghiệp (DN)"
               name="businessName"
               placeholder="VD: Công ty TNHH Sản xuất & Công nghệ Xanh Đà Nẵng"
+              readOnly={Boolean(report.businessDetail)}
               required
             />
             <ReportTextField<Step1GeneralProductionValues>
               label="Mã số thuế / Mã số doanh nghiệp"
               name="taxCode"
               placeholder="Nhập 10 hoặc 13 chữ số"
+              readOnly={Boolean(report.businessDetail)}
               required
             />
             <ReportFieldStack>
@@ -130,6 +143,7 @@ export function Step1GeneralProduction({
                 name="industrialPark"
                 render={({ field }) => (
                   <Select
+                    disabled={Boolean(report.businessDetail)}
                     onValueChange={(value) =>
                       field.onChange(value === EMPTY_SELECT_VALUE ? '' : value)
                     }
@@ -147,7 +161,7 @@ export function Step1GeneralProduction({
                       <SelectItem value={EMPTY_SELECT_VALUE}>
                         -- Vui lòng chọn KCN --
                       </SelectItem>
-                      {INDUSTRIAL_PARK_OPTIONS.map(({ value, label }) => (
+                      {industrialParkOptions.map(({ value, label }) => (
                         <SelectItem key={value} value={value}>
                           {label}
                         </SelectItem>
@@ -164,6 +178,7 @@ export function Step1GeneralProduction({
               label="Địa chỉ trụ sở / nhà xưởng trong KCN"
               name="address"
               placeholder="VD: Đường số 3, KCN Hòa Khánh, Phường Hòa Khánh Bắc, Quận Liên Chiểu"
+              readOnly={Boolean(report.businessDetail)}
               required
             />
             <ReportTextField<Step1GeneralProductionValues>

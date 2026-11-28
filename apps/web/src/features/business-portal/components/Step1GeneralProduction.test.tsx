@@ -67,6 +67,20 @@ const completedSection = {
   environmentalDamageCost: '',
 };
 
+const businessDetail = {
+  id: 1,
+  name: 'Công ty TNHH Minh Phát',
+  taxCode: '0401234567',
+  email: 'business@example.com',
+  phone: '0904567890',
+  address: 'Đường số 3, KCN Hòa Khánh',
+  zone: { id: 1, name: 'Khu công nghiệp Hòa Khánh' },
+  operatingStatus: 'active' as const,
+  isFdi: false,
+  reportCycleTypeId: 1,
+  reportCycleLockedYear: null,
+};
+
 function detail(version: number): ReportDetail {
   return { version } as ReportDetail;
 }
@@ -158,6 +172,25 @@ describe('Step1GeneralProduction', () => {
       version: 4,
       data: { industrialPark: 'hoa-khanh', totalEmployees: 120 },
     });
+  });
+
+  it('prefills the business profile and prevents editing its fields', () => {
+    render(
+      <Step1GeneralProduction report={reportStepContext({ businessDetail })} />,
+    );
+
+    expect(screen.getByDisplayValue(businessDetail.name)).toHaveAttribute(
+      'readonly',
+    );
+    expect(screen.getByDisplayValue(businessDetail.taxCode)).toHaveAttribute(
+      'readonly',
+    );
+    expect(screen.getByDisplayValue(businessDetail.address)).toHaveAttribute(
+      'readonly',
+    );
+    expect(
+      screen.getByRole('combobox', { name: 'Khu công nghiệp trực thuộc' }),
+    ).toBeDisabled();
   });
 
   it('reloads the report when the version is stale', async () => {

@@ -14,6 +14,36 @@ let businesses = [...mockBusinesses];
 const businessReportCounts = new Map<number, number>([[4, 1]]);
 
 export const businessesHandlers = [
+  // GET /api/businesses/:id (business detail used by report step 1)
+  http.get(`${API}/businesses/:id`, ({ params }) => {
+    const id = Number(params.id);
+    const business = businesses.find((item) => item.id === id);
+    if (!business) {
+      return HttpResponse.json(
+        {
+          error: { code: 'NOT_FOUND', message: BUSINESS_MESSAGES.api.notFound },
+        },
+        { status: 404 },
+      );
+    }
+
+    return HttpResponse.json({
+      data: {
+        id: business.id,
+        name: business.name,
+        taxCode: business.taxCode,
+        email: business.email,
+        phone: business.phone,
+        address: business.address,
+        zone: { id: business.zoneId, name: business.zoneName },
+        operatingStatus: business.operatingStatus,
+        isFdi: business.isFdi,
+        reportCycleTypeId: business.reportCycleTypeId ?? null,
+        reportCycleLockedYear: business.reportCycleLockedYear ?? null,
+      },
+    });
+  }),
+
   // GET /api/businesses (list with search, status, zone filter)
   http.get(`${API}/businesses`, ({ request }) => {
     const url = new URL(request.url);
