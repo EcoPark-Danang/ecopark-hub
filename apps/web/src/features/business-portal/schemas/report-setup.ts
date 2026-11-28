@@ -60,7 +60,7 @@ export const reportSetupQuerySchema = z.object({
 });
 
 export const createReportDraftInputSchema = z.object({
-  businessId: z.number().int().positive(),
+  businessId: z.number().int().positive().optional(),
   periodId: z.number().int().positive(),
 });
 

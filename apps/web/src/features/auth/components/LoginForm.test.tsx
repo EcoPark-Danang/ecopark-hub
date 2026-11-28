@@ -106,6 +106,7 @@ describe('LoginForm', () => {
     await waitFor(() => {
       expect(replace).toHaveBeenCalledWith('/quan-tri');
     });
+    expect(refresh).toHaveBeenCalledOnce();
   });
 
   it('sends an activated business to onboarding before the portal', async () => {

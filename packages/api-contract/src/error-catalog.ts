@@ -28,6 +28,7 @@ export const ERROR_CODES = {
   REPORT_NOT_READY: 'REPORT_NOT_READY',
   REPORT_STATUS_INVALID: 'REPORT_STATUS_INVALID',
   PERIOD_NOT_ELIGIBLE: 'PERIOD_NOT_ELIGIBLE',
+  REPORT_BUSINESS_CONTEXT_MISMATCH: 'REPORT_BUSINESS_CONTEXT_MISMATCH',
   PERIOD_OVERLAP: 'PERIOD_OVERLAP',
   PERIOD_IN_USE: 'PERIOD_IN_USE',
   PERIOD_ARCHIVED: 'PERIOD_ARCHIVED',
@@ -181,6 +182,11 @@ export const ERROR_CATALOG: Record<ErrorCode, ErrorDefinition> = {
     status: 409,
     retryable: false,
     message: 'Kỳ báo cáo không đủ điều kiện cho thao tác này.',
+  },
+  REPORT_BUSINESS_CONTEXT_MISMATCH: {
+    status: 409,
+    retryable: false,
+    message: 'Ngữ cảnh doanh nghiệp của báo cáo đã thay đổi.',
   },
   PERIOD_OVERLAP: {
     status: 409,

@@ -150,7 +150,7 @@ describe('ReportsController API Contract', () => {
 
       const res = mockResponse();
       const request = { user: { sub: 42, role: 'business' } };
-      const body = { businessId: 101, periodId: 202 };
+      const body = { periodId: 202 };
 
       const result = await controller.createDraft(
         request as never,

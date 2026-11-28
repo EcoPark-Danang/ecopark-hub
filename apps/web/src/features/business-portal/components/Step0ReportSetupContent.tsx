@@ -25,9 +25,20 @@ export async function Step0ReportSetupContent() {
   const { periods } = onlyBusiness
     ? await getReportSetup(session.accessToken, onlyBusiness.id)
     : setup;
+  const setupKey = JSON.stringify({
+    businessLocked,
+    businessIds: setup.businesses.map(({ id }) => id),
+    periodContext: periods.map(({ id, report }) => [
+      id,
+      report?.id ?? null,
+      report?.version ?? null,
+      report?.status ?? null,
+    ]),
+  });
 
   return (
     <Step0ReportSetup
+      key={setupKey}
       backHref={roleHome(role)}
       businessLocked={businessLocked}
       businesses={setup.businesses}

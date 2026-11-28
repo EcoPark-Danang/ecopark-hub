@@ -147,6 +147,11 @@ describe('canonical error catalog', () => {
         retryable: false,
         message: 'Kỳ báo cáo không đủ điều kiện cho thao tác này.',
       },
+      REPORT_BUSINESS_CONTEXT_MISMATCH: {
+        status: 409,
+        retryable: false,
+        message: 'Ngữ cảnh doanh nghiệp của báo cáo đã thay đổi.',
+      },
       PERIOD_OVERLAP: {
         status: 409,
         retryable: false,

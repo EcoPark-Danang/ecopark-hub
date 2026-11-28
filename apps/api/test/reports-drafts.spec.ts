@@ -182,10 +182,30 @@ describe('POST /api/reports/drafts', () => {
   });
 
   it('rejects a business actor targeting another business before period or report lookup', async () => {
-    await create('business', { ...input, businessId: 999 }).expect(403);
+    const response = await create('business', {
+      ...input,
+      businessId: 999,
+    }).expect(409);
+    expect(response.body).toMatchObject({
+      error: { code: 'REPORT_BUSINESS_CONTEXT_MISMATCH' },
+    });
     expect(prisma.business.findFirst).not.toHaveBeenCalled();
     expect(prisma.reportPeriod.findFirst).not.toHaveBeenCalled();
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('derives the business for a business actor when the request omits businessId', async () => {
+    await create('business', { periodId: input.periodId }).expect(201);
+    expect(transaction.report.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { businessId_periodId: input },
+      }),
+    );
+    expect(transaction.report.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ businessId: business.id }),
+      }),
+    );
   });
 
   it('returns 404 for a missing staff selection', async () => {
