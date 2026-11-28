@@ -1,4 +1,8 @@
-import type { ReportStatus, ReportStepKey } from '@ecopark-hub/api-contract';
+import type {
+  ReportReviewDecision,
+  ReportStatus,
+  ReportStepKey,
+} from '@ecopark-hub/api-contract';
 
 export type ReviewStepNote = {
   id: string;
@@ -312,9 +316,9 @@ export type ReportReviewDetail = {
   };
 };
 
-export type ReviewConclusionResult = 'approved' | 'needs_revision' | 'rejected';
+export type ReviewConclusionResult = ReportReviewDecision;
 
 export type ReviewConclusionDraft = {
-  result: ReviewConclusionResult;
+  decision: ReportReviewDecision;
   comment: string;
 };

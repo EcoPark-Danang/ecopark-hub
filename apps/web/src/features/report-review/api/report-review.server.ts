@@ -8,7 +8,10 @@ import { getCurrentUser } from '@/lib/auth/current-user';
 
 import type { ReportReviewDetail } from '../types';
 import { toReportReviewDetail } from './report-review.mapper';
-import { reportReviewResponseSchema } from './report-review.schema';
+import {
+  MAX_REPORT_ID,
+  reportReviewResponseSchema,
+} from './report-review.schema';
 
 export function parseReportId(value: string): number | null {
   if (!/^\d+$/.test(value)) {
@@ -19,7 +22,7 @@ export function parseReportId(value: string): number | null {
 
   return Number.isSafeInteger(reportId) &&
     reportId > 0 &&
-    reportId <= 2_147_483_647
+    reportId <= MAX_REPORT_ID
     ? reportId
     : null;
 }
