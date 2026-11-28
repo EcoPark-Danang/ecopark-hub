@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import type { BusinessDetail } from '@ecopark-hub/api-contract';
+
 import type { Business, Prisma } from '@generated/prisma/client.js';
 import {
   type AuditEventInput,
@@ -28,6 +30,10 @@ import type { CreateBusinessDto } from './dto/create-business.dto.js';
 import type { UpdateBusinessDto } from './dto/update-business.dto.js';
 
 type BusinessBaseQuery = Pick<BusinessesQueryDto, 'search' | 'zoneId'>;
+
+export type BusinessDetailActor = { id: number; role: string };
+
+export type BusinessDetailRecord = BusinessDetail;
 
 export type BusinessUpdateOutcome =
   | {
@@ -75,6 +81,19 @@ const businessMutationSelect = {
   updatedAt: true,
 } satisfies Prisma.BusinessSelect;
 
+const businessDetailSelect = {
+  id: true,
+  name: true,
+  taxCode: true,
+  email: true,
+  phone: true,
+  address: true,
+  operatingStatus: true,
+  isFdi: true,
+  reportCycleTypeId: true,
+  zone: { select: { id: true, name: true } },
+} satisfies Prisma.BusinessSelect;
+
 const businessPageInclude = {
   zone: true,
   user: {
@@ -105,6 +124,35 @@ export class BusinessesRepository {
       },
       select: { id: true },
     });
+  }
+
+  async findDetail(
+    businessId: number,
+    actor: BusinessDetailActor,
+    now = new Date(Date.now()),
+  ): Promise<BusinessDetailRecord | null> {
+    const where: Prisma.BusinessWhereInput = {
+      id: businessId,
+      deletedAt: null,
+    };
+    if (actor.role === 'business') {
+      where.user = { is: { id: actor.id } };
+    }
+
+    const business = await this.prisma.business.findFirst({
+      where,
+      select: businessDetailSelect,
+    });
+    if (!business) return null;
+
+    return {
+      ...business,
+      reportCycleLockedYear: await findCycleLockedYear(
+        this.prisma,
+        businessId,
+        now,
+      ),
+    };
   }
 
   createWithAudit(

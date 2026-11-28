@@ -9,6 +9,57 @@ import { BusinessesRepository } from './businesses.repository.js';
 import { BusinessesService } from './businesses.service.js';
 
 describe('BusinessesService', () => {
+  it('returns mapped business detail for an authorized actor', async () => {
+    const detail = {
+      id: 11,
+      name: 'Example Co',
+      taxCode: '0401234567',
+      email: null,
+      phone: null,
+      address: 'Da Nang',
+      zone: { id: 1, name: 'KCN Hòa Khánh' },
+      operatingStatus: 'active' as const,
+      isFdi: false,
+      reportCycleTypeId: null,
+      reportCycleLockedYear: null,
+    };
+    const findDetail = vi.fn().mockResolvedValue(detail);
+    const toDetail = vi.fn().mockReturnValue(detail);
+    const service = new BusinessesService(
+      { findDetail } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { toDetail } as never,
+    );
+
+    await expect(
+      service.getById(11, { id: 7, role: 'business' }),
+    ).resolves.toEqual(detail);
+    expect(findDetail).toHaveBeenCalledWith(11, { id: 7, role: 'business' });
+    expect(toDetail).toHaveBeenCalledWith(detail);
+  });
+
+  it('maps a missing business detail to the standard not-found error', async () => {
+    const service = new BusinessesService(
+      { findDetail: vi.fn().mockResolvedValue(null) } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    await expect(
+      service.getById(999, { id: 7, role: 'business' }),
+    ).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      status: 404,
+      message: BUSINESS_MESSAGES.notFound,
+    });
+  });
+
   it('creates a business with the actor audit fields', async () => {
     const createWithAudit = vi.fn().mockResolvedValue({
       status: 'created',

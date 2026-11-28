@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 
+import type { BusinessDetail } from '@ecopark-hub/api-contract';
+
 import type { BusinessOperatingStatus } from './businesses.constants.js';
+import type { BusinessDetailRecord } from './businesses.repository.js';
 import type {
   BusinessListItem,
   BusinessMutationRecord,
@@ -30,6 +33,22 @@ type BusinessRecord = {
 
 @Injectable()
 export class BusinessesMapper {
+  toDetail(business: BusinessDetailRecord): BusinessDetail {
+    return {
+      id: business.id,
+      name: business.name,
+      taxCode: business.taxCode,
+      email: business.email,
+      phone: business.phone,
+      address: business.address,
+      zone: business.zone,
+      operatingStatus: business.operatingStatus,
+      isFdi: business.isFdi,
+      reportCycleTypeId: business.reportCycleTypeId,
+      reportCycleLockedYear: business.reportCycleLockedYear,
+    };
+  }
+
   toMutationResult(
     business: BusinessMutationRecord,
     reportCycleLockedYear: number | null,
