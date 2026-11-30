@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { type FormEvent, useState, useTransition } from 'react';
 
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
@@ -10,6 +10,7 @@ import {
   FormProvider,
   useFieldArray,
   useForm,
+  useFormState,
   useWatch,
 } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -39,6 +40,7 @@ import { ReportEmissionsTable } from './ReportEmissionsTable';
 import {
   ReportActionBar,
   ReportCheckboxGroup,
+  ReportInfoAlert,
   ReportRadioGroup,
   ReportSection,
 } from './ReportFormPrimitives';
@@ -65,11 +67,13 @@ const DEFAULT_VALUES: FormDefaults<EmissionsReportValues> = {
   reductionPotential: undefined,
 };
 
+const DIRTY_OPTIONS = { shouldDirty: true } as const;
+
 export function Step6Emissions({ report }: { report: ReportStepContext }) {
   const router = useRouter();
   const [isSubmitting, startSubmitting] = useTransition();
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [submitVersion, setSubmitVersion] = useState(report.version);
+  const [completedSteps, setCompletedSteps] = useState(report.completedSteps);
   const form = useForm<EmissionsReportValues>({
     defaultValues: asFormDefaults(
       fromEmissionsSection(DEFAULT_VALUES, report.section),
@@ -77,17 +81,31 @@ export function Step6Emissions({ report }: { report: ReportStepContext }) {
     mode: 'onBlur',
     resolver: zodResolver(emissionsReportSchema),
   });
-  // "Hoàn tất & Nộp" completes step 6, then asks to submit (contract 4.6).
+  const { isDirty } = useFormState({ control: form.control });
+  // Step 6 saves via complete when draft or edited, then asks to submit (contract 4.6).
   const step = useReportStep({
     report,
     stepKey: 'emissions',
     form,
     toPayload: toEmissionsPayload,
     onCompleted: (detail) => {
-      setSubmitVersion(detail.version);
+      setCompletedSteps((current) =>
+        Array.isArray(detail.completedSteps)
+          ? detail.completedSteps
+          : current.includes('emissions')
+            ? current
+            : [...current, 'emissions'],
+      );
       setConfirmOpen(true);
     },
   });
+  const isStepCompleted = step.stepStatus === 'completed';
+  const needsSaveBeforeSubmit = !isStepCompleted || isDirty;
+  const continueLabel = !isStepCompleted
+    ? 'Hoàn tất & Nộp báo cáo'
+    : isDirty
+      ? 'Lưu & Nộp báo cáo'
+      : 'Nộp báo cáo';
   const pollutants = useFieldArray({
     control: form.control,
     name: 'pollutants',
@@ -139,7 +157,7 @@ export function Step6Emissions({ report }: { report: ReportStepContext }) {
       try {
         await submitReport({
           reportId: report.reportId,
-          version: submitVersion,
+          version: step.version,
         });
       } catch (error) {
         handleSubmitError(error);
@@ -151,15 +169,42 @@ export function Step6Emissions({ report }: { report: ReportStepContext }) {
     });
   };
 
+  const handleFormSubmit = (event: FormEvent<HTMLFormElement>) => {
+    if (!needsSaveBeforeSubmit) {
+      event.preventDefault();
+      setConfirmOpen(true);
+      return;
+    }
+    void step.complete(event);
+  };
+
+  const statusAlert = isStepCompleted ? (
+    <ReportInfoAlert>
+      {isDirty ? (
+        <>
+          Bạn có thay đổi chưa lưu ở bước 6. Bấm{' '}
+          <strong>Lưu &amp; Nộp báo cáo</strong> để cập nhật bước 6 trước khi
+          nộp.
+        </>
+      ) : (
+        <>
+          Báo cáo đã hoàn thành đủ 6 bước và sẵn sàng nộp. Bạn có thể kiểm tra
+          lại thông tin hoặc bấm <strong>Nộp báo cáo</strong> ngay.
+        </>
+      )}
+    </ReportInfoAlert>
+  ) : undefined;
+
   return (
     <ReportFormShell
-      completedSteps={report.completedSteps}
+      alert={statusAlert}
+      completedSteps={completedSteps}
       currentStep="emissions"
       description="Hiện trạng phát sinh khí thải và giải pháp giảm phát thải khí nhà kính."
       title="Báo Cáo Hiện Trạng Môi Trường & Xử Lý Chất Thải Doanh Nghiệp"
     >
       <FormProvider {...form}>
-        <ReportStepForm onSubmit={step.complete}>
+        <ReportStepForm onSubmit={handleFormSubmit}>
           <ReportSection title="1. Nguồn phát sinh & quy mô khí thải">
             <ReportRadioGroup
               label="Doanh nghiệp có phát sinh khí thải trong quá trình sản xuất không?"
@@ -168,6 +213,7 @@ export function Step6Emissions({ report }: { report: ReportStepContext }) {
                 form.setValue(
                   'hasEmission',
                   value as EmissionsReportValues['hasEmission'],
+                  DIRTY_OPTIONS,
                 )
               }
               options={[
@@ -184,9 +230,9 @@ export function Step6Emissions({ report }: { report: ReportStepContext }) {
                   onChange={(value) => {
                     const next =
                       value as EmissionsReportValues['emissionSources'];
-                    form.setValue('emissionSources', next);
+                    form.setValue('emissionSources', next, DIRTY_OPTIONS);
                     if (!next.includes('other')) {
-                      form.setValue('otherSource', '');
+                      form.setValue('otherSource', '', DIRTY_OPTIONS);
                     }
                   }}
                   options={[
@@ -234,11 +280,15 @@ export function Step6Emissions({ report }: { report: ReportStepContext }) {
                   onChange={(value) => {
                     const next =
                       value as EmissionsReportValues['treatmentStatus'];
-                    form.setValue('treatmentStatus', next);
+                    form.setValue('treatmentStatus', next, DIRTY_OPTIONS);
                     if (next !== 'has_system') {
-                      form.setValue('treatmentTechnology', '');
-                      form.setValue('treatmentEfficiency', undefined);
-                      form.setValue('treatmentCost', undefined);
+                      form.setValue('treatmentTechnology', '', DIRTY_OPTIONS);
+                      form.setValue(
+                        'treatmentEfficiency',
+                        undefined,
+                        DIRTY_OPTIONS,
+                      );
+                      form.setValue('treatmentCost', undefined, DIRTY_OPTIONS);
                       form.clearErrors([
                         'treatmentEfficiency',
                         'treatmentCost',
@@ -277,9 +327,9 @@ export function Step6Emissions({ report }: { report: ReportStepContext }) {
                   name="ghgStatus"
                   onChange={(value) => {
                     const next = value as EmissionsReportValues['ghgStatus'];
-                    form.setValue('ghgStatus', next);
+                    form.setValue('ghgStatus', next, DIRTY_OPTIONS);
                     if (next !== 'done') {
-                      form.setValue('ghgTotal', undefined);
+                      form.setValue('ghgTotal', undefined, DIRTY_OPTIONS);
                     }
                   }}
                   options={[
@@ -312,13 +362,17 @@ export function Step6Emissions({ report }: { report: ReportStepContext }) {
                       justSelectedNone
                         ? ['none']
                         : selected.filter((item) => item !== 'none');
-                    form.setValue('solutions', next);
+                    form.setValue('solutions', next, DIRTY_OPTIONS);
                     if (next.includes('none')) {
-                      form.setValue('reductionPotential', undefined);
+                      form.setValue(
+                        'reductionPotential',
+                        undefined,
+                        DIRTY_OPTIONS,
+                      );
                       form.clearErrors('reductionPotential');
                     }
                     if (!next.includes('other')) {
-                      form.setValue('otherSolution', '');
+                      form.setValue('otherSolution', '', DIRTY_OPTIONS);
                     }
                   }}
                   options={[
@@ -356,8 +410,8 @@ export function Step6Emissions({ report }: { report: ReportStepContext }) {
           ) : null}
           <ReportActionBar
             backHref={reportStepHref('byproduct-exchange', report.reportId)}
-            continueLabel="Hoàn tất & Nộp Báo Cáo"
-            isPending={step.isCompleting}
+            continueLabel={continueLabel}
+            isPending={step.isCompleting || isSubmitting}
             isSavingDraft={step.isSavingDraft}
             {...(step.canSaveDraft ? { onSaveDraft: step.saveDraft } : {})}
           />

@@ -48,6 +48,10 @@ export const reportIdSchema = z.coerce
   .positive()
   .max(2_147_483_647);
 
+export const reportParamsSchema = z.object({
+  reportId: reportIdSchema,
+});
+
 export const reportStepParamsSchema = z.object({
   reportId: reportIdSchema,
   stepKey: reportStepKeySchema,
@@ -55,4 +59,8 @@ export const reportStepParamsSchema = z.object({
 
 export const reportStepBodySchema = z.object({
   data: z.record(z.string(), z.unknown()),
+});
+
+export const reportSubmitBodySchema = z.strictObject({
+  confirmation: z.literal(true),
 });
