@@ -311,6 +311,7 @@ export function Step6Emissions({ report }: { report: ReportStepContext }) {
                     <ReportNumberField<EmissionsReportValues>
                       label="Hiệu suất ước tính"
                       name="treatmentEfficiency"
+                      step="0.01"
                       unit="%"
                     />
                     <ReportNumberField<EmissionsReportValues>

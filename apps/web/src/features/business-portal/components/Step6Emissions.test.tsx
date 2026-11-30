@@ -88,6 +88,15 @@ async function completeAndConfirm() {
 describe('Step6Emissions', () => {
   beforeEach(() => vi.clearAllMocks());
 
+  it('allows two-decimal input on treatment efficiency', () => {
+    render(<Step6Emissions report={reportStepContext()} />);
+
+    expect(screen.getByLabelText('Hiệu suất ước tính')).toHaveAttribute(
+      'step',
+      '0.01',
+    );
+  });
+
   it('completes the step, updates progress, and asks to submit instead of navigating', async () => {
     const user = userEvent.setup();
     completeMock.mockResolvedValue({

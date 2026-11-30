@@ -274,6 +274,7 @@ export function Step1GeneralProduction({
                 label="Nước sạch"
                 name="cleanWaterMonthly"
                 required
+                step="0.01"
                 unit="m³/tháng"
               />
               <ReportTextField<Step1GeneralProductionValues>
@@ -286,16 +287,19 @@ export function Step1GeneralProduction({
                 label="Điện lưới quốc gia (EVN)"
                 name="gridElectricityMonthly"
                 required
+                step="0.01"
                 unit="kWh/tháng"
               />
               <ReportNumberField<Step1GeneralProductionValues>
                 label="Điện tái tạo tự dùng"
                 name="renewableElectricityMonthly"
+                step="0.01"
                 unit="kWh/tháng"
               />
               <ReportNumberField<Step1GeneralProductionValues>
                 label="Công suất lò hơi"
                 name="boilerCapacity"
+                step="0.01"
                 unit="tấn/giờ"
               />
             </div>
@@ -319,6 +323,7 @@ export function Step1GeneralProduction({
                     aria-label="Khối lượng than"
                     id="report-coalMonthly"
                     placeholder="0"
+                    step="0.01"
                     type="number"
                     unit="tấn/tháng"
                     {...form.register('coalMonthly', {
@@ -334,16 +339,19 @@ export function Step1GeneralProduction({
               <ReportNumberField<Step1GeneralProductionValues>
                 label="Sinh khối (Viên nén/Trấu)"
                 name="biomassMonthly"
+                step="0.01"
                 unit="tấn/tháng"
               />
               <ReportNumberField<Step1GeneralProductionValues>
                 label="Khí dầu mỏ hóa lỏng (LPG/Gas)"
                 name="lpgMonthly"
+                step="0.01"
                 unit="kg/tháng"
               />
               <ReportNumberField<Step1GeneralProductionValues>
                 label="Dầu máy phát / xe nâng (DO / FO)"
                 name="dieselMonthly"
+                step="0.01"
                 unit="lít/tháng"
               />
               <div className="sm:col-span-2">
@@ -365,6 +373,7 @@ export function Step1GeneralProduction({
                       aria-label="Khối lượng nhiên liệu khác mỗi tháng"
                       id="report-otherFuelMonthly"
                       placeholder="Khối lượng"
+                      step="0.01"
                       type="number"
                       {...form.register('otherFuelMonthly', {
                         setValueAs: (value: string) =>
@@ -393,16 +402,19 @@ export function Step1GeneralProduction({
                 label="Chi phí tiền điện"
                 name="electricityCostMonthly"
                 // required
+                step="0.01"
                 unit="VND/tháng"
               />
               <ReportNumberField<Step1GeneralProductionValues>
                 label="Chi phí mua nhiên liệu đốt"
                 name="fuelCostMonthly"
+                step="0.01"
                 unit="VND/tháng"
               />
               <ReportNumberField<Step1GeneralProductionValues>
                 label="Doanh thu phụ phẩm / tái chế"
                 name="recycledRevenueMonthly"
+                step="0.01"
                 unit="VND/tháng"
               />
             </div>
