@@ -877,6 +877,8 @@ describe('ReportsRepository review queue', () => {
     submittedAt: new Date('2026-11-08T16:40:00.000Z'),
     businessId: 14,
     businessName: 'Công ty A',
+    zoneId: 2,
+    zoneName: 'KCN Hòa Khánh',
     periodId: 5,
     periodName: 'Quý IV/2026',
     periodStartDate: new Date('2026-10-01T00:00:00.000Z'),
@@ -926,7 +928,11 @@ describe('ReportsRepository review queue', () => {
         version: 7,
         status: 'under_review',
         submittedAt: row.submittedAt,
-        business: { id: 14, name: 'Công ty A' },
+        business: {
+          id: 14,
+          name: 'Công ty A',
+          zone: { id: 2, name: 'KCN Hòa Khánh' },
+        },
         period: {
           id: 5,
           name: 'Quý IV/2026',

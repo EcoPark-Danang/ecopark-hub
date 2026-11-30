@@ -359,7 +359,11 @@ export type ReportReviewQueueRecord = {
   version: number;
   status: 'under_review';
   submittedAt: Date;
-  business: { id: number; name: string };
+  business: {
+    id: number;
+    name: string;
+    zone: { id: number; name: string };
+  };
   period: {
     id: number;
     name: string;
@@ -447,6 +451,8 @@ type ReviewQueueRawRow = {
   submittedAt: Date;
   businessId: number;
   businessName: string;
+  zoneId: number;
+  zoneName: string;
   periodId: number;
   periodName: string;
   periodStartDate: Date;
@@ -860,6 +866,8 @@ export class ReportsRepository {
         r.submitted_at AS "submittedAt",
         b.id AS "businessId",
         b.name AS "businessName",
+        z.id AS "zoneId",
+        z.name AS "zoneName",
         p.id AS "periodId",
         p.name AS "periodName",
         p.start_date AS "periodStartDate",
@@ -868,6 +876,7 @@ export class ReportsRepository {
         submitted_by.full_name AS "submittedByFullName"
       FROM reports r
       INNER JOIN businesses b ON b.id = r.business_id
+      INNER JOIN industrial_zones z ON z.id = b.zone_id
       INNER JOIN report_periods p ON p.id = r.period_id
       INNER JOIN report_cycle_types c ON c.id = p.cycle_type_id
       INNER JOIN users submitted_by ON submitted_by.id = r.submitted_by
@@ -903,7 +912,11 @@ export class ReportsRepository {
       version: row.version,
       status: row.status,
       submittedAt: row.submittedAt,
-      business: { id: row.businessId, name: row.businessName },
+      business: {
+        id: row.businessId,
+        name: row.businessName,
+        zone: { id: row.zoneId, name: row.zoneName },
+      },
       period: {
         id: row.periodId,
         name: row.periodName,

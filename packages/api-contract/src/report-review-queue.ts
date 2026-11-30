@@ -37,6 +37,10 @@ export const reportReviewQueueItemSchema = z.strictObject({
   business: z.strictObject({
     id: z.number().int().positive(),
     name: z.string().trim().min(1),
+    zone: z.strictObject({
+      id: z.number().int().positive(),
+      name: z.string().trim().min(1),
+    }),
   }),
   period: z.strictObject({
     id: z.number().int().positive(),

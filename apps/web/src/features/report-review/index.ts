@@ -19,3 +19,4 @@ export {
   type ReviewStepConfig,
 } from './config/review-steps';
 export type { ReportReviewDetail } from './types';
+export { formatReviewDateTime } from './utils/format';

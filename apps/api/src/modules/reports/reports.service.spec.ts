@@ -644,7 +644,11 @@ describe('ReportsService review queue', () => {
     version: 7,
     status: 'under_review' as const,
     submittedAt: new Date('2026-11-08T16:40:00.000Z'),
-    business: { id: 14, name: 'Công ty A' },
+    business: {
+      id: 14,
+      name: 'Công ty A',
+      zone: { id: 2, name: 'KCN Hòa Khánh' },
+    },
     period: {
       id: 5,
       name: 'Quý IV/2026',
@@ -680,7 +684,11 @@ describe('ReportsService review queue', () => {
         items: [
           {
             id: 12,
-            business: { id: 14, name: 'Công ty A' },
+            business: {
+              id: 14,
+              name: 'Công ty A',
+              zone: { id: 2, name: 'KCN Hòa Khánh' },
+            },
             period: { id: 5, name: 'Quý IV/2026' },
             createdBy: { id: 42, fullName: 'Nguyễn Văn A' },
             submittedBy: { id: 62, fullName: 'Trần Minh Quân' },
