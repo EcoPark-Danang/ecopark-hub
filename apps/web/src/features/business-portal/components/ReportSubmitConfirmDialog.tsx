@@ -42,8 +42,8 @@ export function ReportSubmitConfirmDialog({
             <div>
               <DialogTitle>Báo cáo đã hoàn thành</DialogTitle>
               <DialogDescription className="mt-1">
-                Báo cáo đã hoàn thành, sẵn sàng để nộp. Bạn có muốn nộp báo cáo
-                ngay bây giờ không?
+                Dữ liệu bước 6 đã được lưu và báo cáo sẵn sàng để nộp. Bạn có
+                muốn nộp báo cáo ngay bây giờ không?
               </DialogDescription>
             </div>
           </div>
@@ -55,7 +55,7 @@ export function ReportSubmitConfirmDialog({
             type="button"
             variant="outline"
           >
-            Hủy
+            Để sau
           </Button>
           <Button
             className="gap-2"
