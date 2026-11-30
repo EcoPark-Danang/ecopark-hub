@@ -50,6 +50,77 @@ export const reportsHandlers = [
     });
   }),
 
+  http.get(`${API}/reports/:reportId`, ({ request, params }) => {
+    const user = authenticatedBusiness(request);
+    if (!user) return unauthorized();
+    const businessId = user.businessId;
+    if (businessId === null) return unauthorized();
+    const reportId = Number(params.reportId);
+    if (!Number.isInteger(reportId) || reportId < 1) {
+      return HttpResponse.json(
+        {
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: 'Dữ liệu không hợp lệ.',
+          },
+        },
+        { status: 400 },
+      );
+    }
+
+    return HttpResponse.json({
+      data: {
+        id: reportId,
+        businessId,
+        periodId: period.id,
+        status: 'draft',
+        version: 1,
+        currentStep: 'general-production',
+        completedSteps: [],
+        progress: {
+          'general-production': {
+            status: 'draft',
+            completedAt: null,
+            completedById: null,
+          },
+          'environment-eco-industrial': {
+            status: 'draft',
+            completedAt: null,
+            completedById: null,
+          },
+          'wastewater-reuse': {
+            status: 'draft',
+            completedAt: null,
+            completedById: null,
+          },
+          'solid-waste': {
+            status: 'draft',
+            completedAt: null,
+            completedById: null,
+          },
+          'byproduct-exchange': {
+            status: 'draft',
+            completedAt: null,
+            completedById: null,
+          },
+          emissions: {
+            status: 'draft',
+            completedAt: null,
+            completedById: null,
+          },
+        },
+        sections: {
+          'general-production': null,
+          'environment-eco-industrial': null,
+          'wastewater-reuse': null,
+          'solid-waste': null,
+          'byproduct-exchange': null,
+          emissions: null,
+        },
+      },
+    });
+  }),
+
   http.post(`${API}/reports/drafts`, async ({ request }) => {
     const user = authenticatedBusiness(request);
     if (!user) return unauthorized();

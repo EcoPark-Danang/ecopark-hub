@@ -8,6 +8,7 @@ import {
 } from '@ecopark-hub/api-contract';
 
 import { SessionUnavailable } from '@/components/shared/SessionUnavailable';
+import { getBusinessDetail } from '@/features/businesses/api/business-detail.server';
 import { ApiError } from '@/lib/api/errors';
 import { getCurrentUser } from '@/lib/auth/current-user';
 
@@ -94,6 +95,13 @@ export async function ReportStepContent({
     stepStatus: detail.progress[stepKey].status,
     section: detail.sections[stepKey],
   };
+
+  if (stepKey === 'general-production') {
+    report.businessDetail = await getBusinessDetail(
+      session.accessToken,
+      detail.businessId,
+    );
+  }
 
   // A new version remounts the form, so a refetch after a conflict shows the
   // latest server values.

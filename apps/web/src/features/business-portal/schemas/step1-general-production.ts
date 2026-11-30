@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import type { BusinessDetail } from '@ecopark-hub/api-contract';
+
 import { hydrateSection, withNullNumbers } from '../report-section-values';
 
 const nonNegativeNumber = z
@@ -65,6 +67,44 @@ export const INDUSTRIAL_PARK_OPTIONS = [
   { value: 'dich-vu-thuy-san', label: 'KCN Dịch vụ Thủy sản Đà Nẵng' },
 ] as const;
 
+/**
+ * Normalizes zone names before matching the current hard-coded form options.
+ *
+ * This is a compatibility bridge for the current API, where the business
+ * detail contains a zone name while the form still stores a local option
+ * value. Once a zones API provides stable `{ id, name }` options, replace
+ * this name-based matching with `zone.id` and remove this normalization.
+ */
+function normalizeIndustrialParkName(value: string): string {
+  return value
+    .toLocaleLowerCase('vi-VN')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/\bkhu\s+cong\s+nghiep\b|\bkcn\b/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Resolves an API zone name to the current Step 1 select option.
+ *
+ * The fallback keeps an unknown API zone visible instead of dropping the
+ * profile value. When the zones API is available, this helper can be replaced
+ * by a direct lookup keyed by `zone.id`, with the API-provided `zone.name` as
+ * the display label.
+ */
+export function toIndustrialParkOption(zoneName: string): {
+  value: string;
+  label: string;
+} {
+  const normalizedZoneName = normalizeIndustrialParkName(zoneName);
+  const option = INDUSTRIAL_PARK_OPTIONS.find(
+    ({ label }) => normalizeIndustrialParkName(label) === normalizedZoneName,
+  );
+  return option ?? { value: zoneName, label: zoneName };
+}
+
 const STEP1_OPTIONAL_NUMBER_KEYS = [
   'seasonalEmployees',
   'otherEmployees',
@@ -86,13 +126,23 @@ const STEP1_OPTIONAL_NUMBER_KEYS = [
 export function fromStep1Section(
   defaults: Step1GeneralProductionValues,
   section: Record<string, unknown> | null,
+  business?: BusinessDetail,
 ): Step1GeneralProductionValues {
   const values = hydrateSection(defaults, section);
   const park = INDUSTRIAL_PARK_OPTIONS.find(
     ({ value, label }) =>
       value === values.industrialPark || label === values.industrialPark,
   );
-  return { ...values, industrialPark: park?.value ?? '' };
+  const reportValues = { ...values, industrialPark: park?.value ?? '' };
+  if (!business) return reportValues;
+
+  return {
+    ...reportValues,
+    businessName: business.name,
+    taxCode: business.taxCode,
+    industrialPark: toIndustrialParkOption(business.zone.name).value,
+    address: business.address ?? '',
+  };
 }
 
 /**
