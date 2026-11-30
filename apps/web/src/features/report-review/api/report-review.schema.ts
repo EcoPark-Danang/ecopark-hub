@@ -3,9 +3,32 @@ import { z } from 'zod';
 import {
   REPORT_STEP_KEYS,
   type ReportStepKey,
+  reportReviewRequestSchema,
   reportStatusSchema,
   reportStepStatusSchema,
 } from '@ecopark-hub/api-contract';
+
+export const MAX_REPORT_ID = 2_147_483_647;
+
+export const reportReviewParamsSchema = z.object({
+  reportId: z
+    .string()
+    .regex(/^\d+$/)
+    .transform(Number)
+    .pipe(z.number().int().positive().max(MAX_REPORT_ID)),
+});
+
+export const reportReviewBodySchema = reportReviewRequestSchema.superRefine(
+  (body, context) => {
+    if (body.decision === 'rejected' && !body.comment) {
+      context.addIssue({
+        code: 'custom',
+        path: ['comment'],
+        message: 'Vui lòng nhập ý kiến thẩm định khi yêu cầu bổ sung.',
+      });
+    }
+  },
+);
 
 function stepRecord<T extends z.ZodType>(item: T) {
   return z.object(

@@ -1,24 +1,44 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ApiError } from '@/lib/api/errors';
+
+import { submitReportReview } from '../api/report-review.api';
 import { createSampleReportReview } from '../data/sample-report-review';
+import type { ReportReviewDetail } from '../types';
 import { ReportReviewShell } from './ReportReviewShell';
 import { ReviewStepContent } from './ReviewStepContent';
 
-const navigation = vi.hoisted(() => ({ segment: '1' as string | null }));
+const navigation = vi.hoisted(() => ({
+  segment: '1' as string | null,
+  refresh: vi.fn(),
+}));
 
 vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: navigation.refresh }),
   useSelectedLayoutSegment: () => navigation.segment,
 }));
 
-const toastInfo = vi.hoisted(() => vi.fn());
+const toastMocks = vi.hoisted(() => ({
+  info: vi.fn(),
+  success: vi.fn(),
+  error: vi.fn(),
+}));
 
-vi.mock('sonner', () => ({ toast: { info: toastInfo } }));
+vi.mock('sonner', () => ({ toast: toastMocks }));
 
-function renderShell() {
+vi.mock('../api/report-review.api', () => ({
+  submitReportReview: vi.fn(),
+}));
+
+const submitReportReviewMock = vi.mocked(submitReportReview);
+
+function renderShell(overrides: Partial<ReportReviewDetail> = {}) {
   return render(
-    <ReportReviewShell detail={createSampleReportReview(148)}>
+    <ReportReviewShell
+      detail={{ ...createSampleReportReview(148), ...overrides }}
+    >
       <p>Nội dung bước</p>
     </ReportReviewShell>,
   );
@@ -27,7 +47,11 @@ function renderShell() {
 describe('ReportReviewShell', () => {
   beforeEach(() => {
     navigation.segment = '1';
-    toastInfo.mockClear();
+    navigation.refresh.mockClear();
+    toastMocks.info.mockClear();
+    toastMocks.success.mockClear();
+    toastMocks.error.mockClear();
+    submitReportReviewMock.mockReset();
   });
 
   it('renders the header, the active step and its content', () => {
@@ -108,7 +132,7 @@ describe('ReportReviewShell', () => {
     expect(screen.getByText('1 ghi chú')).toBeInTheDocument();
   });
 
-  it('opens the conclusion drawer with the notes summary', async () => {
+  it('renders only approve and request-revision options without save draft', async () => {
     const user = userEvent.setup();
 
     renderShell();
@@ -122,27 +146,235 @@ describe('ReportReviewShell', () => {
     });
 
     expect(within(drawer).queryByRole('alert')).toBeNull();
+    expect(within(drawer).getAllByRole('radio')).toHaveLength(2);
+    expect(
+      within(drawer).getByRole('radio', { name: /Đạt – Hoàn thành/ }),
+    ).not.toBeChecked();
     expect(
       within(drawer).getByRole('radio', { name: /Yêu cầu bổ sung/ }),
     ).not.toBeChecked();
+    expect(
+      within(drawer).queryByRole('radio', { name: /Không đạt/ }),
+    ).toBeNull();
+    expect(
+      within(drawer).queryByRole('button', { name: /Lưu nháp/ }),
+    ).toBeNull();
+  });
 
+  it('submits a rejection with a required comment and switches to read-only', async () => {
+    const user = userEvent.setup();
+    const reviewed: ReportReviewDetail = {
+      ...createSampleReportReview(148),
+      status: 'rejected',
+      statusLabel: 'Yêu cầu bổ sung',
+      version: 2,
+      stepNotes: {},
+      reviewComment: 'Đề nghị giải trình',
+    };
+    submitReportReviewMock.mockResolvedValue(reviewed);
+
+    renderShell();
+
+    await user.click(
+      screen.getByRole('button', { name: 'Kết luận thẩm định' }),
+    );
+
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Kết luận thẩm định',
+    });
     const comment = within(drawer).getByRole('textbox', {
       name: 'Ý kiến thẩm định',
     });
-
-    await user.clear(comment);
-    await user.type(comment, 'Đề nghị giải trình');
-
-    expect(within(drawer).getByText(/^18\/\d+$/)).toBeInTheDocument();
+    const submitButton = within(drawer).getByRole('button', {
+      name: /Gửi kết luận/,
+    });
 
     await user.click(
       within(drawer).getByRole('radio', { name: /Yêu cầu bổ sung/ }),
+    );
+    await user.clear(comment);
+
+    expect(submitButton).toBeDisabled();
+    expect(
+      within(drawer).getByText('Bắt buộc nhập ý kiến khi yêu cầu bổ sung.'),
+    ).toBeInTheDocument();
+
+    await user.type(comment, 'Đề nghị giải trình');
+
+    expect(within(drawer).getByText('18/1000')).toBeInTheDocument();
+    expect(submitButton).toBeEnabled();
+
+    await user.click(submitButton);
+
+    await waitFor(() =>
+      expect(submitReportReviewMock).toHaveBeenCalledWith({
+        reportId: 148,
+        version: 1,
+        decision: 'rejected',
+        comment: 'Đề nghị giải trình',
+      }),
+    );
+    expect(toastMocks.success).toHaveBeenCalledWith(
+      'Đã gửi yêu cầu bổ sung cho doanh nghiệp.',
+    );
+    expect(navigation.refresh).toHaveBeenCalledOnce();
+    expect(screen.getByText('Báo cáo đã được thẩm định')).toBeInTheDocument();
+    expect(screen.getAllByText('Yêu cầu bổ sung').length).toBeGreaterThan(0);
+    expect(
+      screen.queryByRole('button', { name: 'Kết luận thẩm định' }),
+    ).toBeNull();
+  });
+
+  it('submits an approval without a comment', async () => {
+    const user = userEvent.setup();
+    const reviewed: ReportReviewDetail = {
+      ...createSampleReportReview(148),
+      status: 'approved',
+      statusLabel: 'Đã duyệt',
+      version: 2,
+      stepNotes: {},
+      reviewComment: '',
+    };
+    submitReportReviewMock.mockResolvedValue(reviewed);
+
+    renderShell({ stepNotes: {} });
+
+    await user.click(
+      screen.getByRole('button', { name: 'Kết luận thẩm định' }),
+    );
+
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Kết luận thẩm định',
+    });
+
+    await user.click(
+      within(drawer).getByRole('radio', { name: /Đạt – Hoàn thành/ }),
     );
     await user.click(
       within(drawer).getByRole('button', { name: /Gửi kết luận/ }),
     );
 
-    expect(toastInfo).toHaveBeenCalledOnce();
+    await waitFor(() =>
+      expect(submitReportReviewMock).toHaveBeenCalledWith({
+        reportId: 148,
+        version: 1,
+        decision: 'approved',
+        comment: '',
+      }),
+    );
+    expect(toastMocks.success).toHaveBeenCalledWith('Đã phê duyệt báo cáo.');
+    expect(navigation.refresh).toHaveBeenCalledOnce();
+    expect(screen.getByText('Báo cáo đã được thẩm định')).toBeInTheDocument();
+    expect(screen.getAllByText('Đã duyệt').length).toBeGreaterThan(0);
+  });
+
+  it('closes the drawer and refreshes when the report version conflicts', async () => {
+    const user = userEvent.setup();
+    submitReportReviewMock.mockRejectedValue(
+      new ApiError({
+        status: 412,
+        code: 'REPORT_EDIT_CONFLICT',
+        message: 'Báo cáo đã được thay đổi bởi người dùng khác.',
+      }),
+    );
+
+    renderShell({ stepNotes: {} });
+
+    await user.click(
+      screen.getByRole('button', { name: 'Kết luận thẩm định' }),
+    );
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Kết luận thẩm định',
+    });
+    await user.click(
+      within(drawer).getByRole('radio', { name: /Đạt – Hoàn thành/ }),
+    );
+    await user.click(
+      within(drawer).getByRole('button', { name: /Gửi kết luận/ }),
+    );
+
+    await waitFor(() => expect(navigation.refresh).toHaveBeenCalledOnce());
+    expect(toastMocks.error).toHaveBeenCalledWith(
+      'Báo cáo đã được thay đổi bởi người dùng khác. Đang tải lại dữ liệu mới nhất.',
+    );
+    expect(
+      screen.queryByRole('dialog', { name: 'Kết luận thẩm định' }),
+    ).toBeNull();
+  });
+
+  it('keeps the drawer open and shows an error toast on forbidden submission', async () => {
+    const user = userEvent.setup();
+    submitReportReviewMock.mockRejectedValue(
+      new ApiError({
+        status: 403,
+        code: 'FORBIDDEN',
+        message: 'Bạn không có quyền thực hiện thao tác này.',
+      }),
+    );
+
+    renderShell({ stepNotes: {} });
+
+    await user.click(
+      screen.getByRole('button', { name: 'Kết luận thẩm định' }),
+    );
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Kết luận thẩm định',
+    });
+    await user.click(
+      within(drawer).getByRole('radio', { name: /Đạt – Hoàn thành/ }),
+    );
+    await user.click(
+      within(drawer).getByRole('button', { name: /Gửi kết luận/ }),
+    );
+
+    await waitFor(() =>
+      expect(toastMocks.error).toHaveBeenCalledWith(
+        'Bạn không có quyền thực hiện thao tác này.',
+      ),
+    );
+    expect(
+      screen.getByRole('dialog', { name: 'Kết luận thẩm định' }),
+    ).toBeInTheDocument();
+    expect(navigation.refresh).not.toHaveBeenCalled();
+  });
+
+  it('maps server comment validation issues inline inside the drawer', async () => {
+    const user = userEvent.setup();
+    submitReportReviewMock.mockRejectedValue(
+      new ApiError({
+        status: 400,
+        code: 'VALIDATION_ERROR',
+        message: 'Dữ liệu không hợp lệ.',
+        details: {
+          issues: [
+            {
+              path: 'comment',
+              message: 'Vui lòng nhập ý kiến thẩm định khi yêu cầu bổ sung.',
+            },
+          ],
+        },
+      }),
+    );
+
+    renderShell({ stepNotes: {} });
+
+    await user.click(
+      screen.getByRole('button', { name: 'Kết luận thẩm định' }),
+    );
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Kết luận thẩm định',
+    });
+    await user.click(
+      within(drawer).getByRole('radio', { name: /Đạt – Hoàn thành/ }),
+    );
+    await user.click(
+      within(drawer).getByRole('button', { name: /Gửi kết luận/ }),
+    );
+
+    expect(await within(drawer).findByRole('alert')).toHaveTextContent(
+      'Vui lòng nhập ý kiến thẩm định khi yêu cầu bổ sung.',
+    );
+    expect(toastMocks.error).not.toHaveBeenCalled();
   });
 
   it('lists numbered steps without the word Bước in the conclusion summary', async () => {
@@ -244,15 +476,33 @@ describe('ReportReviewShell', () => {
       expect(await openComment(user)).toHaveValue('');
     });
 
-    it('keeps 500 characters for typing on top of the summary', async () => {
+    it('caps total comment length at 1000 characters and blocks submission when notes exceed it', async () => {
       const user = userEvent.setup();
 
-      renderShell();
+      renderShell({
+        stepNotes: {
+          'general-production': [
+            { id: '1', content: 'A'.repeat(480), createdAt: null },
+            { id: '2', content: 'B'.repeat(480), createdAt: null },
+            { id: '3', content: 'C'.repeat(100), createdAt: null },
+          ],
+        },
+      });
 
       const comment = await openComment(user);
+      const drawer = screen.getByRole('dialog', { name: 'Kết luận thẩm định' });
 
-      expect(comment.value).toContain(SAMPLE_NOTE);
-      expect(comment.maxLength).toBe(comment.value.length + 500);
+      expect(comment.maxLength).toBe(1000);
+      expect(within(drawer).getByRole('alert')).toHaveTextContent(
+        'Ý kiến thẩm định không được vượt quá 1000 ký tự.',
+      );
+
+      await user.click(
+        within(drawer).getByRole('radio', { name: /Đạt – Hoàn thành/ }),
+      );
+      expect(
+        within(drawer).getByRole('button', { name: /Gửi kết luận/ }),
+      ).toBeDisabled();
     });
   });
 
