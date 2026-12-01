@@ -1,7 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
+import type {
+  BusinessOverview,
+  BusinessOverviewAccount,
+} from '@ecopark-hub/api-contract';
+
 import {
   BUSINESS_FIELD_LIMITS,
+  BUSINESS_INVITATION_STATUSES,
   BUSINESS_OPERATING_STATUSES,
   BUSINESS_QUERY_LIMITS,
   BUSINESS_TAX_CODE_PATTERN,
@@ -154,4 +160,66 @@ export class BusinessDetailDataResponseDto {
 export class BusinessDetailResponseDto {
   @ApiProperty({ type: BusinessDetailDataResponseDto })
   data!: BusinessDetailDataResponseDto;
+}
+
+export class BusinessOverviewAccountResponseDto {
+  @ApiProperty({
+    enum: [...BUSINESS_INVITATION_STATUSES],
+  })
+  status!: BusinessOverviewAccount['status'];
+
+  @ApiProperty({ nullable: true, format: 'date-time' })
+  invitedAt!: string | null;
+
+  @ApiProperty({ nullable: true, format: 'date-time' })
+  onboardedAt!: string | null;
+}
+
+export class BusinessOverviewDataResponseDto {
+  @ApiProperty({ example: 101, minimum: 1 })
+  id!: number;
+
+  @ApiProperty({ example: 'Công ty A' })
+  name!: string;
+
+  @ApiProperty({ example: '0101234567' })
+  taxCode!: string;
+
+  @ApiProperty({ nullable: true, example: 'contact@example.com' })
+  email!: string | null;
+
+  @ApiProperty({ nullable: true, example: '0900000000' })
+  phone!: string | null;
+
+  @ApiProperty({ nullable: true, example: 'KCN Hòa Khánh, Đà Nẵng' })
+  address!: string | null;
+
+  @ApiProperty({ type: BusinessDetailZoneResponseDto })
+  zone!: BusinessDetailZoneResponseDto;
+
+  @ApiProperty({ enum: [...BUSINESS_OPERATING_STATUSES], example: 'active' })
+  operatingStatus!: (typeof BUSINESS_OPERATING_STATUSES)[number];
+
+  @ApiProperty({ example: false })
+  isFdi!: boolean;
+
+  @ApiProperty({ nullable: true, example: 1 })
+  reportCycleTypeId!: number | null;
+
+  @ApiProperty({ nullable: true, example: 2026 })
+  reportCycleLockedYear!: number | null;
+
+  @ApiProperty({ type: BusinessOverviewAccountResponseDto, nullable: true })
+  account!: BusinessOverview['account'];
+
+  @ApiProperty({ format: 'date-time' })
+  createdAt!: string;
+
+  @ApiProperty({ format: 'date-time' })
+  updatedAt!: string;
+}
+
+export class BusinessOverviewResponseDto {
+  @ApiProperty({ type: BusinessOverviewDataResponseDto })
+  data!: BusinessOverviewDataResponseDto;
 }

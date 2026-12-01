@@ -32,6 +32,11 @@ describe('authorization matrix', () => {
         'getById',
         ['admin', 'data_entry', 'officer', 'viewer', 'business'],
       ],
+      [
+        BusinessesController.prototype,
+        'getOverview',
+        ['admin', 'officer', 'viewer'],
+      ],
       [BusinessesController.prototype, 'create', ['admin', 'data_entry']],
       [BusinessesController.prototype, 'update', ['admin', 'data_entry']],
       [BusinessesController.prototype, 'remove', ['admin']],
