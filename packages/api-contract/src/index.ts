@@ -121,6 +121,16 @@ export type {
   ReportHistoryQuery,
 } from './report-history.js';
 export {
+  businessReportHistoryListDataSchema,
+  businessReportHistoryListResponseSchema,
+  businessReportHistoryQuerySchema,
+} from './business-report-history.js';
+export type {
+  BusinessReportHistoryListData,
+  BusinessReportHistoryListResponse,
+  BusinessReportHistoryQuery,
+} from './business-report-history.js';
+export {
   RECURRING_REPORT_CYCLE_TYPES,
   REPORT_CYCLE_TYPES,
   REPORT_PERIOD_STATUS_VALUES,

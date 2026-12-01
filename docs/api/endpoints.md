@@ -58,6 +58,7 @@ is active and not deleted.
 | Reports         | `GET /reports/:reportId`                          | Yes  | `admin`, `data_entry`, `officer`, `viewer`, `business` |
 | Reports         | `GET /reports/review-queue`                       | Yes  | `admin`, `data_entry`, `officer`                       |
 | Reports         | `GET /reports/history`                            | Yes  | `data_entry`, `officer`, `business`                    |
+| Reports         | `GET /businesses/:businessId/report-history`      | Yes  | `admin`, `officer`, `viewer`                           |
 | Reports         | `PATCH /reports/:reportId/steps/:stepKey`         | Yes  | `business`, `data_entry`, `officer`                    |
 | Reports         | `POST /reports/:reportId/steps/:stepKey/complete` | Yes  | `business`, `data_entry`, `officer`                    |
 | Reports         | `POST /reports/:reportId/submit`                  | Yes  | `business`, `data_entry`, `officer`                    |
