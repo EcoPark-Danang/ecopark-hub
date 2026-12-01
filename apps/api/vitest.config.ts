@@ -4,6 +4,6 @@ import { nodeConfig } from '@ecopark-hub/vitest-config/node';
 
 export default mergeConfig(nodeConfig, {
   test: {
-    include: ['**/*.spec.ts'],
+    include: ['src/**/*.spec.ts'],
   },
 });

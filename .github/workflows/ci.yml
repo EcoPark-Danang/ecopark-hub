@@ -86,7 +86,53 @@ jobs:
         uses: ./.github/actions/setup
 
       - name: Test
-        run: pnpm test
+        run: pnpm test:unit
+
+  api-integration:
+    name: API integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [lint, typecheck]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup workspace
+        uses: ./.github/actions/setup
+
+      - name: Build API contract package
+        run: pnpm --filter @ecopark-hub/api-contract build
+
+      - name: Generate Prisma client
+        run: pnpm --filter @ecopark-hub/api exec prisma generate
+
+      - name: Run API HTTP integration tests
+        run: pnpm test:integration
+
+  api-e2e:
+    name: API E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [lint, typecheck]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup workspace
+        uses: ./.github/actions/setup
+
+      - name: Build API contract package
+        run: pnpm --filter @ecopark-hub/api-contract build
+
+      - name: Generate Prisma client
+        run: pnpm --filter @ecopark-hub/api exec prisma generate
+
+      - name: Run API E2E tests
+        run: pnpm test:e2e
 
   database:
     name: Database
@@ -159,7 +205,7 @@ jobs:
 
   e2e:
     name: E2E
-    needs: [lint, typecheck, test, build]
+    needs: [lint, typecheck, build]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -178,7 +224,7 @@ jobs:
         run: pnpm --filter @ecopark-hub/web exec playwright install --with-deps chromium
 
       - name: Run Playwright tests
-        run: pnpm --filter @ecopark-hub/web test:e2e
+        run: pnpm test:browser
 
       - name: Upload Playwright report
         if: failure()
