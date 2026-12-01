@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ReportReviewQueueQuery } from '@ecopark-hub/api-contract';
-import type { ReportHistoryQuery } from '@ecopark-hub/api-contract';
+import type {
+  BusinessReportHistoryQuery,
+  ReportHistoryQuery,
+} from '@ecopark-hub/api-contract';
 
 import { Prisma } from '@generated/prisma/client.js';
 import { AuditLogService } from '@infrastructure/audit/audit-log.service.js';
@@ -262,6 +265,122 @@ describe('ReportsRepository report history', () => {
       },
     });
     expect(prisma.auditLog.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('ReportsRepository business-scoped report history', () => {
+  const query = {
+    page: 2,
+    limit: 1,
+    status: 'approved',
+    search: '2026',
+  } satisfies BusinessReportHistoryQuery;
+
+  it('returns reports from multiple creators within one readable business', async () => {
+    const report = {
+      id: 12,
+      status: 'approved',
+      submittedAt: new Date('2026-11-08T16:40:00.000Z'),
+      updatedAt: new Date('2026-11-09T16:40:00.000Z'),
+      reviewedAt: new Date('2026-11-09T17:00:00.000Z'),
+      reviewNote: 'Approved',
+      business: { id: 101, name: 'Công ty A' },
+      period: { id: 5, name: 'Quý IV/2026' },
+      reviewedBy: { id: 70, fullName: 'Reviewer' },
+    };
+    const prisma = {
+      business: {
+        findFirst: vi.fn().mockResolvedValue({ id: 101 }),
+      },
+      auditLog: {
+        findMany: vi.fn().mockResolvedValue([
+          { entityId: 12, actor: { id: 42, fullName: 'Creator A' } },
+          { entityId: 13, actor: { id: 43, fullName: 'Creator B' } },
+        ]),
+      },
+      report: {
+        findMany: vi.fn().mockResolvedValue([report]),
+        count: vi.fn().mockResolvedValue(2),
+        groupBy: vi
+          .fn()
+          .mockResolvedValue([{ status: 'approved', _count: { _all: 2 } }]),
+      },
+      reportStatusHistory: {
+        groupBy: vi
+          .fn()
+          .mockResolvedValue([{ reportId: 12, _count: { _all: 2 } }]),
+      },
+    };
+    const repository = new ReportsRepository(
+      prisma as unknown as PrismaService,
+      new AuditLogService(prisma as unknown as PrismaService),
+    );
+
+    await expect(
+      repository.findBusinessHistoryPage(query, 101),
+    ).resolves.toEqual({
+      items: [
+        {
+          id: 12,
+          business: { id: 101, name: 'Công ty A' },
+          period: { id: 5, name: 'Quý IV/2026' },
+          submissionNumber: 2,
+          createdBy: { id: 42, fullName: 'Creator A' },
+          submittedAt: '2026-11-08T16:40:00.000Z',
+          status: 'approved',
+          review: {
+            reviewer: { id: 70, fullName: 'Reviewer' },
+            reviewedAt: '2026-11-09T17:00:00.000Z',
+            note: 'Approved',
+          },
+          newCommentCount: 0,
+        },
+      ],
+      total: 2,
+      counts: {
+        all: 2,
+        draft: 0,
+        under_review: 0,
+        approved: 2,
+        rejected: 0,
+        overdue: 0,
+      },
+    });
+
+    expect(prisma.business.findFirst).toHaveBeenCalledWith({
+      where: { id: 101, deletedAt: null },
+      select: { id: true },
+    });
+    expect(prisma.report.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          businessId: 101,
+          status: 'approved',
+        }),
+        orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+        skip: 1,
+        take: 1,
+      }),
+    );
+  });
+
+  it('returns null before querying reports for a missing or deleted business', async () => {
+    const prisma = {
+      business: { findFirst: vi.fn().mockResolvedValue(null) },
+      auditLog: { findMany: vi.fn() },
+      report: { findMany: vi.fn(), count: vi.fn(), groupBy: vi.fn() },
+      reportStatusHistory: { groupBy: vi.fn() },
+    };
+    const repository = new ReportsRepository(
+      prisma as unknown as PrismaService,
+      new AuditLogService(prisma as unknown as PrismaService),
+    );
+
+    await expect(
+      repository.findBusinessHistoryPage({ page: 1, limit: 20 }, 999),
+    ).resolves.toBeNull();
+    expect(prisma.auditLog.findMany).not.toHaveBeenCalled();
+    expect(prisma.report.findMany).not.toHaveBeenCalled();
   });
 });
 

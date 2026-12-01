@@ -282,6 +282,37 @@ describe('API database readiness and seed', () => {
         });
       }
 
+      for (const [role, token] of [
+        ['admin', adminToken],
+        ['officer', officerToken],
+        ['viewer', viewerToken],
+      ] as const) {
+        const historyResponse = await request(app.getHttpServer())
+          .get(`/api/businesses/${target.id}/report-history`)
+          .query({ page: 1, limit: 1, status: 'draft', search: 'HTTP' })
+          .set('Authorization', `Bearer ${token}`);
+        expect(historyResponse.status, `${role} business history`).toBe(200);
+        expect(historyResponse.body).toMatchObject({
+          data: { items: [], counts: expect.any(Object) },
+          meta: { pagination: { page: 1, limit: 1, total: 0 } },
+        });
+      }
+
+      const businessHistoryResponse = await request(app.getHttpServer())
+        .get(`/api/businesses/${target.id}/report-history`)
+        .set('Authorization', `Bearer ${businessToken}`);
+      expect(businessHistoryResponse.status).toBe(403);
+
+      const malformedHistoryResponse = await request(app.getHttpServer())
+        .get('/api/businesses/not-an-id/report-history')
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(malformedHistoryResponse.status).toBe(400);
+
+      const missingHistoryResponse = await request(app.getHttpServer())
+        .get('/api/businesses/2147483647/report-history')
+        .set('Authorization', `Bearer ${adminToken}`);
+      expect(missingHistoryResponse.status).toBe(404);
+
       const ownDetailResponse = await request(app.getHttpServer())
         .get(`/api/businesses/${businessOwner.id}`)
         .set('Authorization', `Bearer ${businessToken}`);

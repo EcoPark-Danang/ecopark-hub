@@ -1,6 +1,7 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 
 import {
+  type BusinessReportHistoryQuery,
   ERROR_CATALOG,
   type ReportDetail,
   type ReportHistoryQuery,
@@ -75,6 +76,15 @@ function assertCanReadCreatorHistory({ role }: ReportActor): void {
   if (role === 'business' || role === 'data_entry' || role === 'officer') {
     return;
   }
+  throw new AppError({
+    code: ErrorCode.FORBIDDEN,
+    message: ERROR_CATALOG.FORBIDDEN.message,
+    status: ERROR_CATALOG.FORBIDDEN.status,
+  });
+}
+
+function assertCanReadBusinessHistory({ role }: ReportActor): void {
+  if (role === 'admin' || role === 'officer' || role === 'viewer') return;
   throw new AppError({
     code: ErrorCode.FORBIDDEN,
     message: ERROR_CATALOG.FORBIDDEN.message,
@@ -184,6 +194,31 @@ export class ReportsService {
     }
 
     const result = await this.repository.findHistoryPage(query, actor);
+    return {
+      data: { items: result.items, counts: result.counts },
+      pagination: buildOffsetPaginationMeta(result.total, query),
+    };
+  }
+
+  async listBusinessHistory(
+    query: BusinessReportHistoryQuery,
+    businessId: number,
+    actor: ReportActor,
+  ) {
+    assertCanReadBusinessHistory(actor);
+
+    const result = await this.repository.findBusinessHistoryPage(
+      query,
+      businessId,
+    );
+    if (!result) {
+      throw new AppError({
+        code: ErrorCode.NOT_FOUND,
+        message: REPORT_MESSAGES.businessNotFound,
+        status: 404,
+      });
+    }
+
     return {
       data: { items: result.items, counts: result.counts },
       pagination: buildOffsetPaginationMeta(result.total, query),
