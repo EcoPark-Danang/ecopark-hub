@@ -171,3 +171,7 @@ export const mockBusinesses: Business[] = [
     createdAt: '2026-10-28T06:00:00.000Z',
   },
 ];
+
+export function findMockBusinessById(id: number): Business | undefined {
+  return mockBusinesses.find((business) => business.id === id);
+}

@@ -1,5 +1,6 @@
 import { HttpResponse, http } from 'msw';
 
+import { findMockBusinessById } from '../fixtures/businesses';
 import { findMockUserByToken } from '../fixtures/users';
 
 const API = '*/api';
@@ -35,14 +36,15 @@ export const reportsHandlers = [
     if (!user) return unauthorized();
     const businessId = user.businessId;
     if (businessId === null) return unauthorized();
+    const business = findMockBusinessById(businessId);
 
     return HttpResponse.json({
       data: {
         businesses: [
           {
             id: businessId,
-            name: user.businessName ?? user.fullName,
-            taxCode: user.taxCode,
+            name: business?.name ?? user.businessName ?? user.fullName,
+            taxCode: business?.taxCode ?? user.taxCode ?? '',
           },
         ],
         periods: [period],
