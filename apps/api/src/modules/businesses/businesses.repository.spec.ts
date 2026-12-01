@@ -112,10 +112,10 @@ describe('BusinessesRepository business overview', () => {
     expect(findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: 11, deletedAt: null },
-        include: expect.objectContaining({
+        select: expect.objectContaining({
           user: expect.objectContaining({
-            include: {
-              accountTokens: {
+            select: expect.objectContaining({
+              accountTokens: expect.objectContaining({
                 where: {
                   purpose: 'activation',
                   consumedAt: null,
@@ -123,8 +123,8 @@ describe('BusinessesRepository business overview', () => {
                 },
                 orderBy: { createdAt: 'desc' },
                 take: 1,
-              },
-            },
+              }),
+            }),
           }),
         }),
       }),

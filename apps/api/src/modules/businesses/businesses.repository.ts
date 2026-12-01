@@ -35,6 +35,10 @@ export type BusinessDetailActor = { id: number; role: string };
 
 export type BusinessDetailRecord = BusinessDetail;
 
+export type BusinessOverviewRecord = Prisma.BusinessGetPayload<{
+  select: typeof businessOverviewSelect;
+}> & { reportCycleLockedYear: number | null };
+
 export type BusinessUpdateOutcome =
   | {
       status: 'updated';
@@ -107,6 +111,34 @@ const businessPageInclude = {
   },
 } satisfies Prisma.BusinessInclude;
 
+const businessOverviewSelect = {
+  id: true,
+  name: true,
+  taxCode: true,
+  email: true,
+  phone: true,
+  address: true,
+  zone: { select: { id: true, name: true } },
+  operatingStatus: true,
+  isFdi: true,
+  reportCycleTypeId: true,
+  createdAt: true,
+  updatedAt: true,
+  user: {
+    select: {
+      status: true,
+      createdAt: true,
+      onboardedAt: true,
+      accountTokens: {
+        where: { purpose: 'activation', consumedAt: null, revokedAt: null },
+        orderBy: { createdAt: 'desc' },
+        take: 1,
+        select: { expiresAt: true },
+      },
+    },
+  },
+} satisfies Prisma.BusinessSelect;
+
 @Injectable()
 export class BusinessesRepository {
   constructor(
@@ -142,6 +174,29 @@ export class BusinessesRepository {
     const business = await this.prisma.business.findFirst({
       where,
       select: businessDetailSelect,
+    });
+    if (!business) return null;
+
+    return {
+      ...business,
+      reportCycleLockedYear: await findCycleLockedYear(
+        this.prisma,
+        businessId,
+        now,
+      ),
+    };
+  }
+
+  async findOverview(
+    businessId: number,
+    actor: BusinessDetailActor,
+    now = new Date(Date.now()),
+  ): Promise<BusinessOverviewRecord | null> {
+    if (actor.role === 'business') return null;
+
+    const business = await this.prisma.business.findFirst({
+      where: { id: businessId, deletedAt: null },
+      select: businessOverviewSelect,
     });
     if (!business) return null;
 

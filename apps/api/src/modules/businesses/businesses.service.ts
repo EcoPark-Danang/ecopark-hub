@@ -1,7 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-import { type BusinessDetail, ERROR_CATALOG } from '@ecopark-hub/api-contract';
+import {
+  type BusinessDetail,
+  type BusinessOverview,
+  ERROR_CATALOG,
+} from '@ecopark-hub/api-contract';
 
 import { EmailDeliveryService } from '@infrastructure/mail/email-delivery.service.js';
 import { MailTemplateService } from '@infrastructure/mail/mail-template.service.js';
@@ -58,6 +62,24 @@ export class BusinessesService {
       });
     }
     return this.businessesMapper.toDetail(business);
+  }
+
+  async getOverview(
+    businessId: number,
+    actor: BusinessDetailActor,
+  ): Promise<BusinessOverview> {
+    const business = await this.businessesRepository.findOverview(
+      businessId,
+      actor,
+    );
+    if (!business) {
+      throw new AppError({
+        code: ErrorCode.NOT_FOUND,
+        message: BUSINESS_MESSAGES.notFound,
+        status: 404,
+      });
+    }
+    return this.businessesMapper.toOverview(business);
   }
 
   async create(input: CreateBusinessDto, actorId: number) {

@@ -43,6 +43,7 @@ import {
 import { BusinessesService } from './businesses.service.js';
 import {
   BusinessDetailResponseDto,
+  BusinessOverviewResponseDto,
   CreateBusinessRequestDto,
   UpdateBusinessRequestDto,
 } from './businesses.swagger.js';
@@ -72,6 +73,7 @@ type Actor = { id: number; role: string };
   CreateBusinessRequestDto,
   UpdateBusinessRequestDto,
   BusinessDetailResponseDto,
+  BusinessOverviewResponseDto,
 )
 @ApiBearerAuth('accessToken')
 @ApiCommonErrorResponses()
@@ -132,6 +134,18 @@ export class BusinessesController {
     const result = await this.businesses.findAll(query);
     const { pagination, ...data } = result;
     return envelope(data, { pagination });
+  }
+
+  @Get(':id/overview')
+  @Roles('admin', 'officer', 'viewer')
+  @ApiOkResponse({ type: BusinessOverviewResponseDto })
+  async getOverview(
+    @Req() request: AuthenticatedRequest,
+    @Param('id', ParseIntPipe) businessId: number,
+  ) {
+    return envelope(
+      await this.businesses.getOverview(businessId, this.requireActor(request)),
+    );
   }
 
   @Get(':id')

@@ -93,6 +93,20 @@ describe('API liveness, errors, and documentation', () => {
     });
   });
 
+  it('documents the business overview response and bearer security', async () => {
+    const response = await request(app.getHttpServer()).get('/api/docs-json');
+    const operation = response.body.paths['/api/businesses/{id}/overview']?.get;
+
+    expect(operation?.responses?.['200']).toMatchObject({
+      content: {
+        'application/json': {
+          schema: { $ref: '#/components/schemas/BusinessOverviewResponseDto' },
+        },
+      },
+    });
+    expect(operation?.security).toContainEqual({ accessToken: [] });
+  });
+
   it('documents request bodies for Auth and Businesses mutations', async () => {
     const response = await request(app.getHttpServer()).get('/api/docs-json');
     const paths = response.body.paths as Record<
