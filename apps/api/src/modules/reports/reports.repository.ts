@@ -1,6 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 
-import type { ReportReviewQueueQuery } from '@ecopark-hub/api-contract';
+import type {
+  BusinessReportHistoryQuery,
+  ReportReviewQueueQuery,
+} from '@ecopark-hub/api-contract';
 import type {
   ReportHistoryCounts,
   ReportHistoryListItem,
@@ -386,6 +389,21 @@ export type ReportHistoryPage = {
   counts: ReportHistoryCounts;
 };
 
+function emptyReportHistoryPage(): ReportHistoryPage {
+  return {
+    items: [],
+    total: 0,
+    counts: {
+      all: 0,
+      draft: 0,
+      under_review: 0,
+      approved: 0,
+      rejected: 0,
+      overdue: 0,
+    },
+  };
+}
+
 export type ReportSubmit = {
   command: ReportSubmitCommand;
   actor: ReportActor;
@@ -690,6 +708,120 @@ export class ReportsRepository {
         this.prisma.reportStatusHistory.groupBy({
           by: ['reportId'],
           where: { reportId: { in: reportIds }, toStatus: 'under_review' },
+          _count: { _all: true },
+        }),
+      ]);
+
+    const createdByByReportId = new Map<number, ReportHistoryCreator>(
+      createdEvents.map((event) => [event.entityId, event.actor]),
+    );
+    const submissionCountByReportId = new Map(
+      groupedSubmissions.map((group) => [group.reportId, group._count._all]),
+    );
+    const counts: ReportHistoryCounts = {
+      all: 0,
+      draft: 0,
+      under_review: 0,
+      approved: 0,
+      rejected: 0,
+      overdue: 0,
+    };
+    for (const group of groupedCounts) {
+      counts[group.status] = group._count._all;
+      counts.all += group._count._all;
+    }
+
+    return {
+      items: reports.map((report) => ({
+        id: report.id,
+        business: report.business,
+        period: { id: report.period.id, name: report.period.name },
+        submissionNumber: Math.max(
+          1,
+          submissionCountByReportId.get(report.id) ?? 0,
+        ),
+        createdBy: createdByByReportId.get(report.id) ?? null,
+        submittedAt: report.submittedAt?.toISOString() ?? null,
+        status: report.status,
+        review: reviewSummary(report),
+        newCommentCount: 0,
+      })),
+      total,
+      counts,
+    };
+  }
+
+  async findBusinessHistoryPage(
+    query: BusinessReportHistoryQuery,
+    businessId: number,
+  ): Promise<ReportHistoryPage | null> {
+    const business = await this.prisma.business.findFirst({
+      where: { id: businessId, deletedAt: null },
+      select: { id: true },
+    });
+    if (!business) return null;
+
+    const businessReports = await this.prisma.report.findMany({
+      where: { businessId },
+      select: { id: true },
+    });
+    const reportIds = businessReports.map((report) => report.id);
+    if (reportIds.length === 0) return emptyReportHistoryPage();
+
+    const createdEvents = await this.prisma.auditLog.findMany({
+      where: {
+        entityId: { in: reportIds },
+        action: REPORT_AUDIT_ACTIONS.created,
+        entityType: 'report',
+      },
+      select: {
+        entityId: true,
+        actor: { select: { id: true, fullName: true } },
+      },
+    });
+    const createdReportIds = createdEvents.map((event) => event.entityId);
+    if (createdReportIds.length === 0) return emptyReportHistoryPage();
+
+    const search = query.search?.trim();
+    const parsedCodeId = reportCodeId(search);
+    const baseWhere: Prisma.ReportWhereInput = {
+      id: { in: createdReportIds },
+      businessId,
+      ...(search
+        ? {
+            OR: [
+              { period: { name: { contains: search, mode: 'insensitive' } } },
+              ...(parsedCodeId === undefined ? [] : [{ id: parsedCodeId }]),
+            ],
+          }
+        : {}),
+    };
+    const where: Prisma.ReportWhereInput = {
+      ...baseWhere,
+      ...(query.status ? { status: query.status } : {}),
+    };
+
+    const [reports, total, groupedCounts, groupedSubmissions] =
+      await Promise.all([
+        this.prisma.report.findMany({
+          where,
+          select: reportHistorySelect,
+          orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
+          skip: (query.page - 1) * query.limit,
+          take: query.limit,
+        }),
+        this.prisma.report.count({ where }),
+        this.prisma.report.groupBy({
+          by: ['status'],
+          where: baseWhere,
+          _count: { _all: true },
+        }),
+        this.prisma.reportStatusHistory.groupBy({
+          by: ['reportId'],
+          where: {
+            reportId: { in: createdReportIds },
+            toStatus: 'under_review',
+          },
           _count: { _all: true },
         }),
       ]);

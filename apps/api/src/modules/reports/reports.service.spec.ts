@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type {
+  BusinessReportHistoryQuery,
   ReportDetail,
   ReportReviewQueueQuery,
 } from '@ecopark-hub/api-contract';
@@ -780,6 +781,72 @@ describe('ReportsService history list', () => {
       await expect(
         service.listHistory({ page: 1, limit: 20 }, { id: 42, role }),
       ).rejects.toMatchObject({ code: ErrorCode.FORBIDDEN, status: 403 });
+    },
+  );
+});
+
+describe('ReportsService business-scoped report history', () => {
+  const query = { page: 1, limit: 20 } satisfies BusinessReportHistoryQuery;
+
+  it('returns all business-scoped history with offset pagination', async () => {
+    const result = {
+      items: [],
+      total: 0,
+      counts: {
+        all: 0,
+        draft: 0,
+        under_review: 0,
+        approved: 0,
+        rejected: 0,
+        overdue: 0,
+      },
+    };
+    const findBusinessHistoryPage = vi.fn().mockResolvedValue(result);
+    const service = new ReportsService(
+      { findBusinessHistoryPage } as never,
+      {} as never,
+    );
+
+    await expect(
+      service.listBusinessHistory(query, 101, { id: 42, role: 'viewer' }),
+    ).resolves.toEqual({
+      data: { items: [], counts: result.counts },
+      pagination: {
+        type: 'offset',
+        page: 1,
+        limit: 20,
+        total: 0,
+        totalPages: 0,
+      },
+    });
+    expect(findBusinessHistoryPage).toHaveBeenCalledWith(query, 101);
+  });
+
+  it('maps a missing or deleted business to NOT_FOUND before report access', async () => {
+    const findBusinessHistoryPage = vi.fn().mockResolvedValue(null);
+    const service = new ReportsService(
+      { findBusinessHistoryPage } as never,
+      {} as never,
+    );
+
+    await expect(
+      service.listBusinessHistory(query, 999, { id: 42, role: 'admin' }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND', status: 404 });
+  });
+
+  it.each(['business', 'data_entry'])(
+    'forbids %s from business-scoped history',
+    async (role) => {
+      const findBusinessHistoryPage = vi.fn();
+      const service = new ReportsService(
+        { findBusinessHistoryPage } as never,
+        {} as never,
+      );
+
+      await expect(
+        service.listBusinessHistory(query, 101, { id: 42, role }),
+      ).rejects.toMatchObject({ code: 'FORBIDDEN', status: 403 });
+      expect(findBusinessHistoryPage).not.toHaveBeenCalled();
     },
   );
 });

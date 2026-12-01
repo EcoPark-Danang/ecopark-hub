@@ -93,6 +93,21 @@ describe('API liveness, errors, and documentation', () => {
     });
   });
 
+  it('documents the business-scoped report history response contract', async () => {
+    const response = await request(app.getHttpServer()).get('/api/docs-json');
+    const operation =
+      response.body.paths['/api/businesses/{businessId}/report-history']?.get;
+
+    expect(operation?.responses?.['200']).toMatchObject({
+      content: {
+        'application/json': {
+          schema: { $ref: '#/components/schemas/ReportHistoryResponseDto' },
+        },
+      },
+    });
+    expect(operation?.security).toContainEqual({ accessToken: [] });
+  });
+
   it('documents the business overview response and bearer security', async () => {
     const response = await request(app.getHttpServer()).get('/api/docs-json');
     const operation = response.body.paths['/api/businesses/{id}/overview']?.get;
@@ -145,6 +160,7 @@ describe('API liveness, errors, and documentation', () => {
       ['/api/auth/me', 'get'],
       ['/api/businesses', 'post'],
       ['/api/businesses/{id}', 'get'],
+      ['/api/businesses/{businessId}/report-history', 'get'],
       ['/api/businesses/{id}/invitation', 'post'],
       ['/api/profile', 'get'],
       ['/api/users', 'get'],
