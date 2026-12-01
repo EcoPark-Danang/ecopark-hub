@@ -205,7 +205,11 @@ jobs:
 
   e2e:
     name: E2E
-    needs: [lint, typecheck, build]
+    # The Playwright webServer builds the web app on this runner before
+    # starting it, so waiting for the separate Build job would serialize a
+    # duplicate build. Keep Build as an independent quality gate while
+    # allowing browser E2E to start as soon as its static checks pass.
+    needs: [lint, typecheck]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
