@@ -48,6 +48,7 @@ is active and not deleted.
 | Auth            | `GET /auth/me`                                    | Yes  | Any active session                                     |
 | Businesses      | `GET /businesses`                                 | Yes  | `admin`, `data_entry`, `officer`, `viewer`             |
 | Businesses      | `GET /businesses/:id`                             | Yes  | `admin`, `data_entry`, `officer`, `viewer`, `business` |
+| Businesses      | `GET /businesses/:id/overview`                    | Yes  | `admin`, `officer`, `viewer`                           |
 | Businesses      | `POST /businesses`                                | Yes  | `admin`, `data_entry`                                  |
 | Businesses      | `PATCH /businesses/:id`                           | Yes  | `admin`, `data_entry`                                  |
 | Businesses      | `DELETE /businesses/:id`                          | Yes  | `admin`                                                |
