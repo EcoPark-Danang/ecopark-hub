@@ -23,11 +23,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-
 import {
-  BUSINESS_OPERATING_STATUSES,
-  REPORT_CYCLE_OPTIONS,
-} from '../constants';
+  cycleLockedMessage,
+  cycleLockedYearFromError,
+} from '@/lib/api/error-presentation';
+
+import { BUSINESS_OPERATING_STATUSES } from '../constants';
+import { useBusinessCycleOptions } from '../hooks/useBusinessCycleOptions';
 import {
   type UpdateBusinessInput,
   updateBusinessInputSchema,
@@ -40,6 +42,7 @@ type EditBusinessDialogProps = {
   onOpenChangeAction: (open: boolean) => void;
   onSubmitAction: (data: UpdateBusinessInput) => void;
   isPending?: boolean;
+  submitError?: unknown;
 };
 
 type FormState = {
@@ -73,13 +76,23 @@ export function EditBusinessDialog({
   onOpenChangeAction,
   onSubmitAction,
   isPending = false,
+  submitError,
 }: EditBusinessDialogProps) {
   const [form, setForm] = useState<FormState | null>(() =>
     business ? initialForm(business) : null,
   );
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [errorDismissed, setErrorDismissed] = useState(false);
+  const { options: cycleOptions } = useBusinessCycleOptions();
 
   if (!business || !form) return null;
+
+  const lockedYear = business.reportCycleLockedYear ?? null;
+  const cycleLocked = lockedYear !== null;
+  const errorYear = errorDismissed
+    ? null
+    : cycleLockedYearFromError(submitError, lockedYear);
+  const cycleMessageYear = cycleLocked ? lockedYear : errorYear;
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -90,7 +103,9 @@ export function EditBusinessDialog({
       address: form.address.trim() || null,
       operatingStatus: form.operatingStatus,
       isFdi: form.isFdi,
-      ...(form.reportCycleTypeId
+      ...(form.reportCycleTypeId &&
+      !cycleLocked &&
+      form.reportCycleTypeId !== initialForm(business).reportCycleTypeId
         ? { reportCycleTypeId: Number(form.reportCycleTypeId) }
         : {}),
     });
@@ -104,6 +119,7 @@ export function EditBusinessDialog({
       setFieldErrors(errors);
       return;
     }
+    setErrorDismissed(false);
     onSubmitAction(parsed.data);
   };
 
@@ -248,22 +264,34 @@ export function EditBusinessDialog({
             <Label htmlFor="edit-business-cycle">Chu kỳ báo cáo</Label>
             <Select
               value={form.reportCycleTypeId}
-              disabled={isPending}
-              onValueChange={(value) =>
-                setForm({ ...form, reportCycleTypeId: value })
-              }
+              disabled={isPending || cycleLocked}
+              onValueChange={(value) => {
+                setErrorDismissed(true);
+                setForm({ ...form, reportCycleTypeId: value });
+              }}
             >
               <SelectTrigger id="edit-business-cycle">
                 <SelectValue placeholder="Chọn chu kỳ" />
               </SelectTrigger>
               <SelectContent>
-                {REPORT_CYCLE_OPTIONS.map((option) => (
+                {cycleOptions.map((option) => (
                   <SelectItem key={option.id} value={String(option.id)}>
                     {option.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+            {cycleMessageYear === null ? null : (
+              <p
+                className={
+                  cycleLocked
+                    ? 'text-[11px] text-muted-foreground'
+                    : 'text-xs text-destructive'
+                }
+              >
+                {cycleLockedMessage(cycleMessageYear)}
+              </p>
+            )}
           </div>
 
           <DialogFooter className="gap-2 pt-2 sm:col-span-2">

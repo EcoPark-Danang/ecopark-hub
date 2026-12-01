@@ -56,6 +56,11 @@ docker compose -f docker-compose.dev.yml --profile migrate run --rm migrate
 This makes database mutation visible and prevents API restart behavior from
 becoming a schema-management mechanism.
 
+The `bimonthly` and `supplementary` report cycle rows ship as a data migration
+(`20261127100000_report_cycle_types_bimonthly_supplementary_rows`), so an
+existing database only needs `prisma migrate deploy`; no manual seed is
+required for those cycle types.
+
 ## Health checks
 
 ```bash

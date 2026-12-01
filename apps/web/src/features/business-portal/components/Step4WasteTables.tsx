@@ -73,6 +73,7 @@ export function OrdinaryGroupTable({
                   <input
                     aria-label={`${title} - khối lượng ${index + 1}`}
                     className="w-28 rounded border px-2 py-1.5"
+                    step="0.01"
                     type="number"
                     {...register(`${base}.${index}.amount`, {
                       valueAsNumber: true,
@@ -154,6 +155,7 @@ export function HazardousTable({
                 <td className="px-3 py-2">
                   <input
                     className="w-28 rounded border px-2 py-1.5"
+                    step="0.01"
                     type="number"
                     {...register(`hazardousRows.${index}.amount`, {
                       valueAsNumber: true,

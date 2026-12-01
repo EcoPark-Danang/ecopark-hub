@@ -51,6 +51,12 @@ describe('reports setup query contract', () => {
 });
 
 describe('create report draft body contract', () => {
+  it('accepts only a period ID for business-owned draft creation', () => {
+    expect(createReportDraftSchema.parse({ periodId: 202 })).toEqual({
+      periodId: 202,
+    });
+  });
+
   it('accepts two positive integer IDs', () => {
     const body = { businessId: 101, periodId: 202 };
     expect(createReportDraftSchema.parse(body)).toEqual(body);
@@ -58,13 +64,13 @@ describe('create report draft body contract', () => {
 
   it.each([
     { businessId: 101 },
-    { periodId: 202 },
     { businessId: '101', periodId: 202 },
     { businessId: 101, periodId: '202' },
     { businessId: 0, periodId: 202 },
     { businessId: 101, periodId: 1.5 },
     { businessId: 101, periodId: 2_147_483_648 },
     { businessId: 101, periodId: 202, status: 'completed' },
+    { periodId: 202, status: 'completed' },
   ])('rejects an invalid body %j', (body) => {
     expect(createReportDraftSchema.safeParse(body).success).toBe(false);
   });

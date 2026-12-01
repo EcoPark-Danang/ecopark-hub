@@ -46,15 +46,16 @@ export function ReportReviewFooter({
   reportId,
   stepIndex,
   visitedCount,
-  exceedanceCount,
   noteCount,
+  canConclude = true,
   onOpenConclusion,
 }: {
   reportId: number;
   stepIndex: number;
   visitedCount: number;
-  exceedanceCount: number;
   noteCount: number;
+  /** False for an already reviewed report, which is read-only. */
+  canConclude?: boolean;
   onOpenConclusion: () => void;
 }) {
   const total = REVIEW_STEPS.length;
@@ -84,15 +85,6 @@ export function ReportReviewFooter({
             </span>{' '}
             bước
           </p>
-          {exceedanceCount > 0 ? (
-            <p className="hidden items-center gap-1 whitespace-nowrap text-xs font-semibold leading-4 text-[#ff4d4f] md:flex">
-              <span
-                aria-hidden="true"
-                className="size-1.5 rounded-full bg-red-500"
-              />
-              {exceedanceCount} chỉ số vượt ngưỡng
-            </p>
-          ) : null}
           <p className="hidden whitespace-nowrap text-xs leading-4 text-slate-400 lg:block">
             {noteCount > 0 ? `${noteCount} ghi chú` : 'Không có ghi chú'}
           </p>
@@ -109,14 +101,20 @@ export function ReportReviewFooter({
             />
           </div>
         </div>
-        <Button
-          className="h-8 shrink-0 gap-1.5 rounded-[4px] bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 has-[>svg]:px-4 [&_svg]:size-3.5"
-          onClick={onOpenConclusion}
-          type="button"
-        >
-          Kết luận thẩm định
-          <ChevronRight aria-hidden="true" />
-        </Button>
+        {canConclude ? (
+          <Button
+            className="h-8 shrink-0 gap-1.5 rounded-[4px] bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700 has-[>svg]:px-4 [&_svg]:size-3.5"
+            onClick={onOpenConclusion}
+            type="button"
+          >
+            Kết luận thẩm định
+            <ChevronRight aria-hidden="true" />
+          </Button>
+        ) : (
+          <p className="shrink-0 text-xs font-medium leading-4 text-slate-500">
+            Báo cáo đã được thẩm định
+          </p>
+        )}
       </div>
     </footer>
   );

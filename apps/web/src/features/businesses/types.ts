@@ -16,6 +16,7 @@ export type Business = {
   operatingStatus: BusinessOperatingStatus;
   isFdi: boolean;
   reportCycleTypeId?: number | null | undefined;
+  reportCycleLockedYear?: number | null | undefined;
   invitationStatus: BusinessInvitationStatus;
   invitedAt?: string | null | undefined;
   onboardedAt?: string | null | undefined;

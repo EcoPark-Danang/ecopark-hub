@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { AuditLogService } from '@infrastructure/audit/audit-log.service.js';
+
 import { PortalMapper } from './portal.mapper.js';
 import { PortalRepository } from './portal.repository.js';
 import { PortalService } from './portal.service.js';
@@ -95,7 +97,10 @@ function portalHarness(options: {
     reportCycleType: { findMany: vi.fn(async () => []) },
     report: { findMany: reportFindMany },
   };
-  const repository = new PortalRepository(prisma as never);
+  const repository = new PortalRepository(
+    prisma as never,
+    new AuditLogService(prisma as never),
+  );
   const service = new PortalService(repository, new PortalMapper());
   const auditActions = () =>
     tx.auditLog.create.mock.calls.map(
@@ -288,9 +293,11 @@ describe('PortalService report cycle lock', () => {
 describe('PortalRepository.listReportCycleTypes', () => {
   it('excludes supplementary and orders by month count', async () => {
     const findMany = vi.fn().mockResolvedValue([]);
-    const repository = new PortalRepository({
-      reportCycleType: { findMany },
-    } as never);
+    const prisma = { reportCycleType: { findMany } } as never;
+    const repository = new PortalRepository(
+      prisma,
+      new AuditLogService(prisma),
+    );
 
     await repository.listReportCycleTypes();
 
@@ -367,8 +374,8 @@ describe('PortalService', () => {
       reportCycleType: { id: 2, name: 'Hàng quý' },
     };
     const confirmOnboarding = vi.fn().mockResolvedValue({
-      ...updatedBusiness,
-      onboardedAt: new Date(),
+      status: 'confirmed',
+      business: { ...updatedBusiness, onboardedAt: new Date() },
     });
     const listReportCycleTypes = vi.fn().mockResolvedValue([
       { id: 1, name: 'Hàng tháng' },

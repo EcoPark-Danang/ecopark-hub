@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { ReportDetail } from '@ecopark-hub/api-contract';
+import type {
+  ReportDetail,
+  ReportReviewQueueQuery,
+} from '@ecopark-hub/api-contract';
 
 import { ErrorCode } from '@shared/errors/error-code.js';
 
@@ -416,6 +419,84 @@ describe('ReportsService', () => {
   });
 
   describe('createOrResumeDraft', () => {
+    it('derives the business for a business actor when businessId is omitted', async () => {
+      const findOwnSetupBusiness = vi.fn().mockResolvedValue(businessRecord);
+      const createOrFindDraftWithAudit = vi.fn().mockResolvedValue({
+        created: true,
+        report: draftReport,
+      });
+      const service = new ReportsService(
+        { findOwnSetupBusiness, createOrFindDraftWithAudit } as never,
+        mapper,
+      );
+
+      await service.createOrResumeDraft(
+        { periodId: 202 },
+        { id: 42, role: 'business' },
+      );
+
+      expect(findOwnSetupBusiness).toHaveBeenCalledWith(42);
+      expect(createOrFindDraftWithAudit).toHaveBeenCalledWith(
+        { businessId: 101, periodId: 202 },
+        expect.any(Object),
+        expect.any(Object),
+      );
+    });
+
+    it('rejects a legacy business ID that differs from the actor business', async () => {
+      const findOwnSetupBusiness = vi
+        .fn()
+        .mockResolvedValue({ ...businessRecord, id: 101 });
+      const createOrFindDraftWithAudit = vi.fn();
+      const logger = { warn: vi.fn() };
+      const service = new ReportsService(
+        { findOwnSetupBusiness, createOrFindDraftWithAudit } as never,
+        mapper,
+        logger as never,
+      );
+
+      await expect(
+        service.createOrResumeDraft(
+          { businessId: 999, periodId: 202 },
+          { id: 42, role: 'business' },
+        ),
+      ).rejects.toMatchObject({
+        code: ErrorCode.REPORT_BUSINESS_CONTEXT_MISMATCH,
+        status: 409,
+      });
+      expect(createOrFindDraftWithAudit).not.toHaveBeenCalled();
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          actorId: 42,
+          actorBusinessId: 101,
+          inputBusinessId: 999,
+          periodId: 202,
+        }),
+        'report.business_context_mismatch',
+      );
+    });
+
+    it('rejects a staff draft request without businessId', async () => {
+      const findSetupBusiness = vi.fn();
+      const createOrFindDraftWithAudit = vi.fn();
+      const service = new ReportsService(
+        { findSetupBusiness, createOrFindDraftWithAudit } as never,
+        mapper,
+      );
+
+      await expect(
+        service.createOrResumeDraft(
+          { periodId: 202 },
+          { id: 1, role: 'officer' },
+        ),
+      ).rejects.toMatchObject({
+        code: ErrorCode.VALIDATION_ERROR,
+        status: 400,
+      });
+      expect(findSetupBusiness).not.toHaveBeenCalled();
+      expect(createOrFindDraftWithAudit).not.toHaveBeenCalled();
+    });
+
     it('creates a new draft and writes audit record with REPORT_AUDIT_ACTIONS.created', async () => {
       const findOwnSetupBusiness = vi.fn().mockResolvedValue(businessRecord);
       const createOrFindDraftWithAudit = vi.fn().mockResolvedValue({
@@ -455,7 +536,7 @@ describe('ReportsService', () => {
       );
     });
 
-    it('throws AppError FORBIDDEN if business actor attempts to create draft for a different business', async () => {
+    it('throws a context mismatch if business actor attempts to create draft for a different business', async () => {
       const findOwnSetupBusiness = vi
         .fn()
         .mockResolvedValue({ ...businessRecord, id: 101 });
@@ -470,8 +551,8 @@ describe('ReportsService', () => {
           { id: 42, role: 'business' },
         ),
       ).rejects.toMatchObject({
-        code: ErrorCode.FORBIDDEN,
-        status: 403,
+        code: ErrorCode.REPORT_BUSINESS_CONTEXT_MISMATCH,
+        status: 409,
       });
     });
 
@@ -547,6 +628,100 @@ describe('ReportsService', () => {
       expect(result.summary.status).toBe('rejected');
     });
   });
+});
+
+describe('ReportsService review queue', () => {
+  const query: ReportReviewQueueQuery = {
+    page: 2,
+    limit: 20,
+    search: 'Công ty A',
+    businessId: 14,
+    submittedFrom: '2026-11-01T00:00:00.000Z',
+    submittedTo: '2026-11-30T23:59:59.999Z',
+  };
+  const record = {
+    id: 12,
+    version: 7,
+    status: 'under_review' as const,
+    submittedAt: new Date('2026-11-08T16:40:00.000Z'),
+    business: {
+      id: 14,
+      name: 'Công ty A',
+      zone: { id: 2, name: 'KCN Hòa Khánh' },
+    },
+    period: {
+      id: 5,
+      name: 'Quý IV/2026',
+      startDate: new Date('2026-10-01T00:00:00.000Z'),
+      cycleType: 'quarterly',
+    },
+    createdBy: { id: 42, fullName: 'Nguyễn Văn A' },
+    submittedBy: { id: 62, fullName: 'Trần Minh Quân' },
+  };
+
+  function setup() {
+    const findReviewQueuePage = vi.fn().mockResolvedValue([record]);
+    const countReviewQueue = vi.fn().mockResolvedValue(1);
+    const service = new ReportsService(
+      { findReviewQueuePage, countReviewQueue } as never,
+      new ReportsMapper(),
+    ) as unknown as ReportsService & {
+      listReviewQueue: (
+        input: ReportReviewQueueQuery,
+        actor: { id: number; role: string },
+      ) => Promise<unknown>;
+    };
+    return { findReviewQueuePage, countReviewQueue, service };
+  }
+
+  it.each(['admin', 'officer', 'data_entry'])(
+    'returns a mapped queue for %s with offset metadata',
+    async (role) => {
+      const { findReviewQueuePage, countReviewQueue, service } = setup();
+      const actor = { id: 42, role };
+
+      await expect(service.listReviewQueue(query, actor)).resolves.toEqual({
+        items: [
+          {
+            id: 12,
+            business: {
+              id: 14,
+              name: 'Công ty A',
+              zone: { id: 2, name: 'KCN Hòa Khánh' },
+            },
+            period: { id: 5, name: 'Quý IV/2026' },
+            createdBy: { id: 42, fullName: 'Nguyễn Văn A' },
+            submittedBy: { id: 62, fullName: 'Trần Minh Quân' },
+            submittedAt: '2026-11-08T16:40:00.000Z',
+            status: 'under_review',
+            version: 7,
+          },
+        ],
+        pagination: {
+          type: 'offset',
+          page: 2,
+          limit: 20,
+          total: 1,
+          totalPages: 1,
+        },
+      });
+      expect(findReviewQueuePage).toHaveBeenCalledWith(query, actor, 20, 20);
+      expect(countReviewQueue).toHaveBeenCalledWith(query, actor);
+    },
+  );
+
+  it.each(['business', 'viewer'])(
+    'forbids %s before repository access',
+    async (role) => {
+      const { findReviewQueuePage, countReviewQueue, service } = setup();
+
+      await expect(
+        service.listReviewQueue(query, { id: 42, role }),
+      ).rejects.toMatchObject({ code: ErrorCode.FORBIDDEN, status: 403 });
+      expect(findReviewQueuePage).not.toHaveBeenCalled();
+      expect(countReviewQueue).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('ReportsService history list', () => {

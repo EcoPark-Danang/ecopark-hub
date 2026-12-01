@@ -160,10 +160,11 @@ export function Step0ReportSetup({
     setSubmitError(null);
     setIsCreating(true);
     try {
-      const summary = await createReportDraft({
-        businessId: Number(businessId),
-        periodId: Number(periodId),
-      });
+      const summary = await createReportDraft(
+        businessLocked
+          ? { periodId: Number(periodId) }
+          : { businessId: Number(businessId), periodId: Number(periodId) },
+      );
       startTransition(() => {
         router.push(reportStartHref(summary));
       });

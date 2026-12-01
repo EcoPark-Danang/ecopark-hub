@@ -172,16 +172,6 @@ function MaterialsAndCapacity({
               {production.plantCapacity.unit}
             </span>
           </p>
-          <div className="mt-1 flex items-center gap-2">
-            <span className="text-[11px] leading-4 text-slate-500">
-              Tỷ lệ vận hành:
-            </span>
-            <span className="rounded-[4px] border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold leading-4 text-emerald-700">
-              {production.operatingRatePercent === null
-                ? EMPTY_VALUE
-                : `${formatReviewNumber(production.operatingRatePercent)}%`}
-            </span>
-          </div>
         </div>
       </div>
     </ReviewSubsection>
@@ -205,10 +195,14 @@ function WaterAndElectricity({
           value={formatReviewNumber(resources.gridElectricityKwhPerMonth)}
         />
         <ReviewInlineMetric
-          label="Điện áp mái tự dùng"
-          tone={isPositive(resources.rooftopSolarKwp) ? 'highlight' : 'default'}
-          unit="kWp"
-          value={formatReviewNumber(resources.rooftopSolarKwp)}
+          label="Điện tái tạo tự dùng"
+          tone={
+            isPositive(resources.renewableElectricityKwhPerMonth)
+              ? 'highlight'
+              : 'default'
+          }
+          unit="kWh/tháng"
+          value={formatReviewNumber(resources.renewableElectricityKwhPerMonth)}
         />
         <ReviewInlineMetric
           label="Nước sạch KCN"
@@ -274,21 +268,21 @@ function EnergyCosts({
         <ReviewInlineMetric
           label="Tiền điện"
           surface="card"
-          unit="triệu VNĐ/tháng"
-          value={formatReviewNumber(costs.electricityMillionVndPerMonth)}
+          unit="VND/tháng"
+          value={formatReviewNumber(costs.electricityVndPerMonth)}
         />
         <ReviewInlineMetric
           label="Nhiên liệu"
           surface="card"
-          unit="triệu VNĐ/tháng"
-          value={formatReviewNumber(costs.fuelMillionVndPerMonth)}
+          unit="VND/tháng"
+          value={formatReviewNumber(costs.fuelVndPerMonth)}
         />
         <ReviewInlineMetric
-          label="Doanh thu phụ phẩm / cộng sinh"
+          label="Doanh thu phụ phẩm / tái chế"
           surface="card"
           tone="highlight"
-          unit="triệu VNĐ/năm"
-          value={formatReviewNumber(costs.byproductRevenueMillionVndPerYear)}
+          unit="VND/tháng"
+          value={formatReviewNumber(costs.byproductRevenueVndPerMonth)}
         />
       </div>
     </ReviewSubsection>

@@ -11,10 +11,11 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL: 'http://127.0.0.1:3001', trace: 'on-first-retry' },
   webServer: {
-    command: 'pnpm exec next dev --hostname 127.0.0.1 --port 3001',
+    command:
+      'pnpm exec next build && pnpm exec next start --hostname 127.0.0.1 --port 3001',
     url: 'http://127.0.0.1:3001',
     reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
+    timeout: 300_000,
     env: {
       API_INTERNAL_URL: 'http://localhost:3000/api',
       WEB_ORIGIN: 'http://127.0.0.1:3001',

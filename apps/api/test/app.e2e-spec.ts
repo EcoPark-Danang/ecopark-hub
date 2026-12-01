@@ -75,6 +75,24 @@ describe('API liveness, errors, and documentation', () => {
     expect(response.body.paths['/api/health']).toBeDefined();
   });
 
+  it('documents the business detail response contract', async () => {
+    const response = await request(app.getHttpServer()).get('/api/docs-json');
+    const paths = response.body.paths as Record<
+      string,
+      Record<string, { responses?: Record<string, unknown> }>
+    >;
+
+    expect(
+      paths['/api/businesses/{id}']?.get?.responses?.['200'],
+    ).toMatchObject({
+      content: {
+        'application/json': {
+          schema: { $ref: '#/components/schemas/BusinessDetailResponseDto' },
+        },
+      },
+    });
+  });
+
   it('documents request bodies for Auth and Businesses mutations', async () => {
     const response = await request(app.getHttpServer()).get('/api/docs-json');
     const paths = response.body.paths as Record<
@@ -112,6 +130,7 @@ describe('API liveness, errors, and documentation', () => {
       ['/api/auth/logout', 'post'],
       ['/api/auth/me', 'get'],
       ['/api/businesses', 'post'],
+      ['/api/businesses/{id}', 'get'],
       ['/api/businesses/{id}/invitation', 'post'],
       ['/api/profile', 'get'],
       ['/api/users', 'get'],

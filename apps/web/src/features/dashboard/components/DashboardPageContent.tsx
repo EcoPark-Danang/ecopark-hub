@@ -2,14 +2,20 @@ import type { Route } from 'next';
 
 import 'server-only';
 
+import type { ReportReviewQueueItem } from '@ecopark-hub/api-contract';
+
 import { SessionUnavailable } from '@/components/shared/SessionUnavailable';
 import { getRoleWorkspace } from '@/config/workspaces';
+import { getReportReviewQueue } from '@/features/report-review/server';
+import { ApiError } from '@/lib/api/errors';
 import { getCurrentUser } from '@/lib/auth/current-user';
 
 import { DashboardPlaceholder } from './DashboardPlaceholder';
 import { DataEntryWorkspace } from './DataEntryWorkspace';
 import { OfficerWorkspace } from './OfficerWorkspace';
 import { ViewerWorkspace } from './ViewerWorkspace';
+
+const OFFICER_REVIEW_QUEUE_PREVIEW_LIMIT = 3;
 
 export async function DashboardPageContent() {
   const currentUser = await getCurrentUser();
@@ -78,16 +84,36 @@ export async function DashboardPageContent() {
   }
 
   if (currentUser.user.role === 'officer') {
+    let reviewQueueItems: ReportReviewQueueItem[] = [];
+    let reviewQueueTotal = 0;
+    let reviewQueueError: string | null = null;
+
+    try {
+      const reviewQueue = await getReportReviewQueue(currentUser.accessToken, {
+        page: 1,
+        limit: OFFICER_REVIEW_QUEUE_PREVIEW_LIMIT,
+      });
+      reviewQueueItems = reviewQueue.data.items;
+      reviewQueueTotal = reviewQueue.pagination.total;
+    } catch (error) {
+      if (error instanceof ApiError) {
+        reviewQueueError = error.message;
+      } else {
+        throw error;
+      }
+    }
+
     return (
       <OfficerWorkspace
         anomalies={[{ label: 'Xả thải vượt ngưỡng', severity: 'Cao' }]}
-        filters={['Khu công nghiệp', 'Kỳ báo cáo', 'Mức độ', 'Trạng thái']}
         createReport={{
           href: '/doanh-nghiep/bao-cao/nop-bao-cao' as Route,
           label: 'Tạo báo cáo doanh nghiệp',
         }}
         overdue={['Công ty TNHH Minh Phát']}
-        queue={['Báo cáo Quý III/2026']}
+        reviewQueue={reviewQueueItems}
+        reviewQueueError={reviewQueueError}
+        reviewQueueTotal={reviewQueueTotal}
       />
     );
   }

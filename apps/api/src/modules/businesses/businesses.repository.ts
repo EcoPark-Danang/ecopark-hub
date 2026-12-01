@@ -1,6 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 
-import type { Prisma } from '@generated/prisma/client.js';
+import type { BusinessDetail } from '@ecopark-hub/api-contract';
+
+import type { Business, Prisma } from '@generated/prisma/client.js';
 import {
   type AuditEventInput,
   AuditLogService,
@@ -9,9 +11,10 @@ import { PrismaService } from '@infrastructure/prisma/prisma.service.js';
 import { AccountTokensRepository } from '@modules/account-tokens/index.js';
 import {
   type CycleChange,
-  assertAssignableCycleType,
+  type CycleRejection,
   findCycleLockedYear,
   findCycleLockedYears,
+  isAssignableCycleType,
   lockBusinessRow,
   resolveCycleChange,
 } from '@shared/report-periods/cycle-change.js';
@@ -28,6 +31,10 @@ import type { UpdateBusinessDto } from './dto/update-business.dto.js';
 
 type BusinessBaseQuery = Pick<BusinessesQueryDto, 'search' | 'zoneId'>;
 
+export type BusinessDetailActor = { id: number; role: string };
+
+export type BusinessDetailRecord = BusinessDetail;
+
 export type BusinessUpdateOutcome =
   | {
       status: 'updated';
@@ -35,7 +42,11 @@ export type BusinessUpdateOutcome =
       reportCycleLockedYear: number | null;
     }
   | { status: 'not_found' }
-  | { status: 'forbidden' };
+  | { status: 'forbidden' }
+  | CycleRejection;
+export type BusinessCreateOutcome =
+  | { status: 'created'; business: Business }
+  | Extract<CycleRejection, { status: 'supplementary_cycle' }>;
 export type BusinessDeleteOutcome =
   | { status: 'deleted'; id: number; deletedAt: Date }
   | { status: 'not_found' }
@@ -70,6 +81,19 @@ const businessMutationSelect = {
   updatedAt: true,
 } satisfies Prisma.BusinessSelect;
 
+const businessDetailSelect = {
+  id: true,
+  name: true,
+  taxCode: true,
+  email: true,
+  phone: true,
+  address: true,
+  operatingStatus: true,
+  isFdi: true,
+  reportCycleTypeId: true,
+  zone: { select: { id: true, name: true } },
+} satisfies Prisma.BusinessSelect;
+
 const businessPageInclude = {
   zone: true,
   user: {
@@ -102,13 +126,46 @@ export class BusinessesRepository {
     });
   }
 
+  async findDetail(
+    businessId: number,
+    actor: BusinessDetailActor,
+    now = new Date(Date.now()),
+  ): Promise<BusinessDetailRecord | null> {
+    const where: Prisma.BusinessWhereInput = {
+      id: businessId,
+      deletedAt: null,
+    };
+    if (actor.role === 'business') {
+      where.user = { is: { id: actor.id } };
+    }
+
+    const business = await this.prisma.business.findFirst({
+      where,
+      select: businessDetailSelect,
+    });
+    if (!business) return null;
+
+    return {
+      ...business,
+      reportCycleLockedYear: await findCycleLockedYear(
+        this.prisma,
+        businessId,
+        now,
+      ),
+    };
+  }
+
   createWithAudit(
     input: CreateBusinessDto,
     actorId: number,
     event: AuditEventInput,
-  ) {
+  ): Promise<BusinessCreateOutcome> {
     return this.prisma.$transaction(async (transaction) => {
-      await assertAssignableCycleType(transaction, input.reportCycleTypeId);
+      if (
+        !(await isAssignableCycleType(transaction, input.reportCycleTypeId))
+      ) {
+        return { status: 'supplementary_cycle' };
+      }
       const business = await transaction.business.create({
         data: {
           name: input.name,
@@ -130,7 +187,7 @@ export class BusinessesRepository {
         ...event,
         entityId: business.id,
       });
-      return business;
+      return { status: 'created', business };
     });
   }
 
@@ -153,12 +210,14 @@ export class BusinessesRepository {
         if (options.requireNoUser && existing.user) {
           return { status: 'forbidden' };
         }
-        cycleChange = await resolveCycleChange(transaction, {
+        const resolved = await resolveCycleChange(transaction, {
           businessId: id,
           current: existing.reportCycleTypeId,
           next: input.reportCycleTypeId,
           now: options.now,
         });
+        if (resolved.status !== 'resolved') return resolved;
+        cycleChange = resolved.change;
       }
 
       const where: Prisma.BusinessWhereInput = { id, deletedAt: null };

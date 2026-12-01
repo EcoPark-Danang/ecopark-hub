@@ -6,10 +6,13 @@ import {
 } from './index.js';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
-const queueItem: ReportReviewQueueItem = {
+const queueItem = {
   id: 12,
-  reportCode: 'BC-2026-Q4-0012',
-  business: { id: 14, name: 'Công ty TNHH Bao bì Thuận Phát' },
+  business: {
+    id: 14,
+    name: 'Công ty TNHH Bao bì Thuận Phát',
+    zone: { id: 2, name: 'KCN Hòa Khánh' },
+  },
   period: { id: 5, name: 'Quý IV/2026' },
   createdBy: null,
   submittedBy: { id: 62, fullName: 'Trần Minh Quân' },

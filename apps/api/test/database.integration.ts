@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 
 import type { INestApplication } from '@nestjs/common';
 
@@ -85,6 +87,40 @@ describe('API database readiness and seed', () => {
     expect(zones).toBe(2);
     expect(options).toBeGreaterThan(0);
     expect(seedAdmins).toBe(1);
+  });
+
+  it('inserts the bimonthly and supplementary cycle rows in an idempotent data migration', async () => {
+    const prisma = app.get(PrismaService);
+    const migrationName =
+      '20261127100000_report_cycle_types_bimonthly_supplementary_rows';
+    const applied = await prisma.$queryRaw<{ finished: boolean }[]>`
+      SELECT finished_at IS NOT NULL AS finished
+      FROM _prisma_migrations
+      WHERE migration_name = ${migrationName} AND rolled_back_at IS NULL`;
+    expect(applied).toEqual([{ finished: true }]);
+
+    const migrationSql = await readFile(
+      fileURLToPath(
+        new URL(
+          `../prisma/migrations/${migrationName}/migration.sql`,
+          import.meta.url,
+        ),
+      ),
+      'utf8',
+    );
+    // Re-running over existing rows must neither fail nor duplicate them.
+    await prisma.$executeRawUnsafe(migrationSql);
+
+    const rows = await prisma.reportCycleType.findMany({
+      where: { code: { in: ['bimonthly', 'supplementary'] } },
+      select: { code: true, name: true, monthCount: true },
+      orderBy: { code: 'asc' },
+    });
+    expect(rows).toEqual([
+      { code: 'bimonthly', name: '2 tháng/lần', monthCount: 2 },
+      { code: 'supplementary', name: 'Bổ sung', monthCount: null },
+    ]);
+    await expect(prisma.reportCycleType.count()).resolves.toBe(7);
   });
 
   it('lists portal cycle types without supplementary and bimonthly second', async () => {
@@ -226,6 +262,36 @@ describe('API database readiness and seed', () => {
       const officerToken = await loginStaff(staffUsers[1]!.email);
       const viewerToken = await loginStaff(staffUsers[2]!.email);
       const businessToken = await loginBusiness();
+
+      for (const [role, token] of [
+        ['admin', adminToken],
+        ['data_entry', dataEntryToken],
+        ['officer', officerToken],
+        ['viewer', viewerToken],
+      ] as const) {
+        const detailResponse = await request(app.getHttpServer())
+          .get(`/api/businesses/${target.id}`)
+          .set('Authorization', `Bearer ${token}`);
+        expect(detailResponse.status, `${role} GET detail`).toBe(200);
+        expect(detailResponse.body).toMatchObject({
+          data: {
+            id: target.id,
+            name: 'HTTP Authorization Target',
+            zone: { id: 1 },
+          },
+        });
+      }
+
+      const ownDetailResponse = await request(app.getHttpServer())
+        .get(`/api/businesses/${businessOwner.id}`)
+        .set('Authorization', `Bearer ${businessToken}`);
+      expect(ownDetailResponse.status).toBe(200);
+      expect(ownDetailResponse.body.data.id).toBe(businessOwner.id);
+
+      const foreignDetailResponse = await request(app.getHttpServer())
+        .get(`/api/businesses/${target.id}`)
+        .set('Authorization', `Bearer ${businessToken}`);
+      expect(foreignDetailResponse.status).toBe(404);
 
       for (const [role, token] of [
         ['officer', officerToken],
@@ -627,9 +693,9 @@ describe('API database readiness and seed', () => {
       release();
       await holder;
       // The lock check runs after the wait, so it sees the committed report.
-      await expect(change).rejects.toMatchObject({
-        code: 'CYCLE_LOCKED_FOR_YEAR',
-        details: { year: 2091, changeAllowedFrom: '2092-01-01' },
+      await expect(change).resolves.toEqual({
+        status: 'cycle_locked',
+        year: 2091,
       });
       await expect(
         database.business.findUnique({ where: { id: business.id } }),
@@ -1280,6 +1346,14 @@ describe('API database readiness and seed', () => {
       return new ReportPeriodsService(repository, new ReportPeriodsMapper());
     }
 
+    /** The period of a write that must have succeeded. */
+    function savedPeriod(outcome: { status: string; period?: { id: number } }) {
+      if (outcome.status !== 'saved' || !outcome.period) {
+        throw new Error(`expected a saved period, got ${outcome.status}`);
+      }
+      return outcome.period;
+    }
+
     function quarterlyInput(
       name: string,
       cycleTypeId: number,
@@ -1344,12 +1418,29 @@ describe('API database readiness and seed', () => {
 
     it('lets only one of two concurrent overlapping creates commit', async () => {
       const database = prisma();
-      const repository = app.get(ReportPeriodsRepository);
       const quarterly = await cycleId('quarterly');
       await removePeriodsInYears([2097]);
 
+      // Both first-attempt conflict reads wait for each other, so both
+      // SERIALIZABLE transactions read the empty year before either writes.
+      let bothRead = () => {};
+      const barrier = new Promise<void>((resolve) => {
+        bothRead = resolve;
+      });
+      let periodReads = 0;
+      const gated = interceptPeriodReads(database, async (count) => {
+        periodReads = count;
+        if (count > 2) return;
+        if (count === 2) bothRead();
+        await barrier;
+      });
+      const repository = new ReportPeriodsRepository(
+        gated,
+        new AuditLogService(database),
+      );
+
       try {
-        const results = await Promise.allSettled([
+        const results = await Promise.all([
           repository.createWithAudit(
             quarterlyInput(
               'Race A 2097',
@@ -1370,15 +1461,12 @@ describe('API database readiness and seed', () => {
           ),
         ]);
 
-        const fulfilled = results.filter(
-          (result) => result.status === 'fulfilled',
-        );
-        const rejected = results.filter(
-          (result) => result.status === 'rejected',
-        );
-        expect(fulfilled).toHaveLength(1);
-        expect(rejected).toHaveLength(1);
-        expect(rejected[0]?.reason).toMatchObject({ code: 'PERIOD_OVERLAP' });
+        expect(results.map((result) => result.status).sort()).toEqual([
+          'overlap',
+          'saved',
+        ]);
+        // The loser hit the serialization failure and retried its read once.
+        expect(periodReads).toBe(3);
 
         const rows = await database.reportPeriod.findMany({
           where: yearWhere(2097),
@@ -1515,7 +1603,7 @@ describe('API database readiness and seed', () => {
         ).toMatchObject({
           outcome: 'skip_existing',
           skipReason: 'start_date',
-          conflictWithId: single.id,
+          conflictWithId: savedPeriod(single).id,
         });
         // The first attempt lost the race and the retry re-read the year.
         expect(periodReads).toBe(2);
@@ -1679,6 +1767,79 @@ describe('API database readiness and seed', () => {
       }
     });
 
+    it('lets only one of two concurrent archives succeed', async () => {
+      const database = prisma();
+      const quarterly = await cycleId('quarterly');
+      await removePeriodsInYears([2093]);
+
+      try {
+        const period = await database.reportPeriod.create({
+          data: {
+            name: 'Năm 2093 - Quý 1',
+            cycleTypeId: quarterly,
+            startDate: day('2093-01-01'),
+            endDate: day('2093-03-31'),
+            submissionDeadline: endOfDay('2093-03-31'),
+          },
+        });
+        const repository = app.get(ReportPeriodsRepository);
+
+        const results = await Promise.all([
+          repository.archiveWithAudit(period.id, 1, 'first'),
+          repository.archiveWithAudit(period.id, 1, 'second'),
+        ]);
+
+        expect(results.map((result) => result.status).sort()).toEqual([
+          'archived',
+          'saved',
+        ]);
+        await expect(
+          database.auditLog.count({
+            where: {
+              entityType: 'report_period',
+              entityId: period.id,
+              action: 'report_period.archived',
+            },
+          }),
+        ).resolves.toBe(1);
+        await expect(
+          repository.archiveWithAudit(period.id + 1_000_000, 1),
+        ).resolves.toEqual({ status: 'not_found' });
+      } finally {
+        await removePeriodsInYears([2093]);
+      }
+    });
+
+    it('does not report an audit foreign key failure on delete as PERIOD_IN_USE', async () => {
+      const database = prisma();
+      const quarterly = await cycleId('quarterly');
+      await removePeriodsInYears([2092]);
+
+      try {
+        const period = await database.reportPeriod.create({
+          data: {
+            name: 'Năm 2092 - Quý 1',
+            cycleTypeId: quarterly,
+            startDate: day('2092-01-01'),
+            endDate: day('2092-03-31'),
+            submissionDeadline: endOfDay('2092-03-31'),
+          },
+        });
+
+        // A missing actor fails the audit_logs actor foreign key (P2003).
+        const error: unknown = await app
+          .get(ReportPeriodsRepository)
+          .deleteWithAudit(period.id, 2_000_000_000)
+          .catch((caught: unknown) => caught);
+        expect(error).toMatchObject({ code: 'P2003' });
+        await expect(
+          database.reportPeriod.count({ where: { id: period.id } }),
+        ).resolves.toBe(1);
+      } finally {
+        await removePeriodsInYears([2092]);
+      }
+    });
+
     it('refuses to delete a period that has a report', async () => {
       const database = prisma();
       const quarterly = await cycleId('quarterly');
@@ -1704,10 +1865,7 @@ describe('API database readiness and seed', () => {
 
         await expect(
           app.get(ReportPeriodsRepository).deleteWithAudit(period.id, 1),
-        ).rejects.toMatchObject({
-          code: 'PERIOD_IN_USE',
-          details: { reportCount: 1 },
-        });
+        ).resolves.toEqual({ status: 'in_use', reportCount: 1 });
         await expect(
           database.reportPeriod.count({ where: { id: period.id } }),
         ).resolves.toBe(1);
@@ -1733,16 +1891,18 @@ describe('API database readiness and seed', () => {
 
       try {
         const repository = app.get(ReportPeriodsRepository);
-        const existing = await repository.createWithAudit(
-          {
-            name,
-            cycleTypeId: supplementary,
-            isSupplementary: true,
-            startDate: day('2089-03-01'),
-            endDate: day('2089-03-31'),
-            submissionDeadline: endOfDay('2089-03-31'),
-          },
-          1,
+        const existing = savedPeriod(
+          await repository.createWithAudit(
+            {
+              name,
+              cycleTypeId: supplementary,
+              isSupplementary: true,
+              startDate: day('2089-03-01'),
+              endDate: day('2089-03-31'),
+              submissionDeadline: endOfDay('2089-03-31'),
+            },
+            1,
+          ),
         );
         const probe = (candidateName: string) =>
           repository.findConflicts(database, {

@@ -107,3 +107,51 @@ export class UpdateBusinessRequestDto {
   })
   reportCycleTypeId?: number | null;
 }
+
+export class BusinessDetailZoneResponseDto {
+  @ApiProperty({ example: 1, minimum: 1 })
+  id!: number;
+
+  @ApiProperty({ example: 'KCN Hòa Khánh' })
+  name!: string;
+}
+
+export class BusinessDetailDataResponseDto {
+  @ApiProperty({ example: 101, minimum: 1 })
+  id!: number;
+
+  @ApiProperty({ example: 'Công ty A' })
+  name!: string;
+
+  @ApiProperty({ example: '0101234567' })
+  taxCode!: string;
+
+  @ApiProperty({ nullable: true, example: 'contact@example.com' })
+  email!: string | null;
+
+  @ApiProperty({ nullable: true, example: '0900000000' })
+  phone!: string | null;
+
+  @ApiProperty({ nullable: true, example: 'KCN Hòa Khánh, Đà Nẵng' })
+  address!: string | null;
+
+  @ApiProperty({ type: BusinessDetailZoneResponseDto })
+  zone!: BusinessDetailZoneResponseDto;
+
+  @ApiProperty({ enum: [...BUSINESS_OPERATING_STATUSES], example: 'active' })
+  operatingStatus!: (typeof BUSINESS_OPERATING_STATUSES)[number];
+
+  @ApiProperty({ example: false })
+  isFdi!: boolean;
+
+  @ApiProperty({ nullable: true, example: 1 })
+  reportCycleTypeId!: number | null;
+
+  @ApiProperty({ nullable: true, example: 2026 })
+  reportCycleLockedYear!: number | null;
+}
+
+export class BusinessDetailResponseDto {
+  @ApiProperty({ type: BusinessDetailDataResponseDto })
+  data!: BusinessDetailDataResponseDto;
+}

@@ -123,15 +123,20 @@ async function parseServerPayload(response: Response): Promise<unknown> {
   return payload;
 }
 
-export async function serverFetch<T>(
+export type ServerFetchWithStatusResponse<T> = {
+  data: T;
+  status: number;
+};
+
+export async function serverFetchWithStatus<T>(
   path: string,
   options: ServerFetchOptions<T>,
-): Promise<T> {
+): Promise<ServerFetchWithStatusResponse<T>> {
   const response = await executeServerFetch(path, options);
   const payload = await parseServerPayload(response);
 
   if (payload === undefined) {
-    return undefined as T;
+    return { data: undefined as T, status: response.status };
   }
 
   const record = payload as Record<string, unknown>;
@@ -145,7 +150,24 @@ export async function serverFetch<T>(
     });
   }
 
-  return parsed.data;
+  return { data: parsed.data, status: response.status };
+}
+
+export async function serverFetch<T>(
+  path: string,
+  options: ServerFetchOptions<T>,
+): Promise<T> {
+  const { data } = await serverFetchWithStatus(path, options);
+  return data;
+}
+
+async function handlePageFetchError(error: unknown): Promise<never> {
+  if (error instanceof ApiError && error.status === 401) {
+    const requestPath = safeNext(await getRequestPath()) ?? '/';
+    redirect(`/api/auth/refresh?next=${encodeURIComponent(requestPath)}`);
+  }
+
+  throw error;
 }
 
 export async function serverFetchForPage<T>(
@@ -155,12 +177,7 @@ export async function serverFetchForPage<T>(
   try {
     return await serverFetch(path, options);
   } catch (error) {
-    if (error instanceof ApiError && error.status === 401) {
-      const requestPath = safeNext(await getRequestPath()) ?? '/';
-      redirect(`/api/auth/refresh?next=${encodeURIComponent(requestPath)}`);
-    }
-
-    throw error;
+    return handlePageFetchError(error);
   }
 }
 
@@ -209,4 +226,15 @@ export async function serverFetchPaginated<T>(
     pagination: paginationResult.data,
     meta,
   };
+}
+
+export async function serverFetchPaginatedForPage<T>(
+  path: string,
+  options: ServerFetchOptions<T>,
+): Promise<PaginatedServerResponse<T>> {
+  try {
+    return await serverFetchPaginated(path, options);
+  } catch (error) {
+    return handlePageFetchError(error);
+  }
 }

@@ -14,6 +14,10 @@ export {
   type ErrorIssue,
 } from './error-envelope.js';
 export {
+  businessDetailSchema,
+  type BusinessDetail,
+} from './business-detail.js';
+export {
   AIR_EMISSION_SOURCE_CODES,
   DISCHARGE_MODE_CODES,
   EMISSION_REDUCTION_MEASURE_CODES,
@@ -117,6 +121,7 @@ export {
   generateReportPeriodsResponseSchema,
   plannedReportPeriodSchema,
   recurringReportCycleTypeSchema,
+  reportCycleTypeOptionSchema,
   reportCycleTypeSchema,
   reportPeriodListQuerySchema,
   reportPeriodSchema,
@@ -135,6 +140,7 @@ export type {
   PlannedReportPeriod,
   RecurringReportCycleType,
   ReportCycleType,
+  ReportCycleTypeOption,
   ReportPeriod,
   ReportPeriodListQuery,
   ReportPeriodSkipReason,

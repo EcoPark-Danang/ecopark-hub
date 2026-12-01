@@ -24,12 +24,12 @@ import { LoggerModule } from '../src/infrastructure/logger/logger.module.js';
 import { EmailDeliveryService } from '../src/infrastructure/mail/email-delivery.service.js';
 import { MailTemplateService } from '../src/infrastructure/mail/mail-template.service.js';
 import { PrismaService } from '../src/infrastructure/prisma/prisma.service.js';
+import { ReportPeriodsModule } from '../src/modules/report-periods/index.js';
+import { ReportPeriodsMapper } from '../src/modules/report-periods/report-periods.mapper.js';
 import {
   type ReportPeriodRecord,
-  ReportPeriodsMapper,
-  ReportPeriodsModule,
   statusWhere,
-} from '../src/modules/report-periods/index.js';
+} from '../src/modules/report-periods/report-periods.repository.js';
 import { SESSION_VERIFIER } from '../src/shared/auth/session-verifier.js';
 import {
   endOfVnDay,
@@ -63,10 +63,15 @@ const prisma = {
   reportPeriod: {
     findMany: vi.fn(),
     findUnique: vi.fn(),
+    // Archive re-reads the row it just updated with findUniqueOrThrow.
+    findUniqueOrThrow: vi.fn((args: unknown) =>
+      prisma.reportPeriod.findUnique(args),
+    ),
     count: vi.fn(),
     create: vi.fn(),
     createManyAndReturn: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
     delete: vi.fn(),
   },
 };
@@ -336,12 +341,15 @@ describe('report-periods read endpoints', () => {
     await get('').expect(401);
   });
 
-  it.each(['', '/stats', '/12'])('forbids business on GET %s', async (path) => {
-    await get(path, 'business').expect(403);
-    expect(prisma.reportPeriod.findMany).not.toHaveBeenCalled();
-    expect(prisma.reportPeriod.count).not.toHaveBeenCalled();
-    expect(prisma.reportPeriod.findUnique).not.toHaveBeenCalled();
-  });
+  it.each(['', '/stats', '/12', '/cycle-types'])(
+    'forbids business on GET %s',
+    async (path) => {
+      await get(path, 'business').expect(403);
+      expect(prisma.reportPeriod.findMany).not.toHaveBeenCalled();
+      expect(prisma.reportPeriod.count).not.toHaveBeenCalled();
+      expect(prisma.reportPeriod.findUnique).not.toHaveBeenCalled();
+    },
+  );
 
   it('lists non-archived periods with default pagination for a viewer', async () => {
     const response = await get('', 'viewer').expect(200);
@@ -464,6 +472,34 @@ describe('report-periods read endpoints', () => {
       expect(args.where.cycleType).toEqual({ code: 'monthly' });
     }
   });
+
+  it.each(['admin', 'officer', 'data_entry', 'viewer'])(
+    'lists cycle types for %s with public codes, ordered by month count then id',
+    async (role) => {
+      prisma.reportCycleType.findMany.mockResolvedValue([
+        { id: 1, code: 'monthly', name: 'Hàng tháng', monthCount: 1 },
+        { id: 4, code: 'semi_annual', name: '6 tháng/lần', monthCount: 6 },
+        { id: 7, code: 'supplementary', name: 'Bổ sung', monthCount: null },
+      ]);
+
+      const response = await get('/cycle-types', role).expect(200);
+
+      expect(response.body.data).toEqual([
+        { id: 1, code: 'monthly', name: 'Hàng tháng', monthCount: 1 },
+        { id: 4, code: 'biannual', name: '6 tháng/lần', monthCount: 6 },
+        { id: 7, code: 'supplementary', name: 'Bổ sung', monthCount: null },
+      ]);
+      expect(prisma.reportCycleType.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          orderBy: [
+            { monthCount: { sort: 'asc', nulls: 'last' } },
+            { id: 'asc' },
+          ],
+        }),
+      );
+      expect(prisma.reportPeriod.findUnique).not.toHaveBeenCalled();
+    },
+  );
 
   it('rejects status on the stats endpoint', async () => {
     await get('/stats?status=open', 'viewer').expect(400);
@@ -1311,10 +1347,11 @@ describe('report-periods create and update endpoints', () => {
       it('forbids non-admin roles', async () => {
         await send('post', '/20/archive', {}, 'officer').expect(403);
         await send('post', '/20/archive', {}, 'business').expect(403);
-        expect(prisma.reportPeriod.update).not.toHaveBeenCalled();
+        expect(prisma.reportPeriod.updateMany).not.toHaveBeenCalled();
       });
 
       it('returns 404 for unknown and malformed ids', async () => {
+        prisma.reportPeriod.updateMany.mockResolvedValue({ count: 0 });
         prisma.reportPeriod.findUnique.mockResolvedValue(null);
         await send('post', '/999/archive', {}).expect(404);
         await send('post', '/abc/archive', {}).expect(404);
@@ -1325,12 +1362,12 @@ describe('report-periods create and update endpoints', () => {
           reason: 'x'.repeat(501),
         }).expect(400);
         expect(response.body.error.code).toBe('VALIDATION_ERROR');
-        expect(prisma.reportPeriod.update).not.toHaveBeenCalled();
+        expect(prisma.reportPeriod.updateMany).not.toHaveBeenCalled();
       });
 
       it('archives the period and audits the reason', async () => {
-        prisma.reportPeriod.findUnique.mockResolvedValue(active());
-        prisma.reportPeriod.update.mockResolvedValue(archived());
+        prisma.reportPeriod.updateMany.mockResolvedValue({ count: 1 });
+        prisma.reportPeriod.findUnique.mockResolvedValue(archived());
         const response = await send('post', '/20/archive', {
           reason: 'Kỳ trùng',
         }).expect(200);
@@ -1338,12 +1375,9 @@ describe('report-periods create and update endpoints', () => {
           status: 'archived',
           archivedBy: { id: 42, fullName: 'Admin A' },
         });
-        const args = prisma.reportPeriod.update.mock.calls[0]?.[0];
-        expect(args.where).toEqual({ id: 20 });
-        expect(args.data).toEqual({
-          archivedAt: now,
-          archivedBy: { connect: { id: 42 } },
-        });
+        const args = prisma.reportPeriod.updateMany.mock.calls[0]?.[0];
+        expect(args.where).toEqual({ id: 20, archivedAt: null });
+        expect(args.data).toEqual({ archivedAt: now, archivedById: 42 });
         expect(audit.recordInTransaction).toHaveBeenCalledWith(
           prisma,
           expect.objectContaining({
@@ -1357,8 +1391,8 @@ describe('report-periods create and update endpoints', () => {
       });
 
       it('accepts a request with no body and no content type', async () => {
-        prisma.reportPeriod.findUnique.mockResolvedValue(active());
-        prisma.reportPeriod.update.mockResolvedValue(archived());
+        prisma.reportPeriod.updateMany.mockResolvedValue({ count: 1 });
+        prisma.reportPeriod.findUnique.mockResolvedValue(archived());
         sessions.verify.mockResolvedValue({
           id: 42,
           role: 'admin',
@@ -1390,8 +1424,8 @@ describe('report-periods create and update endpoints', () => {
       });
 
       it('audits a null reason when omitted', async () => {
-        prisma.reportPeriod.findUnique.mockResolvedValue(active());
-        prisma.reportPeriod.update.mockResolvedValue(archived());
+        prisma.reportPeriod.updateMany.mockResolvedValue({ count: 1 });
+        prisma.reportPeriod.findUnique.mockResolvedValue(archived());
         await send('post', '/20/archive', {}).expect(200);
         expect(audit.recordInTransaction.mock.calls[0]?.[1].metadata).toEqual({
           reason: null,
@@ -1399,6 +1433,7 @@ describe('report-periods create and update endpoints', () => {
       });
 
       it('rejects an already archived period', async () => {
+        prisma.reportPeriod.updateMany.mockResolvedValue({ count: 0 });
         prisma.reportPeriod.findUnique.mockResolvedValue(archived());
         const response = await send('post', '/20/archive', {}).expect(409);
         expect(response.body.error.code).toBe('PERIOD_ARCHIVED');
@@ -1543,6 +1578,19 @@ describe('report-periods create and update endpoints', () => {
         );
         const response = await send('delete', '/20', {}).expect(409);
         expect(response.body.error.code).toBe('PERIOD_IN_USE');
+      });
+
+      it('does not report an audit foreign key violation as PERIOD_IN_USE', async () => {
+        prisma.reportPeriod.findUnique.mockResolvedValue(active());
+        prisma.reportPeriod.delete.mockResolvedValue(active());
+        audit.recordInTransaction.mockRejectedValue(
+          new Prisma.PrismaClientKnownRequestError('Audit FK failed', {
+            code: 'P2003',
+            clientVersion: 'test',
+          }),
+        );
+        const response = await send('delete', '/20', {}).expect(409);
+        expect(response.body.error.code).toBe('CONFLICT');
       });
     });
   });

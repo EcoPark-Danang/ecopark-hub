@@ -1,67 +1,61 @@
 import { describe, expect, it } from 'vitest';
 
-import { RECURRING_CYCLE_TYPES } from './constants';
-import {
-  buildAnnualReportingPeriods,
-  formatDate,
-  getReportingPeriodStatus,
-} from './utils';
+import { ApiError } from '@/lib/api/errors';
 
-describe('buildAnnualReportingPeriods', () => {
-  it('creates 28 periods for all recurring cycles', () => {
-    expect(
-      buildAnnualReportingPeriods(2027, RECURRING_CYCLE_TYPES),
-    ).toHaveLength(28);
-  });
-
-  it('splits quarters into contiguous month ranges', () => {
-    expect(buildAnnualReportingPeriods(2027, ['quarterly'])).toEqual([
-      expect.objectContaining({
-        name: 'Năm 2027 - Quý 1',
-        startDate: '2027-01-01',
-        endDate: '2027-03-31',
-      }),
-      expect.objectContaining({
-        startDate: '2027-04-01',
-        endDate: '2027-06-30',
-      }),
-      expect.objectContaining({
-        startDate: '2027-07-01',
-        endDate: '2027-09-30',
-      }),
-      expect.objectContaining({
-        name: 'Năm 2027 - Quý 4',
-        startDate: '2027-10-01',
-        endDate: '2027-12-31',
-      }),
-    ]);
-  });
-
-  it('handles leap-year February for monthly cycles', () => {
-    const [, february] = buildAnnualReportingPeriods(2028, ['monthly']);
-    expect(february).toMatchObject({
-      name: 'Năm 2028 - Tháng 02',
-      endDate: '2028-02-29',
-    });
-  });
-});
-
-describe('getReportingPeriodStatus', () => {
-  it('derives status from today', () => {
-    expect(
-      getReportingPeriodStatus('2026-01-01', '2026-12-31', '2026-06-01'),
-    ).toBe('open');
-    expect(
-      getReportingPeriodStatus('2027-01-01', '2027-12-31', '2026-06-01'),
-    ).toBe('upcoming');
-    expect(
-      getReportingPeriodStatus('2025-01-01', '2025-12-31', '2026-06-01'),
-    ).toBe('closed');
-  });
-});
+import { describePeriodError, formatDate, toVietnamDate } from './utils';
 
 describe('formatDate', () => {
   it('formats ISO dates as DD/MM/YYYY', () => {
     expect(formatDate('2026-05-01')).toBe('01/05/2026');
+  });
+});
+
+describe('toVietnamDate', () => {
+  it('converts a UTC deadline to the Asia/Ho_Chi_Minh calendar date', () => {
+    expect(toVietnamDate('2026-03-31T16:59:59.999Z')).toBe('2026-03-31');
+    expect(toVietnamDate('2026-03-31T17:00:00.000Z')).toBe('2026-04-01');
+  });
+
+  it('returns an empty string for a missing deadline', () => {
+    expect(toVietnamDate(null)).toBe('');
+  });
+});
+
+describe('describePeriodError', () => {
+  it('maps overlap reasons to form fields', () => {
+    const error = new ApiError({
+      status: 409,
+      code: 'PERIOD_OVERLAP',
+      message: 'overlap',
+      details: { conflicts: [{ id: 1, name: 'Kỳ A', reason: 'start_date' }] },
+    });
+
+    expect(describePeriodError(error).fieldErrors.startDate).toContain('Kỳ A');
+  });
+
+  it('maps validation issues by request field name', () => {
+    const error = new ApiError({
+      status: 400,
+      code: 'VALIDATION_ERROR',
+      message: 'bad',
+      details: { issues: [{ path: 'submissionDeadlineDate', message: 'x' }] },
+    });
+
+    expect(
+      describePeriodError(error).fieldErrors.submissionDeadlineDate,
+    ).toBeDefined();
+  });
+
+  it('falls back to the catalog message', () => {
+    const error = new ApiError({
+      status: 409,
+      code: 'PERIOD_ARCHIVED',
+      message: 'archived',
+    });
+
+    expect(describePeriodError(error)).toEqual({
+      message: 'Kỳ báo cáo đã được lưu trữ.',
+      fieldErrors: {},
+    });
   });
 });

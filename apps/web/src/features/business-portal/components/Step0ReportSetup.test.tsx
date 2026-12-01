@@ -68,6 +68,7 @@ describe('Step0ReportSetup', () => {
 
     render(
       <Step0ReportSetup
+        key="business-a"
         backHref="/doanh-nghiep"
         businessLocked
         businesses={[businesses[0]!]}
@@ -94,7 +95,6 @@ describe('Step0ReportSetup', () => {
     );
 
     expect(createReportDraftMock).toHaveBeenCalledWith({
-      businessId: 7,
       periodId: 202,
     });
     await waitFor(() =>
@@ -102,6 +102,54 @@ describe('Step0ReportSetup', () => {
         '/doanh-nghiep/bao-cao/nop-bao-cao/1?reportId=501',
       ),
     );
+  });
+
+  it('reconciles the locked business and period when server props change', async () => {
+    const user = userEvent.setup();
+    createReportDraftMock.mockResolvedValue({
+      id: 502,
+      status: 'draft',
+      version: 1,
+      currentStep: 'general-production',
+      completedSteps: [],
+    });
+
+    const { rerender } = render(
+      <Step0ReportSetup
+        key="business-a"
+        backHref="/doanh-nghiep"
+        businessLocked
+        businesses={[businesses[0]!]}
+        initialPeriods={[openPeriod]}
+        now={NOW}
+      />,
+    );
+
+    rerender(
+      <Step0ReportSetup
+        key="business-b"
+        backHref="/doanh-nghiep"
+        businessLocked
+        businesses={[businesses[1]!]}
+        initialPeriods={[{ ...openPeriod, id: 303, name: 'Kỳ mới' }]}
+        now={NOW}
+      />,
+    );
+
+    expect(screen.getByRole('textbox')).toHaveTextContent(
+      'Công ty TNHH Minh Phát (MST: 0400999999)',
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole('combobox', { name: 'Kỳ Báo cáo' }),
+      ).toHaveTextContent('Kỳ mới'),
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: 'Bắt Đầu Tạo Báo Cáo' }),
+    );
+
+    expect(createReportDraftMock).toHaveBeenCalledWith({ periodId: 303 });
   });
 
   it('resumes an existing draft at its current step', async () => {

@@ -17,6 +17,24 @@ const GENERIC_ERROR: UserError = {
   retryable: false,
 };
 
+export function cycleLockedMessage(year: number): string {
+  return `Chu kỳ báo cáo năm ${year} đã cố định, có thể đổi từ 01/01/${year + 1}`;
+}
+
+export function cycleLockedYearFromError(
+  error: unknown,
+  fallbackYear?: number | null,
+): number | null {
+  if (!(error instanceof ApiError) || error.code !== 'CYCLE_LOCKED_FOR_YEAR') {
+    return null;
+  }
+
+  const year = error.details?.year;
+  if (typeof year === 'number' && Number.isInteger(year)) return year;
+
+  return fallbackYear ?? null;
+}
+
 export function toUserError(
   error: unknown,
   context: ErrorPresentationContext,
@@ -26,6 +44,14 @@ export function toUserError(
   }
 
   const code = error.code;
+  const lockedYear = cycleLockedYearFromError(error);
+  if (lockedYear !== null) {
+    return {
+      message: cycleLockedMessage(lockedYear),
+      fieldIssues: [],
+      retryable: false,
+    };
+  }
   const retryAfterSeconds = error.details?.retryAfterSeconds;
   const fieldIssues = error.details?.issues ?? [];
 

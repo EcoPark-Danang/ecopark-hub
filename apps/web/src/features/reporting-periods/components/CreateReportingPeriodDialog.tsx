@@ -2,7 +2,14 @@
 
 import { type FormEvent, useState } from 'react';
 
-import { CalendarCheck, CalendarDays, Info, PlusCircle } from 'lucide-react';
+import {
+  CalendarCheck,
+  CalendarClock,
+  CalendarDays,
+  Info,
+  PlusCircle,
+} from 'lucide-react';
+import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -28,30 +35,39 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { cn } from '@/lib/utils';
 
 import { REPORTING_CYCLE_CONFIG, REPORTING_CYCLE_OPTIONS } from '../constants';
+import { useReportPeriodMutations } from '../hooks/useReportPeriods';
+import { createReportingPeriodInputSchema } from '../schemas';
+import type { ReportCycleType } from '../types';
+import { describePeriodError, formErrorMessage } from '../utils';
 import {
-  type CreateReportingPeriodInput,
-  createReportingPeriodInputSchema,
-} from '../schemas';
-import type { ReportingCycleType } from '../types';
+  DATE_INPUT_CLASS,
+  DateBadge,
+  FieldError,
+  FormError,
+  RequiredMark,
+} from './FormParts';
+
+/** Fields that render their own error message in this form. */
+const RENDERED_FIELDS = [
+  'name',
+  'startDate',
+  'endDate',
+  'submissionDeadlineDate',
+] as const;
 
 type CreateReportingPeriodDialogProps = {
   open: boolean;
   onOpenChangeAction: (open: boolean) => void;
-  onSubmitAction: (input: CreateReportingPeriodInput) => void;
-  isPending?: boolean;
 };
 
 type FormState = {
   name: string;
-  cycleType: ReportingCycleType;
+  cycleType: ReportCycleType;
   startDate: string;
   endDate: string;
 };
-
-type FieldName = keyof FormState;
 
 const INITIAL_FORM: FormState = {
   name: '',
@@ -60,83 +76,73 @@ const INITIAL_FORM: FormState = {
   endDate: '',
 };
 
-// Makes the native picker indicator cover the whole field so a click
-// anywhere opens the browser date picker, leaving room for the badges.
-const DATE_INPUT_CLASS =
-  'relative h-[42px] pr-20 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:size-full [&::-webkit-calendar-picker-indicator]:cursor-pointer [&::-webkit-calendar-picker-indicator]:opacity-0';
-
-function RequiredMark() {
-  return (
-    <span aria-hidden="true" className="font-bold text-destructive">
-      *
-    </span>
-  );
-}
-
-function FieldError({
-  id,
-  message,
-}: {
-  id: string;
-  message?: string | undefined;
-}) {
-  if (!message) return null;
-  return (
-    <p id={id} className="text-xs text-destructive">
-      {message}
-    </p>
-  );
-}
-
-function DateBadge({ children }: { children: string }) {
-  return (
-    <span className="rounded bg-muted px-2 py-0.5 text-[11px] font-semibold tracking-wide text-muted-foreground">
-      {children}
-    </span>
-  );
-}
+type Errors = Record<string, string>;
 
 export function CreateReportingPeriodDialog({
   open,
   onOpenChangeAction,
-  onSubmitAction,
-  isPending = false,
 }: CreateReportingPeriodDialogProps) {
+  const { create } = useReportPeriodMutations();
   const [form, setForm] = useState<FormState>(INITIAL_FORM);
-  const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
+  // The deadline follows `endDate` until the user edits it.
+  const [deadline, setDeadline] = useState('');
+  const [deadlineTouched, setDeadlineTouched] = useState(false);
+  const [errors, setErrors] = useState<Errors>({});
+  const [formError, setFormError] = useState<string | undefined>();
+
+  const effectiveDeadline = deadlineTouched ? deadline : form.endDate;
+
+  const reset = () => {
+    setForm(INITIAL_FORM);
+    setDeadline('');
+    setDeadlineTouched(false);
+    setErrors({});
+    setFormError(undefined);
+  };
 
   const handleOpenChange = (isOpen: boolean) => {
-    if (!isOpen) {
-      setForm(INITIAL_FORM);
-      setErrors({});
-    }
+    if (!isOpen) reset();
     onOpenChangeAction(isOpen);
   };
 
-  const updateField = <K extends FieldName>(field: K, value: FormState[K]) => {
+  const updateField = <K extends keyof FormState>(
+    field: K,
+    value: FormState[K],
+  ) => {
     setForm((current) => ({ ...current, [field]: value }));
     setErrors(({ [field]: _removed, ...rest }) => rest);
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    const parsed = createReportingPeriodInputSchema.safeParse(form);
+    const parsed = createReportingPeriodInputSchema.safeParse({
+      ...form,
+      ...(deadlineTouched ? { submissionDeadlineDate: deadline } : {}),
+    });
     if (!parsed.success) {
-      const nextErrors: Partial<Record<FieldName, string>> = {};
+      const next: Errors = {};
       for (const issue of parsed.error.issues) {
-        const field = issue.path[0] as FieldName | undefined;
-        if (field && !nextErrors[field]) nextErrors[field] = issue.message;
+        const field = String(issue.path[0]);
+        next[field] ??= issue.message;
       }
-      setErrors(nextErrors);
+      setErrors(next);
       return;
     }
 
-    onSubmitAction(parsed.data);
-    setForm(INITIAL_FORM);
-    setErrors({});
+    try {
+      await create.mutateAsync(parsed.data);
+      toast.success(`Đã tạo kỳ báo cáo "${parsed.data.name}".`);
+      reset();
+      onOpenChangeAction(false);
+    } catch (error) {
+      const description = describePeriodError(error);
+      setErrors(description.fieldErrors);
+      setFormError(formErrorMessage(description, RENDERED_FIELDS));
+    }
   };
 
+  const isPending = create.isPending;
   const dateError = errors.startDate ?? errors.endDate;
 
   return (
@@ -147,7 +153,8 @@ export function CreateReportingPeriodDialog({
             Tạo Mới Kỳ Báo Cáo
           </DialogTitle>
           <DialogDescription className="sr-only">
-            Nhập tên, loại chu kỳ và thời gian tiếp nhận của kỳ báo cáo.
+            Nhập tên, loại chu kỳ, thời gian tiếp nhận và hạn nộp của kỳ báo
+            cáo.
           </DialogDescription>
         </DialogHeader>
 
@@ -195,7 +202,7 @@ export function CreateReportingPeriodDialog({
                 value={form.cycleType}
                 disabled={isPending}
                 onValueChange={(value) =>
-                  updateField('cycleType', value as ReportingCycleType)
+                  updateField('cycleType', value as ReportCycleType)
                 }
               >
                 <SelectTrigger
@@ -212,6 +219,11 @@ export function CreateReportingPeriodDialog({
                   ))}
                 </SelectContent>
               </Select>
+              {form.cycleType === 'supplementary' ? (
+                <p className="text-xs text-muted-foreground">
+                  Kỳ bổ sung áp dụng cho tất cả doanh nghiệp.
+                </p>
+              ) : null}
             </div>
 
             <fieldset className="space-y-1.5">
@@ -251,6 +263,43 @@ export function CreateReportingPeriodDialog({
               </div>
               <FieldError id="period-date-error" message={dateError} />
             </fieldset>
+
+            <div className="space-y-1.5">
+              <p className="text-sm font-semibold">Hạn nộp</p>
+              <Input
+                type="date"
+                aria-label="Hạn nộp"
+                value={effectiveDeadline}
+                min={form.endDate || undefined}
+                onChange={(event) => {
+                  setDeadline(event.target.value);
+                  setDeadlineTouched(true);
+                  setErrors(
+                    ({ submissionDeadlineDate: _removed, ...rest }) => rest,
+                  );
+                }}
+                className={DATE_INPUT_CLASS}
+                disabled={isPending}
+                aria-invalid={Boolean(errors.submissionDeadlineDate)}
+                aria-describedby={
+                  errors.submissionDeadlineDate
+                    ? 'period-deadline-error'
+                    : undefined
+                }
+                startIcon={<CalendarClock />}
+                endIcon={<DateBadge>Hạn nộp</DateBadge>}
+              />
+              <p className="text-xs text-muted-foreground">
+                Mặc định là ngày kết thúc. Doanh nghiệp không thể nộp sau hạn
+                này.
+              </p>
+              <FieldError
+                id="period-deadline-error"
+                message={errors.submissionDeadlineDate}
+              />
+            </div>
+
+            <FormError message={formError} />
           </div>
 
           <DialogFooter className="gap-2.5 bg-muted/60 px-6 py-4">
@@ -266,7 +315,7 @@ export function CreateReportingPeriodDialog({
             </DialogClose>
             <Button
               type="submit"
-              className={cn('gap-1.5 px-5 font-semibold shadow-md')}
+              className="gap-1.5 px-5 font-semibold shadow-md"
               disabled={isPending}
             >
               <PlusCircle className="size-4" />

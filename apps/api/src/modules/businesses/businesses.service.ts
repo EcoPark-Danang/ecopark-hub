@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
-import { ERROR_CATALOG } from '@ecopark-hub/api-contract';
+import { type BusinessDetail, ERROR_CATALOG } from '@ecopark-hub/api-contract';
 
 import { EmailDeliveryService } from '@infrastructure/mail/email-delivery.service.js';
 import { MailTemplateService } from '@infrastructure/mail/mail-template.service.js';
@@ -11,11 +11,18 @@ import { AppError } from '@shared/errors/app-error.js';
 import { ErrorCode } from '@shared/errors/error-code.js';
 import { getInvitationExpiryHours } from '@shared/invitation/invitation.config.js';
 import { buildOffsetPaginationMeta } from '@shared/pagination/pagination.helpers.js';
+import {
+  cycleRejectionError,
+  isCycleRejection,
+} from '@shared/report-periods/cycle-change-errors.js';
 
 import { BUSINESS_AUDIT_ACTIONS } from './businesses.constants.js';
 import { BusinessesMapper } from './businesses.mapper.js';
 import { BUSINESS_MESSAGES } from './businesses.messages.js';
-import { BusinessesRepository } from './businesses.repository.js';
+import {
+  type BusinessDetailActor,
+  BusinessesRepository,
+} from './businesses.repository.js';
 import type { BusinessesQueryDto } from './dto/businesses-query.dto.js';
 import type { CreateBusinessDto } from './dto/create-business.dto.js';
 import type { UpdateBusinessDto } from './dto/update-business.dto.js';
@@ -35,6 +42,24 @@ export class BusinessesService {
     private readonly businessesMapper: BusinessesMapper,
   ) {}
 
+  async getById(
+    businessId: number,
+    actor: BusinessDetailActor,
+  ): Promise<BusinessDetail> {
+    const business = await this.businessesRepository.findDetail(
+      businessId,
+      actor,
+    );
+    if (!business) {
+      throw new AppError({
+        code: ErrorCode.NOT_FOUND,
+        message: BUSINESS_MESSAGES.notFound,
+        status: 404,
+      });
+    }
+    return this.businessesMapper.toDetail(business);
+  }
+
   async create(input: CreateBusinessDto, actorId: number) {
     if (await this.businessesRepository.findByTaxCode(input.taxCode)) {
       throw new AppError({
@@ -43,7 +68,7 @@ export class BusinessesService {
         status: 409,
       });
     }
-    const created = await this.businessesRepository.createWithAudit(
+    const outcome = await this.businessesRepository.createWithAudit(
       input,
       actorId,
       {
@@ -52,8 +77,9 @@ export class BusinessesService {
         entityType: 'business',
       },
     );
+    if (outcome.status !== 'created') throw cycleRejectionError(outcome);
     // A new business has no reports, so its cycle is never locked yet.
-    return this.businessesMapper.toMutationResult(created, null);
+    return this.businessesMapper.toMutationResult(outcome.business, null);
   }
 
   async update(
@@ -73,6 +99,7 @@ export class BusinessesService {
         entityType: 'business',
       },
     );
+    if (isCycleRejection(outcome)) throw cycleRejectionError(outcome);
     if (outcome.status === 'not_found') {
       throw new AppError({
         code: ErrorCode.NOT_FOUND,

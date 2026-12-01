@@ -18,6 +18,7 @@ export function ReportTextField<Values extends FieldValues>({
   placeholder,
   required = false,
   help,
+  readOnly = false,
   type = 'text',
   unit,
 }: {
@@ -26,6 +27,7 @@ export function ReportTextField<Values extends FieldValues>({
   placeholder?: string;
   required?: boolean;
   help?: string;
+  readOnly?: boolean;
   type?: 'email' | 'tel' | 'text';
   unit?: string;
 }) {
@@ -44,6 +46,7 @@ export function ReportTextField<Values extends FieldValues>({
           id={id}
           placeholder={placeholder}
           type={type}
+          readOnly={readOnly}
           unit={unit}
           {...register(name)}
           aria-invalid={Boolean(error)}
@@ -53,6 +56,7 @@ export function ReportTextField<Values extends FieldValues>({
           id={id}
           placeholder={placeholder}
           type={type}
+          readOnly={readOnly}
           {...register(name)}
           aria-invalid={Boolean(error)}
         />

@@ -67,6 +67,20 @@ const completedSection = {
   environmentalDamageCost: '',
 };
 
+const businessDetail = {
+  id: 1,
+  name: 'Công ty TNHH Minh Phát',
+  taxCode: '0401234567',
+  email: 'business@example.com',
+  phone: '0904567890',
+  address: 'Đường số 3, KCN Hòa Khánh',
+  zone: { id: 1, name: 'Khu công nghiệp Hòa Khánh' },
+  operatingStatus: 'active' as const,
+  isFdi: false,
+  reportCycleTypeId: 1,
+  reportCycleLockedYear: null,
+};
+
 function detail(version: number): ReportDetail {
   return { version } as ReportDetail;
 }
@@ -97,6 +111,38 @@ describe('Step1GeneralProduction', () => {
     await user.type(input, '2.123');
 
     expect(input).toBeInvalid();
+  });
+
+  it('allows two-decimal input on resource, fuel, and cost fields while keeping headcounts whole numbers', () => {
+    render(<Step1GeneralProduction report={reportStepContext()} />);
+
+    const decimalLabels = [
+      'Nước sạch',
+      'Điện lưới quốc gia (EVN)',
+      'Điện tái tạo tự dùng',
+      'Công suất lò hơi',
+      'Khối lượng than',
+      'Sinh khối (Viên nén/Trấu)',
+      'Khí dầu mỏ hóa lỏng (LPG/Gas)',
+      'Dầu máy phát / xe nâng (DO / FO)',
+      'Khối lượng nhiên liệu khác mỗi tháng',
+      'Chi phí tiền điện',
+      'Chi phí mua nhiên liệu đốt',
+      'Doanh thu phụ phẩm / tái chế',
+    ];
+    for (const label of decimalLabels) {
+      expect(screen.getByLabelText(label)).toHaveAttribute('step', '0.01');
+    }
+
+    const integerLabels = [
+      'Tổng số nhân viên',
+      'Công nhân chính thức',
+      'Công nhân thời vụ',
+      'Lao động khác',
+    ];
+    for (const label of integerLabels) {
+      expect(screen.getByLabelText(label)).not.toHaveAttribute('step');
+    }
   });
 
   it('saves the whole form as a draft with empty numbers as null', async () => {
@@ -158,6 +204,25 @@ describe('Step1GeneralProduction', () => {
       version: 4,
       data: { industrialPark: 'hoa-khanh', totalEmployees: 120 },
     });
+  });
+
+  it('prefills the business profile and prevents editing its fields', () => {
+    render(
+      <Step1GeneralProduction report={reportStepContext({ businessDetail })} />,
+    );
+
+    expect(screen.getByDisplayValue(businessDetail.name)).toHaveAttribute(
+      'readonly',
+    );
+    expect(screen.getByDisplayValue(businessDetail.taxCode)).toHaveAttribute(
+      'readonly',
+    );
+    expect(screen.getByDisplayValue(businessDetail.address)).toHaveAttribute(
+      'readonly',
+    );
+    expect(
+      screen.getByRole('combobox', { name: 'Khu công nghiệp trực thuộc' }),
+    ).toBeDisabled();
   });
 
   it('reloads the report when the version is stale', async () => {

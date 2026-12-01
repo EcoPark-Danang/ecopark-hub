@@ -6,9 +6,14 @@ import { readAccessToken } from '@/lib/auth/cookies';
 import {
   authenticatedFetch,
   authenticatedFetchPaginated,
+  authenticatedFetchWithStatus,
 } from './authenticated-fetch';
 import { ApiError } from './errors';
-import { serverFetch, serverFetchPaginated } from './server';
+import {
+  serverFetch,
+  serverFetchPaginated,
+  serverFetchWithStatus,
+} from './server';
 
 vi.mock('@/lib/auth/cookies', () => ({
   readAccessToken: vi.fn(),
@@ -17,10 +22,12 @@ vi.mock('@/lib/auth/cookies', () => ({
 vi.mock('./server', () => ({
   serverFetch: vi.fn(),
   serverFetchPaginated: vi.fn(),
+  serverFetchWithStatus: vi.fn(),
 }));
 
 const readAccessTokenMock = vi.mocked(readAccessToken);
 const serverFetchMock = vi.mocked(serverFetch);
+const serverFetchWithStatusMock = vi.mocked(serverFetchWithStatus);
 const serverFetchPaginatedMock = vi.mocked(serverFetchPaginated);
 const responseSchema = z.object({ id: z.number() });
 
@@ -100,5 +107,33 @@ describe('authenticatedFetch', () => {
       authenticatedFetchPaginated('/users', { schema: responseSchema }),
     ).rejects.toMatchObject({ status: 401, code: 'UNAUTHORIZED' });
     expect(serverFetchPaginatedMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('authenticatedFetchWithStatus', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('forwards the token and returns the upstream status', async () => {
+    readAccessTokenMock.mockResolvedValue('access-token');
+    serverFetchWithStatusMock.mockResolvedValue({
+      data: { id: 1 },
+      status: 201,
+    });
+
+    await expect(
+      authenticatedFetchWithStatus('/x', { schema: responseSchema }),
+    ).resolves.toEqual({ data: { id: 1 }, status: 201 });
+    expect(serverFetchWithStatusMock).toHaveBeenCalledWith('/x', {
+      schema: responseSchema,
+      token: 'access-token',
+    });
+  });
+
+  it('returns unauthorized when the access token is missing', async () => {
+    readAccessTokenMock.mockResolvedValue(null);
+
+    await expect(
+      authenticatedFetchWithStatus('/x', { schema: responseSchema }),
+    ).rejects.toMatchObject({ status: 401 });
   });
 });

@@ -47,6 +47,7 @@ is active and not deleted.
 | Auth            | `POST /auth/logout`                               | Yes  | Any active session                                     |
 | Auth            | `GET /auth/me`                                    | Yes  | Any active session                                     |
 | Businesses      | `GET /businesses`                                 | Yes  | `admin`, `data_entry`, `officer`, `viewer`             |
+| Businesses      | `GET /businesses/:id`                             | Yes  | `admin`, `data_entry`, `officer`, `viewer`, `business` |
 | Businesses      | `POST /businesses`                                | Yes  | `admin`, `data_entry`                                  |
 | Businesses      | `PATCH /businesses/:id`                           | Yes  | `admin`, `data_entry`                                  |
 | Businesses      | `DELETE /businesses/:id`                          | Yes  | `admin`                                                |
@@ -61,6 +62,16 @@ is active and not deleted.
 | Reports         | `POST /reports/:reportId/submit`                  | Yes  | `business`, `data_entry`, `officer`                    |
 | Reports         | `POST /reports/:reportId/review`                  | Yes  | `admin`, `officer`, `data_entry`                       |
 | Reports         | `POST /reports/:reportId/reopen`                  | Yes  | `admin`                                                |
+| Report periods  | `GET /report-periods`                             | Yes  | `admin`, `officer`, `data_entry`, `viewer`             |
+| Report periods  | `GET /report-periods/stats`                       | Yes  | `admin`, `officer`, `data_entry`, `viewer`             |
+| Report periods  | `GET /report-periods/cycle-types`                 | Yes  | `admin`, `officer`, `data_entry`, `viewer`             |
+| Report periods  | `GET /report-periods/:periodId`                   | Yes  | `admin`, `officer`, `data_entry`, `viewer`             |
+| Report periods  | `POST /report-periods`                            | Yes  | `admin`                                                |
+| Report periods  | `POST /report-periods/generate`                   | Yes  | `admin`                                                |
+| Report periods  | `PATCH /report-periods/:periodId`                 | Yes  | `admin`                                                |
+| Report periods  | `POST /report-periods/:periodId/archive`          | Yes  | `admin`                                                |
+| Report periods  | `POST /report-periods/:periodId/unarchive`        | Yes  | `admin`                                                |
+| Report periods  | `DELETE /report-periods/:periodId`                | Yes  | `admin`                                                |
 | Users           | `GET /users`                                      | Yes  | `admin`                                                |
 | Users           | `POST /users`                                     | Yes  | `admin`                                                |
 | Users           | `PATCH /users/:id`                                | Yes  | `admin`                                                |
@@ -132,6 +143,53 @@ the review mutation. See
 [report-review-queue-contract.md](report-review-queue-contract.md) for query,
 response, and dashboard-preview behavior.
 
+`GET /report-periods/cycle-types` returns `{ id, code, name, monthCount }` for
+every cycle type, using public codes (`monthly`, `bimonthly`, `quarterly`,
+`every_4_months`, `biannual`, `annual`, `supplementary`), ordered by
+`monthCount` with `NULL` last. It exists because seeded ids differ between
+environments, so admin business forms load their cycle options from it instead
+of hard-coding ids. `GET /report-periods/stats` is registered before
+`GET /report-periods/:periodId`.
+
+Report periods have a default `submissionDeadline` of the end of `endDate`
+(Asia/Ho_Chi_Minh, stored as `23:59:59.999+07:00`); an override must satisfy
+`submissionDeadlineDate >= endDate`. Only `admin` mutates periods and every
+mutation writes its audit record in the same transaction.
+
+`POST /report-periods/generate` creates the periods of one year for 1-6
+recurring cycle types in one transaction, writing in batches. With
+`skipExisting: true` (default) conflicting periods are reported as
+`skip_existing` with a `skipReason` (`date_range`, `start_date`, `name`) and the
+rest are created; if a concurrent change fails the transaction, the whole
+request is retried once and then returns `PERIOD_OVERLAP`. With
+`skipExisting: false` any conflict returns `PERIOD_OVERLAP` and nothing is
+created. `dryRun: true` returns the `planned` list without writing. The response
+is `201` when at least one period was created, otherwise `200` (dry run, or
+everything skipped).
+
+`PATCH /report-periods/:periodId` changes `name`, `startDate`, `endDate`, or
+`submissionDeadlineDate`; the cycle type is immutable. Changing the dates
+requires a period with no reports (`PERIOD_IN_USE`). Archived periods cannot be
+edited (`PERIOD_ARCHIVED`). `POST /report-periods/:periodId/archive` sets
+`archivedAt`/`archivedById` (optional `reason`, max 500) and returns `200`;
+archiving an archived period returns `PERIOD_ARCHIVED`. `POST
+/report-periods/:periodId/unarchive` re-runs the overlap rule
+(`PERIOD_OVERLAP`) and returns `PERIOD_STATUS_INVALID` for a period that is not
+archived. `DELETE /report-periods/:periodId` is a hard delete returning `204`,
+allowed only when the period has no reports; otherwise `PERIOD_IN_USE` with
+`details.reportCount`.
+
+A business uses one recurring cycle type per calendar year (Asia/Ho_Chi_Minh).
+Once it has any non-supplementary report in a period starting in the current
+year, `PATCH /businesses/:id` and `PUT /portal/business/onboarding` reject a
+change of `reportCycleTypeId` with `CYCLE_LOCKED_FOR_YEAR`/409
+(`details: { year, changeAllowedFrom }`). Business responses expose the
+computed `reportCycleLockedYear` (`number | null`) so clients can disable the
+select. `supplementary` cannot be assigned to a business.
+
+`GET /reports/setup` returns supplementary periods for every active business,
+regardless of its cycle type.
+
 `GET /businesses` supports lifecycle groups and detailed statuses for `status`:
 
 - Groups: `uninvited`, `pending` (`invited` + `expired`), `activated`
@@ -147,7 +205,7 @@ partition the base set: `total = uninvited + pending + activated + disabled`.
 
 ## Pagination
 
-`GET /businesses`, `GET /users`, `GET /reports/history`, and `GET /reports/review-queue` use offset pagination:
+`GET /businesses`, `GET /users`, `GET /report-periods`, `GET /reports/history`, and `GET /reports/review-queue` use offset pagination:
 
 ```text
 ?page=1&limit=20

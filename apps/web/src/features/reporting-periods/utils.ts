@@ -1,17 +1,9 @@
-import { RECURRING_CYCLE_CONFIG } from './constants';
-import type {
-  NewReportingPeriod,
-  RecurringCycleType,
-  ReportingPeriodStatus,
-} from './types';
+import { z } from 'zod';
 
-function toIsoDate(year: number, month: number, day: number) {
-  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-}
+import { toUserError } from '@/lib/api/error-presentation';
+import { ApiError } from '@/lib/api/errors';
 
-function lastDayOfMonth(year: number, month: number) {
-  return new Date(Date.UTC(year, month, 0)).getUTCDate();
-}
+const VIETNAM_UTC_OFFSET_MS = 7 * 60 * 60 * 1000;
 
 /** Formats an ISO date (YYYY-MM-DD) as DD/MM/YYYY. */
 export function formatDate(isoDate: string) {
@@ -19,41 +11,88 @@ export function formatDate(isoDate: string) {
   return `${day}/${month}/${year}`;
 }
 
-/** Today's date in local time as ISO (YYYY-MM-DD). */
-export function todayIsoDate(now: Date = new Date()) {
-  return toIsoDate(now.getFullYear(), now.getMonth() + 1, now.getDate());
+/** Asia/Ho_Chi_Minh calendar date (YYYY-MM-DD) of an ISO date-time. */
+export function toVietnamDate(isoDateTime: string | null): string {
+  if (!isoDateTime) return '';
+  const shifted = new Date(
+    new Date(isoDateTime).getTime() + VIETNAM_UTC_OFFSET_MS,
+  );
+  return shifted.toISOString().slice(0, 10);
 }
 
-export function getReportingPeriodStatus(
-  startDate: string,
-  endDate: string,
-  today: string = todayIsoDate(),
-): ReportingPeriodStatus {
-  if (today < startDate) return 'upcoming';
-  if (today > endDate) return 'closed';
-  return 'open';
+const VIETNAM_YEAR_FORMAT = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+  year: 'numeric',
+});
+
+/** Asia/Ho_Chi_Minh calendar year of an instant (default: now). */
+export function vietnamYear(instant: Date = new Date()): number {
+  return Number(VIETNAM_YEAR_FORMAT.format(instant));
 }
 
-/** Splits a year into equal month ranges for each requested cycle type. */
-export function buildAnnualReportingPeriods(
-  year: number,
-  cycleTypes: readonly RecurringCycleType[],
-): NewReportingPeriod[] {
-  return cycleTypes.flatMap((cycleType) => {
-    const config = RECURRING_CYCLE_CONFIG[cycleType];
-    const monthsPerPeriod = 12 / config.periodsPerYear;
+const conflictsSchema = z.array(
+  z.object({
+    id: z.number(),
+    name: z.string(),
+    reason: z.enum(['date_range', 'start_date', 'name']),
+  }),
+);
 
-    return Array.from({ length: config.periodsPerYear }, (_, offset) => {
-      const index = offset + 1;
-      const startMonth = offset * monthsPerPeriod + 1;
-      const endMonth = startMonth + monthsPerPeriod - 1;
+const CONFLICT_REASON_TEXT = {
+  name: 'trùng tên',
+  date_range: 'trùng khoảng thời gian',
+  start_date: 'trùng ngày bắt đầu',
+} as const;
 
+export type PeriodErrorDescription = {
+  message: string;
+  /** Messages keyed by request field name (`name`, `startDate`, ...). */
+  fieldErrors: Record<string, string>;
+};
+
+/** Translates an API failure into a message and per-field form errors. */
+export function describePeriodError(error: unknown): PeriodErrorDescription {
+  const { message, fieldIssues } = toUserError(error, 'form');
+  const fieldErrors: Record<string, string> = {};
+
+  for (const issue of fieldIssues) {
+    if (!fieldErrors[issue.path]) fieldErrors[issue.path] = issue.message;
+  }
+
+  if (error instanceof ApiError && error.code === 'PERIOD_OVERLAP') {
+    const parsed = conflictsSchema.safeParse(error.details?.conflicts);
+    const conflicts = parsed.success ? parsed.data : [];
+    for (const conflict of conflicts) {
+      const field = conflict.reason === 'name' ? 'name' : 'startDate';
+      fieldErrors[field] ??=
+        `Kỳ "${conflict.name}" ${CONFLICT_REASON_TEXT[conflict.reason]}.`;
+    }
+    const [first] = conflicts;
+    if (first) {
+      const extra = conflicts.length - 1;
       return {
-        name: `Năm ${year} - ${config.periodName(index)}`,
-        cycleType,
-        startDate: toIsoDate(year, startMonth, 1),
-        endDate: toIsoDate(year, endMonth, lastDayOfMonth(year, endMonth)),
+        message: `Kỳ "${first.name}" ${CONFLICT_REASON_TEXT[first.reason]}${
+          extra > 0 ? ` (và ${extra} kỳ khác)` : ''
+        }.`,
+        fieldErrors,
       };
-    });
-  });
+    }
+  }
+
+  return { message, fieldErrors };
+}
+
+/**
+ * The form-level message to show for a described failure: hidden when one of
+ * the returned field errors appears next to a rendered field, so an issue on a
+ * field the form does not display (e.g. `cycleType`) is never swallowed.
+ */
+export function formErrorMessage(
+  { message, fieldErrors }: PeriodErrorDescription,
+  renderedFields: readonly string[],
+): string | undefined {
+  const shownOnField = Object.keys(fieldErrors).some((field) =>
+    renderedFields.includes(field),
+  );
+  return shownOnField ? undefined : message;
 }

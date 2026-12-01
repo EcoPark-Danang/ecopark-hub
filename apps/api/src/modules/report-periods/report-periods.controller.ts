@@ -68,6 +68,7 @@ import {
   CreateReportPeriodRequestDto,
   GenerateReportPeriodsRequestDto,
   GenerateReportPeriodsResponseDto,
+  ReportCycleTypeOptionResponseDto,
   ReportPeriodResponseDto,
   ReportPeriodStatsResponseDto,
   UpdateReportPeriodRequestDto,
@@ -92,6 +93,7 @@ const MAX_POSTGRES_INT = 2_147_483_647;
   ReportPeriodResponseDto,
   ReportPeriodStatsResponseDto,
   GenerateReportPeriodsResponseDto,
+  ReportCycleTypeOptionResponseDto,
 )
 @ApiBearerAuth('accessToken')
 @ApiCommonErrorResponses()
@@ -181,6 +183,22 @@ export class ReportPeriodsController {
     query: ReportPeriodStatsQuery,
   ) {
     return envelope(await this.periods.stats(query));
+  }
+
+  @Get('cycle-types')
+  @Roles('admin', 'officer', 'data_entry', 'viewer')
+  @ApiOkResponse({
+    schema: {
+      properties: {
+        data: {
+          type: 'array',
+          items: { $ref: getSchemaPath(ReportCycleTypeOptionResponseDto) },
+        },
+      },
+    },
+  })
+  async cycleTypes() {
+    return envelope(await this.periods.listCycleTypes());
   }
 
   @Get(':periodId')

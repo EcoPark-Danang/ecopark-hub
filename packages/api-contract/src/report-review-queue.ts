@@ -34,10 +34,13 @@ export type ReportReviewQueuePerson = z.infer<
 
 export const reportReviewQueueItemSchema = z.strictObject({
   id: z.number().int().positive(),
-  reportCode: z.string().trim().min(1),
   business: z.strictObject({
     id: z.number().int().positive(),
     name: z.string().trim().min(1),
+    zone: z.strictObject({
+      id: z.number().int().positive(),
+      name: z.string().trim().min(1),
+    }),
   }),
   period: z.strictObject({
     id: z.number().int().positive(),

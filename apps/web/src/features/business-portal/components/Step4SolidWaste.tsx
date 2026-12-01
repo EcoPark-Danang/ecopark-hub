@@ -97,16 +97,19 @@ export function Step4SolidWaste({ report }: { report: ReportStepContext }) {
               <ReportNumberField<Step4SolidWasteValues>
                 label="Chất thải rắn thông thường"
                 name="ordinaryWaste"
+                step="0.01"
                 unit="tấn / tháng"
               />
               <ReportNumberField<Step4SolidWasteValues>
                 label="Chất thải rắn nguy hại"
                 name="hazardousWaste"
+                step="0.01"
                 unit="tấn / tháng"
               />
               <ReportNumberField<Step4SolidWasteValues>
                 label="Phụ phẩm / CTR khác"
                 name="byproductWaste"
+                step="0.01"
                 unit="tấn / tháng"
               />
             </div>
@@ -135,6 +138,7 @@ export function Step4SolidWaste({ report }: { report: ReportStepContext }) {
             <ReportNumberField<Step4SolidWasteValues>
               label="Diện tích khu vực lưu giữ"
               name="storageArea"
+              step="0.01"
               unit="m²"
             />
             <EquipmentTable

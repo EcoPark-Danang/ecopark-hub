@@ -21,6 +21,7 @@ export const businessPortalSchema = z.object({
   operatingStatus: operatingStatusSchema,
   isFdi: z.boolean(),
   reportCycleTypeId: z.number().int().positive().nullable(),
+  reportCycleLockedYear: z.number().int().nullable().default(null),
   zone: z.object({
     id: z.number().int().positive(),
     name: z.string().min(1),

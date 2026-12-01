@@ -100,6 +100,7 @@ export function useReportStep<TValues extends FieldValues>({
       const detail = await completeReportStep(mutation);
       setVersion(detail.version);
       setStepStatus('completed');
+      form.reset(values);
       if (onCompleted) {
         onCompleted(detail);
         return;
@@ -118,6 +119,8 @@ export function useReportStep<TValues extends FieldValues>({
   }
 
   return {
+    version,
+    stepStatus,
     /** Draft saving skips client validation: drafts may be incomplete. */
     saveDraft: () => void mutate('draft', form.getValues()),
     complete: form.handleSubmit((values) => mutate('complete', values)),

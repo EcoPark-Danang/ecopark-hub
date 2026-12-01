@@ -1,49 +1,38 @@
-'use client';
-
 import type { ReactNode } from 'react';
-import { useState } from 'react';
 
 import type { Route } from 'next';
 import Link from 'next/link';
 
-import { AlertTriangle, ClipboardCheck, FileText, Search } from 'lucide-react';
+import { AlertTriangle, FileText } from 'lucide-react';
+
+import type { ReportReviewQueueItem } from '@ecopark-hub/api-contract';
 
 import { EmptyState } from '@/components/shared/EmptyState';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 
+import { PriorityReviewQueueCard } from './PriorityReviewQueueCard';
 import { WorkspaceKpiGrid } from './WorkspaceKpiGrid';
 import { WorkspaceSection } from './WorkspaceSection';
 
-const EMPTY_FILTER_VALUE = '__empty__';
-
 export type OfficerWorkspaceProps = {
   createReport: { label: ReactNode; href: Route };
-  queue: string[];
+  reviewQueue: readonly ReportReviewQueueItem[];
+  reviewQueueTotal: number;
+  reviewQueueError?: string | null | undefined;
   overdue: string[];
   anomalies: { label: string; severity: 'Cao' | 'Trung bình' | 'Thấp' }[];
-  filters: string[];
 };
 
 export function OfficerWorkspace({
-  queue,
+  reviewQueue,
+  reviewQueueTotal,
+  reviewQueueError,
   overdue,
   anomalies,
-  filters,
   createReport,
 }: OfficerWorkspaceProps) {
-  const [selectedFilters, setSelectedFilters] = useState<
-    Record<string, string>
-  >({});
-
   return (
     <div>
       <PageHeader
@@ -66,7 +55,7 @@ export function OfficerWorkspace({
         items={[
           {
             label: 'Chờ duyệt',
-            value: String(queue.length),
+            value: reviewQueueError ? '—' : String(reviewQueueTotal),
             status: 'Cần xử lý',
           },
           {
@@ -82,65 +71,12 @@ export function OfficerWorkspace({
         ]}
       />
 
-      <WorkspaceSection
+      <PriorityReviewQueueCard
         className="mt-6"
-        description="Ưu tiên các báo cáo đang chờ xử lý trong kỳ hiện tại."
-        title="Chờ duyệt"
-      >
-        <div className="mb-4 flex flex-wrap gap-2">
-          {filters.map((filter) => (
-            <label className="flex items-center gap-2 text-sm" key={filter}>
-              <span className="sr-only">Lọc theo {filter}</span>
-              <Select
-                onValueChange={(value) =>
-                  setSelectedFilters((current) => ({
-                    ...current,
-                    [filter]: value === EMPTY_FILTER_VALUE ? '' : value,
-                  }))
-                }
-                value={selectedFilters[filter] ?? ''}
-              >
-                <SelectTrigger aria-label={filter} className="h-10 w-auto">
-                  <SelectValue placeholder={filter} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={EMPTY_FILTER_VALUE}>{filter}</SelectItem>
-                  <SelectItem value="all">Tất cả</SelectItem>
-                </SelectContent>
-              </Select>
-            </label>
-          ))}
-        </div>
-        {queue.length ? (
-          <div className="space-y-3">
-            {queue.map((item) => (
-              <div
-                className="flex flex-col gap-3 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between"
-                key={item}
-              >
-                <div className="flex items-center gap-2 text-sm">
-                  <ClipboardCheck
-                    aria-hidden="true"
-                    className="size-4 text-primary"
-                  />
-                  <span>{item}</span>
-                </div>
-                <Button asChild size="sm">
-                  <Link href="/bao-cao/duyet">
-                    <Search aria-hidden="true" className="size-4" />
-                    Duyệt báo cáo
-                  </Link>
-                </Button>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <EmptyState
-            description="Không có báo cáo chờ duyệt."
-            title="Hàng đợi đang trống"
-          />
-        )}
-      </WorkspaceSection>
+        errorMessage={reviewQueueError}
+        items={reviewQueue}
+        total={reviewQueueTotal}
+      />
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <WorkspaceSection

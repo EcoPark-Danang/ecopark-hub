@@ -9,6 +9,7 @@ import { businessesQuerySchema } from './dto/businesses-query.dto.js';
 describe('BusinessesController API Contract', () => {
   const mockBusinessesService = {
     findAll: vi.fn(),
+    getById: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
     remove: vi.fn(),
@@ -17,6 +18,38 @@ describe('BusinessesController API Contract', () => {
   } as unknown as BusinessesService;
 
   const controller = new BusinessesController(mockBusinessesService);
+
+  it('returns an enveloped business detail for the authenticated actor', async () => {
+    vi.mocked(mockBusinessesService.getById).mockResolvedValueOnce({
+      id: 11,
+      name: 'Example Co',
+      taxCode: '0401234567',
+      email: null,
+      phone: null,
+      address: 'Da Nang',
+      zone: { id: 1, name: 'KCN Hòa Khánh' },
+      operatingStatus: 'active',
+      isFdi: false,
+      reportCycleTypeId: null,
+      reportCycleLockedYear: null,
+    });
+
+    const result = await controller.getById(
+      { user: { sub: 7, role: 'business' } } as never,
+      11,
+    );
+
+    expect(mockBusinessesService.getById).toHaveBeenCalledWith(11, {
+      id: 7,
+      role: 'business',
+    });
+    expect(result).toMatchObject({
+      data: {
+        id: 11,
+        zone: { id: 1, name: 'KCN Hòa Khánh' },
+      },
+    });
+  });
 
   it('applies default pagination parameters and returns enveloped data with pagination meta', async () => {
     vi.mocked(mockBusinessesService.findAll).mockResolvedValueOnce({

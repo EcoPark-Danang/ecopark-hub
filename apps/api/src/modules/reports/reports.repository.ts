@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import type { ReportReviewQueueQuery } from '@ecopark-hub/api-contract';
 import type {
   ReportHistoryCounts,
   ReportHistoryListItem,
@@ -23,7 +24,7 @@ import {
 } from '@shared/report-periods/cycle-lock.js';
 import { reportCalendarDate } from '@shared/report-periods/period-rules.js';
 
-import type { CreateReportDraftDto } from './dto/create-report-draft.dto.js';
+import type { CreateReportDraftCommand } from './dto/create-report-draft.dto.js';
 import type { ReportReopenCommand } from './dto/report-reopen.dto.js';
 import type { ReportReviewCommand } from './dto/report-review.dto.js';
 import type { ReportStepCommand } from './dto/report-step-command.dto.js';
@@ -353,6 +354,26 @@ export type ReportReviewRecord = Prisma.ReportGetPayload<{
   select: typeof reportReviewSelect;
 }>;
 
+export type ReportReviewQueueRecord = {
+  id: number;
+  version: number;
+  status: 'under_review';
+  submittedAt: Date;
+  business: {
+    id: number;
+    name: string;
+    zone: { id: number; name: string };
+  };
+  period: {
+    id: number;
+    name: string;
+    startDate: Date;
+    cycleType: string;
+  };
+  createdBy: { id: number; fullName: string } | null;
+  submittedBy: { id: number; fullName: string };
+};
+
 type ReportHistoryRecord = Prisma.ReportGetPayload<{
   select: typeof reportHistorySelect;
 }>;
@@ -403,7 +424,7 @@ export type DraftEligibility = Omit<PeriodEligibility, 'cycleScope'>;
  */
 async function findEligibleDraftPeriod(
   transaction: Prisma.TransactionClient,
-  input: CreateReportDraftDto,
+  input: CreateReportDraftCommand,
   eligibility: DraftEligibility,
 ) {
   const business = await transaction.business.findUnique({
@@ -421,6 +442,77 @@ async function findEligibleDraftPeriod(
     },
     select: { id: true },
   });
+}
+
+type ReviewQueueRawRow = {
+  id: number;
+  version: number;
+  status: 'under_review';
+  submittedAt: Date;
+  businessId: number;
+  businessName: string;
+  zoneId: number;
+  zoneName: string;
+  periodId: number;
+  periodName: string;
+  periodStartDate: Date;
+  cycleType: string;
+  submittedById: number;
+  submittedByFullName: string;
+};
+
+type ReviewQueueAuditRow = {
+  entityId: number;
+  actor: { id: number; fullName: string } | null;
+};
+
+function reviewQueueWhereSql(
+  query: ReportReviewQueueQuery,
+  actor: ReportActor,
+): Prisma.Sql {
+  const predicates: Prisma.Sql[] = [
+    Prisma.sql`r.status::text = 'under_review'`,
+    Prisma.sql`b.deleted_at IS NULL`,
+    Prisma.sql`r.submitted_at IS NOT NULL`,
+  ];
+
+  if (actor.role === 'data_entry') {
+    predicates.push(
+      Prisma.sql`r.submitted_by IS NOT NULL AND r.submitted_by <> ${actor.id}`,
+    );
+  }
+  if (query.businessId !== undefined) {
+    predicates.push(Prisma.sql`r.business_id = ${query.businessId}`);
+  }
+  if (query.submittedFrom !== undefined) {
+    predicates.push(
+      Prisma.sql`r.submitted_at >= ${new Date(query.submittedFrom)}`,
+    );
+  }
+  if (query.submittedTo !== undefined) {
+    predicates.push(
+      Prisma.sql`r.submitted_at <= ${new Date(query.submittedTo)}`,
+    );
+  }
+  if (query.search !== undefined && query.search.length > 0) {
+    const search = `%${query.search}%`;
+    predicates.push(Prisma.sql`
+      (
+        concat(
+          'BC-',
+          extract(year from p.start_date)::int,
+          '-',
+          c.code::text,
+          '-',
+          r.id::text
+        ) ILIKE ${search}
+        OR b.name ILIKE ${search}
+        OR p.name ILIKE ${search}
+      )
+    `);
+  }
+
+  return Prisma.sql`WHERE ${Prisma.join(predicates, ' AND ')}`;
 }
 
 function eligiblePeriodWhere(
@@ -759,6 +851,104 @@ export class ReportsRepository {
     return existing ? 'forbidden' : null;
   }
 
+  async findReviewQueuePage(
+    query: ReportReviewQueueQuery,
+    actor: ReportActor,
+    skip: number,
+    take: number,
+  ): Promise<ReportReviewQueueRecord[]> {
+    const where = reviewQueueWhereSql(query, actor);
+    const rows = await this.prisma.$queryRaw<ReviewQueueRawRow[]>(Prisma.sql`
+      SELECT
+        r.id,
+        r.version,
+        r.status::text AS status,
+        r.submitted_at AS "submittedAt",
+        b.id AS "businessId",
+        b.name AS "businessName",
+        z.id AS "zoneId",
+        z.name AS "zoneName",
+        p.id AS "periodId",
+        p.name AS "periodName",
+        p.start_date AS "periodStartDate",
+        c.code::text AS "cycleType",
+        submitted_by.id AS "submittedById",
+        submitted_by.full_name AS "submittedByFullName"
+      FROM reports r
+      INNER JOIN businesses b ON b.id = r.business_id
+      INNER JOIN industrial_zones z ON z.id = b.zone_id
+      INNER JOIN report_periods p ON p.id = r.period_id
+      INNER JOIN report_cycle_types c ON c.id = p.cycle_type_id
+      INNER JOIN users submitted_by ON submitted_by.id = r.submitted_by
+      ${where}
+      ORDER BY r.submitted_at DESC, r.id DESC
+      LIMIT ${take}
+      OFFSET ${skip}
+    `);
+
+    if (rows.length === 0) return [];
+
+    const auditRows = await this.prisma.auditLog.findMany({
+      where: {
+        action: REPORT_AUDIT_ACTIONS.created,
+        entityType: 'report',
+        entityId: { in: rows.map(({ id }) => id) },
+      },
+      orderBy: { createdAt: 'asc' },
+      select: {
+        entityId: true,
+        actor: { select: { id: true, fullName: true } },
+      },
+    });
+    const createdByByReportId = new Map(
+      (auditRows as ReviewQueueAuditRow[]).map((row) => [
+        row.entityId,
+        row.actor,
+      ]),
+    );
+
+    return rows.map((row) => ({
+      id: row.id,
+      version: row.version,
+      status: row.status,
+      submittedAt: row.submittedAt,
+      business: {
+        id: row.businessId,
+        name: row.businessName,
+        zone: { id: row.zoneId, name: row.zoneName },
+      },
+      period: {
+        id: row.periodId,
+        name: row.periodName,
+        startDate: row.periodStartDate,
+        cycleType: row.cycleType,
+      },
+      createdBy: createdByByReportId.get(row.id) ?? null,
+      submittedBy: {
+        id: row.submittedById,
+        fullName: row.submittedByFullName,
+      },
+    }));
+  }
+
+  async countReviewQueue(
+    query: ReportReviewQueueQuery,
+    actor: ReportActor,
+  ): Promise<number> {
+    const where = reviewQueueWhereSql(query, actor);
+    const rows = await this.prisma.$queryRaw<Array<{ count: bigint }>>(
+      Prisma.sql`
+        SELECT COUNT(*)::bigint AS count
+        FROM reports r
+        INNER JOIN businesses b ON b.id = r.business_id
+        INNER JOIN report_periods p ON p.id = r.period_id
+        INNER JOIN report_cycle_types c ON c.id = p.cycle_type_id
+        ${where}
+      `,
+    );
+    return Number(rows[0]?.count ?? 0);
+  }
+
   async reviewWithAudit(
     input: ReportReview,
   ): Promise<ReportStepMutationApplyResult> {
@@ -1060,7 +1250,7 @@ export class ReportsRepository {
    * business row lock serializes this with cycle changes (contract 2.7).
    */
   async createOrFindDraftWithAudit(
-    input: CreateReportDraftDto,
+    input: CreateReportDraftCommand,
     eligibility: DraftEligibility,
     event: AuditEventInput,
   ) {

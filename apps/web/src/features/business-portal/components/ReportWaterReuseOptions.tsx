@@ -99,6 +99,7 @@ export function ReportWaterReuseOptions() {
         label="Lưu lượng mong muốn tái sử dụng (ước tính)"
         name="reuseVolume"
         required
+        step="0.01"
         unit="m³/ngày"
       />
 
@@ -158,6 +159,7 @@ export function ReportWaterReuseOptions() {
         label="Chi phí tối đa DN chấp nhận chi trả cho nước tái sử dụng"
         name="maxReuseCost"
         required
+        step="0.01"
         unit="VNĐ/m³"
       />
 
