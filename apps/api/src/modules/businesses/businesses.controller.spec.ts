@@ -10,6 +10,7 @@ describe('BusinessesController API Contract', () => {
   const mockBusinessesService = {
     findAll: vi.fn(),
     getById: vi.fn(),
+    getOverview: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
     remove: vi.fn(),
@@ -49,6 +50,35 @@ describe('BusinessesController API Contract', () => {
         zone: { id: 1, name: 'KCN Hòa Khánh' },
       },
     });
+  });
+
+  it('returns an enveloped business overview for the authenticated internal actor', async () => {
+    vi.mocked(mockBusinessesService.getOverview).mockResolvedValueOnce({
+      id: 11,
+      name: 'Example Co',
+      account: null,
+    } as never);
+
+    const result = await controller.getOverview(
+      { user: { sub: 7, role: 'viewer' } } as never,
+      11,
+    );
+
+    expect(mockBusinessesService.getOverview).toHaveBeenCalledWith(11, {
+      id: 7,
+      role: 'viewer',
+    });
+    expect(isEnveloped(result)).toBe(true);
+    expect(result).toMatchObject({
+      data: { id: 11, name: 'Example Co', account: null },
+    });
+  });
+
+  it('throws UNAUTHORIZED when the overview actor is missing', async () => {
+    await expect(
+      controller.getOverview({ user: undefined } as never, 11),
+    ).rejects.toMatchObject({ code: 'UNAUTHORIZED', status: 401 });
+    expect(mockBusinessesService.getOverview).not.toHaveBeenCalled();
   });
 
   it('applies default pagination parameters and returns enveloped data with pagination meta', async () => {

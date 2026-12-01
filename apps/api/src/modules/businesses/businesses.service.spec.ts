@@ -60,6 +60,66 @@ describe('BusinessesService', () => {
     });
   });
 
+  it('returns the mapped business overview for an authorized internal actor', async () => {
+    const overview = {
+      id: 11,
+      name: 'Example Co',
+      taxCode: '0401234567',
+      email: 'contact@example.com',
+      phone: '0900000000',
+      address: 'Da Nang',
+      operatingStatus: 'active' as const,
+      isFdi: false,
+      reportCycleTypeId: 1,
+      reportCycleLockedYear: null,
+      createdAt: new Date('2026-10-01T00:00:00.000Z'),
+      updatedAt: new Date('2026-11-02T00:00:00.000Z'),
+      zone: { id: 1, name: 'KCN Hòa Khánh' },
+      user: null,
+    };
+    const findOverview = vi.fn().mockResolvedValue(overview);
+    const toOverview = vi.fn().mockReturnValue({
+      id: 11,
+      name: 'Example Co',
+    });
+    const service = new BusinessesService(
+      { findOverview } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { toOverview } as never,
+    );
+
+    await expect(
+      service.getOverview(11, { id: 7, role: 'admin' }),
+    ).resolves.toEqual({ id: 11, name: 'Example Co' });
+    expect(findOverview).toHaveBeenCalledWith(11, {
+      id: 7,
+      role: 'admin',
+    });
+    expect(toOverview).toHaveBeenCalledWith(overview);
+  });
+
+  it('maps a missing business overview to the standard not-found error', async () => {
+    const service = new BusinessesService(
+      { findOverview: vi.fn().mockResolvedValue(null) } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    await expect(
+      service.getOverview(999, { id: 7, role: 'viewer' }),
+    ).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      status: 404,
+      message: BUSINESS_MESSAGES.notFound,
+    });
+  });
+
   it('creates a business with the actor audit fields', async () => {
     const createWithAudit = vi.fn().mockResolvedValue({
       status: 'created',
