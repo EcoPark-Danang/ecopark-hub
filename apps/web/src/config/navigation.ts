@@ -18,7 +18,12 @@ export type NavIcon =
   | 'users';
 
 export type NavGroup =
-  'admin' | 'enterprise360' | 'overview' | 'profile' | 'recycling' | 'reports';
+  | 'businesses'
+  | 'enterprise360'
+  | 'overview'
+  | 'recycling'
+  | 'reports'
+  | 'system';
 
 export type NavAudience = 'business' | 'internal';
 export type NavItem = {
@@ -66,76 +71,47 @@ const SECTION_DEFINITIONS: readonly NavigationSectionDefinition[] = [
       },
       {
         href: '/doanh-nghiep',
-        label: 'Thông tin doanh nghiệp',
-        icon: 'building',
+        label: 'Bảng điều khiển',
+        icon: 'dashboard',
         permission: 'portal:view',
         audience: 'business',
       },
     ],
   },
   {
-    key: 'admin',
-    label: 'Admin',
-    icon: 'settings',
+    // Internal staff reach one business's 360 view from this list.
+    key: 'businesses',
+    label: 'Doanh nghiệp',
+    icon: 'building',
     items: [
       {
         href: '/quan-tri/doanh-nghiep',
-        label: 'Doanh Nghiệp',
+        label: 'Danh sách doanh nghiệp',
         icon: 'building',
-        permission: 'catalog:view',
-        audience: 'internal',
-      },
-      {
-        href: '/quan-tri/nguoi-dung',
-        label: 'Người Dùng',
-        icon: 'users',
-        permission: 'users:manage',
-        audience: 'internal',
-      },
-      {
-        href: '/quan-tri/ky-bao-cao',
-        label: 'Quản lý kỳ báo cáo',
-        icon: 'assignment',
-        permission: 'system:configure',
-        audience: 'internal',
-      },
-      {
-        href: '/quan-tri/khu-cong-nghiep',
-        label: 'Khu công nghiệp',
-        icon: 'factory',
-        permission: 'system:configure',
+        permission: 'businesses:view',
         audience: 'internal',
       },
     ],
   },
   {
+    // The signed-in business's own 360 view.
     key: 'enterprise360',
     label: 'Doanh nghiệp 360',
     icon: 'factory',
     items: [
       {
-        href: '/quan-tri/doanh-nghiep-360',
+        href: '/doanh-nghiep/thong-tin',
         label: 'Thông tin doanh nghiệp',
         icon: 'building',
-        permission: 'catalog:view',
-        audience: 'internal',
-        roles: ['admin', 'officer', 'viewer'],
+        permission: 'portal:view',
+        audience: 'business',
       },
       {
-        href: '/quan-tri/doanh-nghiep-360/lich-su-bao-cao',
-        label: 'Lịch sử báo cáo & vi phạm',
-        icon: 'assignment',
-        permission: 'catalog:view',
-        audience: 'internal',
-        roles: ['admin', 'officer', 'viewer'],
-      },
-      {
-        href: '/quan-tri/doanh-nghiep-360/ket-qua-quan-trac',
+        href: '/doanh-nghiep/quan-trac',
         label: 'Kết quả quan trắc',
         icon: 'search',
-        permission: 'catalog:view',
-        audience: 'internal',
-        roles: ['admin', 'officer', 'viewer'],
+        permission: 'portal:view',
+        audience: 'business',
       },
     ],
   },
@@ -208,23 +184,30 @@ const SECTION_DEFINITIONS: readonly NavigationSectionDefinition[] = [
     ],
   },
   {
-    key: 'profile',
-    label: 'Hồ sơ',
-    icon: 'user',
+    key: 'system',
+    label: 'Quản trị hệ thống',
+    icon: 'settings',
     items: [
       {
-        href: '/quan-tri/ho-so',
-        label: 'Hồ sơ',
-        icon: 'user',
-        permission: 'profile:view',
+        href: '/quan-tri/nguoi-dung',
+        label: 'Người Dùng',
+        icon: 'users',
+        permission: 'users:manage',
         audience: 'internal',
       },
       {
-        href: '/doanh-nghiep/ho-so',
-        label: 'Hồ sơ',
-        icon: 'user',
-        permission: 'profile:view',
-        audience: 'business',
+        href: '/quan-tri/ky-bao-cao',
+        label: 'Quản lý kỳ báo cáo',
+        icon: 'assignment',
+        permission: 'system:configure',
+        audience: 'internal',
+      },
+      {
+        href: '/quan-tri/khu-cong-nghiep',
+        label: 'Khu công nghiệp',
+        icon: 'factory',
+        permission: 'system:configure',
+        audience: 'internal',
       },
     ],
   },
@@ -272,7 +255,8 @@ export function getPageTitle(pathname: string): string {
   if (pathname === '/quan-tri/doanh-nghiep') return 'Doanh Nghiệp';
   if (pathname === '/quan-tri/nguoi-dung') return 'Người Dùng';
   if (pathname === '/quan-tri/ho-so') return 'Hồ sơ';
-  if (pathname === '/doanh-nghiep') return 'Thông Tin Doanh nghiệp';
+  if (pathname === '/doanh-nghiep') return 'Tổng quan';
+  if (pathname === '/doanh-nghiep/ho-so') return 'Hồ sơ';
 
   return findNavigationItem(pathname)?.label ?? 'Ecopark Hub';
 }
@@ -292,7 +276,13 @@ export function getBreadcrumbs(pathname: string): BreadcrumbItem[] {
   if (cleanPath === '/doanh-nghiep') {
     return [
       { label: 'Doanh nghiệp', href: '/doanh-nghiep' },
-      { label: 'Thông tin chung' },
+      { label: 'Tổng quan' },
+    ];
+  }
+  if (cleanPath === '/doanh-nghiep/ho-so') {
+    return [
+      { label: 'Doanh nghiệp', href: '/doanh-nghiep' },
+      { label: 'Hồ sơ cá nhân' },
     ];
   }
   if (cleanPath === '/quan-tri/doanh-nghiep') {

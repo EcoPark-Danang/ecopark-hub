@@ -79,7 +79,6 @@ export function canAccessPath(role: Role, pathname: string): boolean {
     'business' | 'internal',
   ][] = [
     ['/quan-tri/doanh-nghiep', 'catalog:view', 'internal'],
-    ['/quan-tri/doanh-nghiep-360', 'catalog:view', 'internal'],
     ['/quan-tri/ky-bao-cao', 'system:configure', 'internal'],
     ['/quan-tri/khu-cong-nghiep', 'system:configure', 'internal'],
     ['/quan-tri/nguoi-dung', 'users:manage', 'internal'],

@@ -58,13 +58,14 @@ describe('AppSidebar', () => {
         ?.parentElement,
     ).not.toHaveClass('bg-white', 'shadow-xs');
     expect(screen.getByText('Tổng quan')).toBeInTheDocument();
-    expect(screen.getByText('Admin')).toBeInTheDocument();
-    expect(screen.getByText('Doanh nghiệp 360')).toBeInTheDocument();
+    expect(screen.getByText('Doanh nghiệp')).toBeInTheDocument();
+    expect(screen.queryByText('Doanh nghiệp 360')).not.toBeInTheDocument();
     expect(screen.getByText('Báo cáo')).toBeInTheDocument();
     expect(screen.getByText('Tái chế & Phế phẩm')).toBeInTheDocument();
-    expect(screen.getByText('Doanh Nghiệp')).toBeInTheDocument();
+    expect(screen.getByText('Quản trị hệ thống')).toBeInTheDocument();
+    expect(screen.getByText('Danh sách doanh nghiệp')).toBeInTheDocument();
     expect(screen.getByText('Người Dùng')).toBeInTheDocument();
-    expect(screen.getAllByText('Hồ sơ')).toHaveLength(2);
+    expect(screen.queryByText('Hồ sơ')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Người Dùng' })).toHaveClass(
       'bg-primary',
     );
@@ -87,12 +88,18 @@ describe('AppSidebar', () => {
       '/doanh-nghiep',
     );
     expect(screen.getByText('Tổng quan')).toBeInTheDocument();
+    expect(screen.getByText('Doanh nghiệp 360')).toBeInTheDocument();
     expect(screen.getByText('Báo cáo')).toBeInTheDocument();
-    expect(screen.getAllByText('Hồ sơ')).toHaveLength(2);
-    expect(screen.queryByText('Admin')).not.toBeInTheDocument();
+    expect(screen.queryByText('Quản trị hệ thống')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Bảng điều khiển' }),
+    ).toHaveAttribute('href', '/doanh-nghiep');
     expect(
       screen.getByRole('link', { name: 'Thông tin doanh nghiệp' }),
-    ).toHaveAttribute('href', '/doanh-nghiep');
+    ).toHaveAttribute('href', '/doanh-nghiep/thong-tin');
+    expect(
+      screen.getByRole('link', { name: 'Kết quả quan trắc' }),
+    ).toHaveAttribute('href', '/doanh-nghiep/quan-trac');
     expect(screen.getByRole('link', { name: 'Nộp báo cáo' })).toHaveAttribute(
       'href',
       '/doanh-nghiep/bao-cao/nop-bao-cao',
@@ -128,9 +135,6 @@ describe('AppSidebar', () => {
       expect(
         screen.getByRole('link', { name: 'Tổng quan' }),
       ).toBeInTheDocument();
-      expect(screen.getAllByRole('link', { name: 'Hồ sơ' })).not.toHaveLength(
-        0,
-      );
     },
   );
 
