@@ -23,6 +23,7 @@ export type Permission = (typeof PERMISSIONS)[number];
 const MATRIX: Record<Role, ReadonlySet<Permission>> = {
   admin: new Set<Permission>([
     'dashboard:view',
+    'reports:create',
     'reports:review',
     'catalog:view',
     'businesses:view',
@@ -84,8 +85,8 @@ export function canAccessPath(role: Role, pathname: string): boolean {
     ['/quan-tri/nguoi-dung', 'users:manage', 'internal'],
     ['/quan-tri/ho-so', 'profile:view', 'internal'],
     ['/bao-cao/duyet', 'reports:review', 'internal'],
-    ['/bao-cao/danh-sach', 'reports:review', 'internal'],
-    ['/bao-cao/nop', 'reports:review', 'internal'],
+    ['/bao-cao/danh-sach', 'reports:create', 'internal'],
+    ['/bao-cao/nop', 'reports:create', 'internal'],
     ['/tai-che-phe-pham', 'catalog:view', 'internal'],
     ['/doanh-nghiep/bao-cao', 'reports:submit', 'business'],
     ['/doanh-nghiep/ho-so', 'profile:view', 'business'],
@@ -104,11 +105,7 @@ export function canAccessPath(role: Role, pathname: string): boolean {
     pathname === '/doanh-nghiep/bao-cao/nop-bao-cao' ||
     pathname.startsWith('/doanh-nghiep/bao-cao/nop-bao-cao/')
   ) {
-    return (
-      role === 'business' ||
-      role === 'admin' ||
-      (role !== 'viewer' && hasPermission(role, 'reports:create'))
-    );
+    return role === 'business' || hasPermission(role, 'reports:create');
   }
 
   if (

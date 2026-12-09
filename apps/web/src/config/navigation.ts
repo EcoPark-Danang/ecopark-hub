@@ -124,9 +124,16 @@ const SECTION_DEFINITIONS: readonly NavigationSectionDefinition[] = [
         href: '/bao-cao/nop',
         label: 'Nộp báo cáo',
         icon: 'fileCheck',
-        permission: 'reports:review',
+        permission: 'reports:create',
         audience: 'internal',
-        roles: ['admin'],
+      },
+      {
+        // Staff see the reports they created (creator-scoped history).
+        href: '/bao-cao/danh-sach',
+        label: 'Danh sách báo cáo',
+        icon: 'assignment',
+        permission: 'reports:create',
+        audience: 'internal',
       },
       {
         href: '/bao-cao/duyet',
@@ -134,15 +141,6 @@ const SECTION_DEFINITIONS: readonly NavigationSectionDefinition[] = [
         icon: 'fileCheck',
         permission: 'reports:review',
         audience: 'internal',
-        roles: ['admin', 'officer'],
-      },
-      {
-        href: '/bao-cao/danh-sach',
-        label: 'Danh sách báo cáo',
-        icon: 'assignment',
-        permission: 'reports:review',
-        audience: 'internal',
-        roles: ['admin', 'officer'],
       },
       {
         href: '/doanh-nghiep/bao-cao/nop-bao-cao',

@@ -15,8 +15,8 @@ describe('navigation filtering', () => {
       '/quan-tri/tra-cuu',
       '/quan-tri/doanh-nghiep',
       '/bao-cao/nop',
-      '/bao-cao/duyet',
       '/bao-cao/danh-sach',
+      '/bao-cao/duyet',
       '/tai-che-phe-pham/danh-sach',
       '/tai-che-phe-pham/goi-y',
       '/quan-tri/nguoi-dung',
@@ -42,8 +42,9 @@ describe('navigation filtering', () => {
       '/quan-tri',
       '/quan-tri/tra-cuu',
       '/quan-tri/doanh-nghiep',
-      '/bao-cao/duyet',
+      '/bao-cao/nop',
       '/bao-cao/danh-sach',
+      '/bao-cao/duyet',
       '/tai-che-phe-pham/danh-sach',
       '/tai-che-phe-pham/goi-y',
     ]);
@@ -57,6 +58,8 @@ describe('navigation filtering', () => {
     expect(getNavigation('data_entry').map((item) => item.href)).toEqual([
       '/quan-tri',
       '/quan-tri/doanh-nghiep',
+      '/bao-cao/nop',
+      '/bao-cao/danh-sach',
     ]);
     expect(
       getNavigationSections('viewer').map((section) => section.label),

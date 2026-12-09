@@ -178,7 +178,7 @@ describe('GET /api/reports/setup', () => {
     expect(prisma.business.findMany).not.toHaveBeenCalled();
   });
 
-  it.each(['admin', 'viewer'])('forbids the %s role', async (role) => {
+  it.each(['viewer'])('forbids the %s role', async (role) => {
     await setup(role).expect(403);
     expect(prisma.business.findMany).not.toHaveBeenCalled();
   });
@@ -192,7 +192,7 @@ describe('GET /api/reports/setup', () => {
     expect(prisma.business.findFirst).not.toHaveBeenCalled();
   });
 
-  it.each(['officer', 'data_entry'])(
+  it.each(['admin', 'officer', 'data_entry'])(
     'lists non-deleted businesses for %s before selection',
     async (role) => {
       const response = await setup(role).expect(200);

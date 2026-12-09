@@ -135,7 +135,7 @@ export class ReportsController {
   ) {}
 
   @Get('setup')
-  @Roles('business', 'data_entry', 'officer')
+  @Roles('business', 'admin', 'data_entry', 'officer')
   @ApiQuery({ name: 'businessId', required: false, type: Number, minimum: 1 })
   async getSetup(
     @Req() request: AuthenticatedRequest,
@@ -146,7 +146,7 @@ export class ReportsController {
   }
 
   @Get('review-queue')
-  @Roles('admin', 'officer', 'data_entry')
+  @Roles('admin', 'officer')
   @ApiQuery({
     name: 'page',
     required: false,
@@ -194,7 +194,7 @@ export class ReportsController {
   }
 
   @Get('history')
-  @Roles('business', 'data_entry', 'officer')
+  @Roles('business', 'admin', 'data_entry', 'officer')
   @ApiQuery({ name: 'page', required: false, type: Number, minimum: 1 })
   @ApiQuery({
     name: 'limit',
@@ -257,7 +257,7 @@ export class ReportsController {
   }
 
   @Post('drafts')
-  @Roles('business', 'data_entry', 'officer')
+  @Roles('business', 'admin', 'data_entry', 'officer')
   @ApiBody({ type: CreateReportDraftRequestDto })
   @ApiCreatedResponse({
     description: 'Draft created.',
@@ -308,7 +308,7 @@ export class ReportsController {
   }
 
   @Patch(':reportId/steps/:stepKey')
-  @Roles('business', 'data_entry', 'officer')
+  @Roles('business', 'admin', 'data_entry', 'officer')
   @ApiParam({
     name: 'reportId',
     schema: { type: 'integer', minimum: 1, maximum: 2_147_483_647 },
@@ -360,7 +360,7 @@ export class ReportsController {
   }
 
   @Post(':reportId/steps/:stepKey/complete')
-  @Roles('business', 'data_entry', 'officer')
+  @Roles('business', 'admin', 'data_entry', 'officer')
   @ApiParam({
     name: 'reportId',
     schema: { type: 'integer', minimum: 1, maximum: 2_147_483_647 },
@@ -412,7 +412,7 @@ export class ReportsController {
   }
 
   @Post(':reportId/submit')
-  @Roles('business', 'data_entry', 'officer')
+  @Roles('business', 'admin', 'data_entry', 'officer')
   @ApiParam({
     name: 'reportId',
     schema: { type: 'integer', minimum: 1, maximum: 2_147_483_647 },
@@ -451,7 +451,7 @@ export class ReportsController {
   }
 
   @Post(':reportId/review')
-  @Roles('admin', 'officer', 'data_entry')
+  @Roles('admin', 'officer')
   @ApiParam({
     name: 'reportId',
     schema: { type: 'integer', minimum: 1, maximum: 2_147_483_647 },

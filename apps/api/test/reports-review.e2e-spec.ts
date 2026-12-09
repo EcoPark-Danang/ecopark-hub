@@ -169,21 +169,16 @@ describe('POST /api/reports/:reportId/review', () => {
     expect(prisma.report.findFirst).not.toHaveBeenCalled();
   });
 
-  it('forbids a data-entry actor when the report is scoped out', async () => {
+  it('forbids a data-entry actor before reading the report', async () => {
     sessions.verify.mockResolvedValue({
       id: 99,
       role: 'data_entry',
       status: 'active',
       businessId: null,
     });
-    prisma.report.findFirst.mockResolvedValue(null);
-    prisma.report.findUnique.mockResolvedValue({ id: 303 });
 
     await review('data_entry').expect(403);
-    expect(prisma.report.findUnique).toHaveBeenCalledWith({
-      where: { id: 303 },
-      select: { id: true },
-    });
+    expect(prisma.report.findFirst).not.toHaveBeenCalled();
   });
 
   it('returns a stale-version conflict without opening a mutation', async () => {
@@ -215,7 +210,7 @@ describe('POST /api/reports/:reportId/review', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it.each(['admin', 'officer', 'data_entry'])(
+  it.each(['admin', 'officer'])(
     'returns the updated detail after a successful %s review',
     async (role) => {
       const detail = {
