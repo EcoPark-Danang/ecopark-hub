@@ -73,10 +73,17 @@ describe('navigation filtering', () => {
       '/doanh-nghiep/quan-trac',
       '/doanh-nghiep/bao-cao/nop-bao-cao',
       '/doanh-nghiep/bao-cao/lich-su',
+      '/doanh-nghiep/phe-pham',
+      '/doanh-nghiep/phe-pham/goi-y',
     ]);
     expect(
       getNavigationSections('business').map((section) => section.label),
-    ).toEqual(['Tổng quan', 'Doanh nghiệp 360', 'Báo cáo']);
+    ).toEqual([
+      'Tổng quan',
+      'Doanh nghiệp 360',
+      'Báo cáo',
+      'Tái chế & Phế phẩm',
+    ]);
   });
 
   it('keeps the enterprise 360 section out of internal sidebars', () => {

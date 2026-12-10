@@ -179,6 +179,20 @@ const SECTION_DEFINITIONS: readonly NavigationSectionDefinition[] = [
         audience: 'internal',
         roles: ['admin', 'officer', 'viewer'],
       },
+      {
+        href: '/doanh-nghiep/phe-pham',
+        label: 'Sàn cung – cầu phế phẩm',
+        icon: 'search',
+        permission: 'catalog:view',
+        audience: 'business',
+      },
+      {
+        href: '/doanh-nghiep/phe-pham/goi-y',
+        label: 'Gợi ý kết nối',
+        icon: 'recycle',
+        permission: 'catalog:view',
+        audience: 'business',
+      },
     ],
   },
   {

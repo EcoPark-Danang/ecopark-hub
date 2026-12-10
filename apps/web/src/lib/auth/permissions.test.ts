@@ -91,6 +91,14 @@ describe('permission matrix', () => {
     expect(canAccessPath('business', '/doanh-nghiep/thong-tin')).toBe(true);
     expect(canAccessPath('business', '/doanh-nghiep/quan-trac')).toBe(true);
     expect(canAccessPath('officer', '/doanh-nghiep/thong-tin')).toBe(false);
+    expect(canAccessPath('business', '/doanh-nghiep/phe-pham')).toBe(true);
+    expect(canAccessPath('business', '/doanh-nghiep/phe-pham/goi-y')).toBe(
+      true,
+    );
+    expect(canAccessPath('officer', '/doanh-nghiep/phe-pham')).toBe(false);
+    expect(canAccessPath('business', '/tai-che-phe-pham/danh-sach')).toBe(
+      false,
+    );
     expect(canAccessPath('business', '/quan-tri/doanh-nghiep/tao-moi')).toBe(
       false,
     );

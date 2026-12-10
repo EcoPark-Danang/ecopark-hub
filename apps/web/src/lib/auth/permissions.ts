@@ -90,6 +90,7 @@ export function canAccessPath(role: Role, pathname: string): boolean {
     ['/tai-che-phe-pham', 'catalog:view', 'internal'],
     ['/doanh-nghiep/bao-cao', 'reports:submit', 'business'],
     ['/doanh-nghiep/ho-so', 'profile:view', 'business'],
+    ['/doanh-nghiep/phe-pham', 'catalog:view', 'business'],
     ['/doanh-nghiep', 'portal:view', 'business'],
     ['/quan-tri', 'dashboard:view', 'internal'],
   ];
