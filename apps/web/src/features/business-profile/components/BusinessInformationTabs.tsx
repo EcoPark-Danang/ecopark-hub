@@ -94,7 +94,7 @@ export function BusinessInformationTabs({
             </Button>
           </div>
         }
-        description="Xem tổng quan thông tin chung, hoạt động sản xuất, người nộp báo cáo và nguồn thải của doanh nghiệp."
+        description="Hồ sơ thông tin chung, hoạt động sản xuất, người nộp báo cáo và danh mục nguồn thải của doanh nghiệp."
         title="Thông tin doanh nghiệp"
       />
 
@@ -117,8 +117,8 @@ export function BusinessInformationTabs({
       ) : null}
 
       <Card>
-        <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0 space-y-2">
+        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div className="min-w-0 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <Badge
                 className={OPERATING_STATUS_CLASSES[business.operatingStatus]}
@@ -134,28 +134,22 @@ export function BusinessInformationTabs({
               </span>
             </div>
 
-            <div className="space-y-0.5">
-              <h2 className="text-lg font-semibold tracking-tight text-foreground break-words">
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+              <h2 className="text-base font-semibold tracking-tight text-foreground break-words">
                 {business.name}
               </h2>
-              <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <span className="flex items-center gap-1 text-xs text-muted-foreground">
                 <Building2 aria-hidden="true" className="size-3.5 shrink-0" />
-                <span>{business.zone.name}</span>
-              </p>
+                {business.zone.name}
+              </span>
             </div>
           </div>
 
-          <div className="flex flex-col items-start gap-1.5 text-xs text-muted-foreground sm:items-end">
-            <span>
-              Chu kỳ báo cáo:{' '}
-              <strong className="font-semibold text-foreground">
-                {business.reportCycleType?.name ?? 'Chưa thiết lập'}
-              </strong>
-            </span>
+          <div className="flex flex-col items-start gap-1 text-xs text-muted-foreground sm:items-end">
             {sourceReport ? (
               <div className="flex flex-wrap items-center gap-2">
                 <span>
-                  Dữ liệu báo cáo:{' '}
+                  Dữ liệu tham chiếu:{' '}
                   <strong className="font-medium text-foreground">
                     {sourceReport.periodName}
                   </strong>

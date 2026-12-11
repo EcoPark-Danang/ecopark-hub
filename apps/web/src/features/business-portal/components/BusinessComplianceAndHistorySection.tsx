@@ -1,13 +1,7 @@
+import type { Route } from 'next';
 import Link from 'next/link';
 
-import {
-  AlertTriangle,
-  ArrowRight,
-  CheckCircle2,
-  Clock,
-  FileClock,
-  ShieldCheck,
-} from 'lucide-react';
+import { AlertTriangle, ArrowRight, Clock, FileClock } from 'lucide-react';
 
 import { EmptyState } from '@/components/shared/EmptyState';
 import { Badge } from '@/components/ui/badge';
@@ -19,7 +13,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { cn } from '@/lib/utils';
 
 import type {
   ComplianceItem,
@@ -52,74 +45,40 @@ export function BusinessComplianceAndHistorySection({
   recentReports,
   history,
 }: BusinessComplianceAndHistorySectionProps) {
-  const completedCount = complianceItems.filter(
-    (item) => item.completed,
-  ).length;
+  const incompleteItems = complianceItems.filter((item) => !item.completed);
   const onTimeCount = recentReports.filter((item) => item.onTime).length;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Card>
-        <CardHeader>
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <ShieldCheck
-                  aria-hidden="true"
-                  className="size-4 text-primary"
-                />
-                Checklist tuân thủ môi trường
-              </CardTitle>
-              <CardDescription>
-                Tổng hợp hồ sơ pháp lý và tiêu chuẩn môi trường từ kỳ gần nhất.
-              </CardDescription>
+    <div className="space-y-4">
+      {incompleteItems.length > 0 ? (
+        <div className="flex flex-col gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <AlertTriangle
+              aria-hidden="true"
+              className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
+            />
+            <div className="space-y-1 text-sm">
+              <p className="font-medium text-foreground">
+                Cần hoàn thiện hồ sơ tuân thủ ({incompleteItems.length}/
+                {complianceItems.length} tiêu chí chưa đạt)
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {incompleteItems
+                  .map((item) => `${item.label}: ${item.detail}`)
+                  .join(' · ')}
+              </p>
             </div>
-            <Badge variant="secondary">
-              {completedCount}/{complianceItems.length} đạt
-            </Badge>
           </div>
-        </CardHeader>
-        <CardContent className="space-y-2.5">
-          {complianceItems.map((item) => (
-            <div
-              className={cn(
-                'flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 text-sm',
-                item.completed
-                  ? 'border-border/70 bg-card'
-                  : 'border-amber-500/30 bg-amber-500/5',
-              )}
-              key={item.key}
-            >
-              <div className="flex min-w-0 items-center gap-2.5">
-                {item.completed ? (
-                  <CheckCircle2
-                    aria-hidden="true"
-                    className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
-                  />
-                ) : (
-                  <AlertTriangle
-                    aria-hidden="true"
-                    className="size-4 shrink-0 text-amber-600 dark:text-amber-400"
-                  />
-                )}
-                <span className="truncate font-medium">{item.label}</span>
-              </div>
-              <span
-                className={cn(
-                  'shrink-0 text-xs font-medium',
-                  item.completed
-                    ? 'text-muted-foreground'
-                    : 'text-amber-700 dark:text-amber-400',
-                )}
-              >
-                {item.detail}
-              </span>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
+          <Button asChild className="shrink-0" size="sm" variant="outline">
+            <Link href={'/doanh-nghiep/thong-tin' as Route}>
+              Xem hồ sơ tuân thủ
+              <ArrowRight aria-hidden="true" className="size-3.5" />
+            </Link>
+          </Button>
+        </div>
+      ) : null}
 
-      <Card className="flex flex-col">
+      <Card>
         <CardHeader>
           <div className="flex items-start justify-between gap-2">
             <div>
@@ -141,9 +100,9 @@ export function BusinessComplianceAndHistorySection({
             </Button>
           </div>
         </CardHeader>
-        <CardContent className="flex-1">
+        <CardContent>
           {history.length > 0 ? (
-            <ul className="space-y-2 text-sm">
+            <ul className="grid gap-2 text-sm md:grid-cols-2">
               {history.map((item) => (
                 <li className="rounded-lg border px-3 py-2.5" key={item}>
                   {item}
@@ -151,7 +110,7 @@ export function BusinessComplianceAndHistorySection({
               ))}
             </ul>
           ) : recentReports.length > 0 ? (
-            <ul className="space-y-2.5">
+            <ul className="grid gap-2.5 md:grid-cols-2">
               {recentReports.map((report) => {
                 const statusMeta = REPORT_STATUS_META[report.status];
                 return (

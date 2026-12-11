@@ -181,11 +181,8 @@ describe('readCompletedSection & buildBusinessInformationData', () => {
     ).toBeNull();
   });
 
-  it('extracts reporter info and caps recent reports to 5 entries', () => {
-    const items = Array.from({ length: 7 }, (_, index) =>
-      makeHistoryItem({ id: index + 1, status: 'approved' }),
-    );
-    const referenceReport = items[0]!;
+  it('extracts reporter info and reference report metadata', () => {
+    const referenceReport = makeHistoryItem({ id: 1, status: 'approved' });
     const data = buildBusinessInformationData({
       business: sampleBusiness,
       account: {
@@ -194,25 +191,22 @@ describe('readCompletedSection & buildBusinessInformationData', () => {
         phone: '0905000111',
         status: 'active',
       },
-      reportCounts: {
-        all: 7,
-        draft: 0,
-        under_review: 0,
-        approved: 7,
-        rejected: 0,
-        overdue: 0,
-      },
-      recentReports: items,
       referenceReport,
       reportDetail: makeReportDetail(),
     });
 
-    expect(data.recentReports).toHaveLength(5);
     expect(data.reporter).toEqual({
       contactName: 'Trần Thị Mai',
       titleDepartment: 'Trưởng phòng Môi trường',
       phone: '0912345678',
     });
-    expect(data.sourceReport?.periodName).toBe('Kỳ báo cáo #1');
+    expect(data.sourceReport).toEqual({
+      id: 1,
+      periodName: 'Kỳ báo cáo #1',
+      status: 'approved',
+      submittedAt: '2026-11-15T09:00:00.000Z',
+      submissionNumber: 1,
+      createdByName: 'Nguyễn Văn An',
+    });
   });
 });

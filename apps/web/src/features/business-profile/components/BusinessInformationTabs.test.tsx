@@ -31,33 +31,13 @@ function makeBusinessInformationData(
       phone: '0905999888',
       status: 'active',
     },
-    reportCounts: {
-      all: 2,
-      draft: 0,
-      under_review: 1,
-      approved: 1,
-      rejected: 0,
-      overdue: 0,
-    },
-    recentReports: [
-      {
-        id: 12,
-        business: { id: 10, name: 'Công ty TNHH Sản xuất Xanh Đà Nẵng' },
-        period: { id: 202, name: 'Kỳ báo cáo năm 2026' },
-        submissionNumber: 1,
-        createdBy: { id: 7, fullName: 'Trần Thị Mai' },
-        submittedAt: '2026-11-15T09:00:00.000Z',
-        status: 'approved',
-        review: null,
-        newCommentCount: 0,
-      },
-    ],
     sourceReport: {
       id: 12,
       periodName: 'Kỳ báo cáo năm 2026',
       status: 'approved',
       submittedAt: '2026-11-15T09:00:00.000Z',
       submissionNumber: 1,
+      createdByName: 'Trần Thị Mai',
     },
     generalProduction: {
       businessName: 'Công ty TNHH Sản xuất Xanh Đà Nẵng',
@@ -200,7 +180,7 @@ function makeBusinessInformationData(
 }
 
 describe('BusinessInformationTabs', () => {
-  it('renders all 4 tabs and switches between general, production, reporter, and emission sources', async () => {
+  it('renders all 4 streamlined tabs and links to history and monitoring pages', async () => {
     const user = userEvent.setup();
     render(<BusinessInformationTabs data={makeBusinessInformationData()} />);
 
@@ -208,28 +188,35 @@ describe('BusinessInformationTabs', () => {
       screen.getByRole('heading', { name: 'Thông tin doanh nghiệp' }),
     ).toBeInTheDocument();
 
-    // Tab 1: Thông tin chung is active by default
+    // Tab 1: Thông tin chung is active by default (without redundant report counts)
     expect(screen.getByText('contact@xanhdanang.vn')).toBeInTheDocument();
     expect(
       screen.getByText('Hồ sơ tuân thủ môi trường & KCN sinh thái'),
     ).toBeInTheDocument();
+    expect(screen.queryByText('Tổng số báo cáo')).not.toBeInTheDocument();
 
     // Switch to Tab 2: Sản xuất
     await user.click(screen.getByRole('tab', { name: 'Sản xuất' }));
     expect(screen.getByText('Sản xuất linh kiện điện tử')).toBeInTheDocument();
     expect(screen.getByText('Thủy cục KCN Hòa Khánh')).toBeInTheDocument();
 
-    // Switch to Tab 3: Người nộp báo cáo
+    // Switch to Tab 3: Người nộp báo cáo (compact latest submission + link to history, no duplicated 5-row table)
     await user.click(screen.getByRole('tab', { name: 'Người nộp báo cáo' }));
     expect(
       screen.getByText('Trưởng phòng An toàn - Môi trường'),
     ).toBeInTheDocument();
     expect(screen.getByText('portal@xanhdanang.vn')).toBeInTheDocument();
     expect(
-      screen.getByRole('cell', { name: 'Kỳ báo cáo năm 2026' }),
+      screen.getByText(/Lần nộp gần nhất: Kỳ báo cáo năm 2026/),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /Xem lịch sử báo cáo/ }),
+    ).toHaveAttribute('href', '/doanh-nghiep/bao-cao/lich-su');
+    expect(
+      screen.queryByText('Lịch sử thực hiện & nộp báo cáo gần đây'),
+    ).not.toBeInTheDocument();
 
-    // Switch to Tab 4: Nguồn thải
+    // Switch to Tab 4: Nguồn thải (sources & infrastructure + parameter tags linking to monitoring, no pollutant concentration tables)
     await user.click(screen.getByRole('tab', { name: 'Nguồn thải' }));
     expect(screen.getByText('1. Nguồn thải nước thải')).toBeInTheDocument();
     expect(screen.getByText('Bao bì carton')).toBeInTheDocument();
@@ -237,21 +224,24 @@ describe('BusinessInformationTabs', () => {
     expect(
       screen.getByText('Tháp hấp thụ kết hợp lọc bụi túi vải'),
     ).toBeInTheDocument();
+    expect(screen.getByText('COD')).toBeInTheDocument();
+    expect(screen.getByText('Bụi tổng')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Nồng độ thực tế (mg/Nm³)'),
+    ).not.toBeInTheDocument();
+    const monitoringLinks = screen.getAllByRole('link', {
+      name: /Xem kết quả quan trắc/,
+    });
+    expect(monitoringLinks).toHaveLength(2);
+    for (const link of monitoringLinks) {
+      expect(link).toHaveAttribute('href', '/doanh-nghiep/quan-trac');
+    }
   });
 
   it('shows empty states when no report has been submitted yet', async () => {
     const user = userEvent.setup();
     const emptyData = makeBusinessInformationData({
       sourceReport: null,
-      recentReports: [],
-      reportCounts: {
-        all: 0,
-        draft: 0,
-        under_review: 0,
-        approved: 0,
-        rejected: 0,
-        overdue: 0,
-      },
       generalProduction: null,
       environmentCompliance: null,
       reporter: null,

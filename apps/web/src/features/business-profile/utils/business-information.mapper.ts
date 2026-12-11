@@ -8,7 +8,6 @@ import type {
   MONITORING_FREQUENCY_CODES,
   ORDINARY_WASTE_GROUP_KEYS,
   REUSE_PURPOSE_CODES,
-  ReportHistoryCounts,
   ReportHistoryListItem,
   ReportStatus,
   ReportStepKey,
@@ -251,19 +250,10 @@ function buildReporter(
 export function buildBusinessInformationData(params: {
   business: BusinessPortal;
   account: BusinessInformationAccount;
-  reportCounts: ReportHistoryCounts;
-  recentReports: ReportHistoryListItem[];
   referenceReport: ReportHistoryListItem | null;
   reportDetail: ReportDetail | null;
 }): BusinessInformationData {
-  const {
-    business,
-    account,
-    reportCounts,
-    recentReports,
-    referenceReport,
-    reportDetail,
-  } = params;
+  const { business, account, referenceReport, reportDetail } = params;
 
   const generalProduction = readCompletedSection(
     reportDetail,
@@ -280,8 +270,6 @@ export function buildBusinessInformationData(params: {
   return {
     business,
     account,
-    reportCounts,
-    recentReports: recentReports.slice(0, 5),
     sourceReport: referenceReport
       ? {
           id: referenceReport.id,
@@ -289,6 +277,7 @@ export function buildBusinessInformationData(params: {
           status: referenceReport.status,
           submittedAt: referenceReport.submittedAt,
           submissionNumber: referenceReport.submissionNumber,
+          createdByName: nonEmptyText(referenceReport.createdBy?.fullName),
         }
       : null,
     generalProduction,

@@ -29,6 +29,10 @@ describe('BusinessWorkspace', () => {
     expect(
       screen.getByRole('link', { name: 'Tiếp tục báo cáo' }),
     ).toHaveAttribute('href', '/doanh-nghiep/bao-cao/nop-bao-cao/3');
+    expect(screen.getByRole('link', { name: /Xem thông tin/ })).toHaveAttribute(
+      'href',
+      '/doanh-nghiep/thong-tin',
+    );
     expect(screen.getByRole('progressbar')).toHaveAttribute(
       'aria-valuenow',
       '33',
@@ -72,7 +76,7 @@ describe('BusinessWorkspace', () => {
     );
   });
 
-  it('renders KPI summary, multi-year trend chart, breakdown charts, and compliance checklist', () => {
+  it('renders KPI summary, multi-year trend chart, breakdown charts, compliance alert, and recent history', () => {
     render(<BusinessWorkspace {...baseProps} />);
 
     expect(screen.getByText('Tải hệ thống XLNT')).toBeInTheDocument();
@@ -91,14 +95,21 @@ describe('BusinessWorkspace', () => {
     fireEvent.click(range3yButton);
     expect(range3yButton).toHaveAttribute('aria-pressed', 'true');
 
-    // Solid waste donut, wastewater comparison, compliance & history
+    // Solid waste donut, wastewater comparison, actionable compliance reminder & recent history
     expect(
       screen.getByRole('img', { name: 'Biểu đồ cơ cấu chất thải rắn' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Hiệu quả xử lý nước thải')).toBeInTheDocument();
     expect(
-      screen.getByText('Checklist tuân thủ môi trường'),
+      screen.queryByText('Checklist tuân thủ môi trường'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/Cần hoàn thiện hồ sơ tuân thủ/),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /Xem hồ sơ tuân thủ/ }),
+    ).toHaveAttribute('href', '/doanh-nghiep/thong-tin');
+    expect(screen.getByText('Lịch sử báo cáo gần đây')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Xem tất cả' })).toHaveAttribute(
       'href',
       '/doanh-nghiep/bao-cao/lich-su',

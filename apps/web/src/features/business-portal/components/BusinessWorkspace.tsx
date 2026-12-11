@@ -2,6 +2,7 @@ import type { Route } from 'next';
 import Link from 'next/link';
 
 import {
+  ArrowRight,
   Building2,
   CalendarClock,
   CheckCircle2,
@@ -261,9 +262,13 @@ export function BusinessWorkspace({
                 <span className="text-muted-foreground">
                   Hồ sơ doanh nghiệp
                 </span>
-                <span className="font-medium text-emerald-600 dark:text-emerald-400">
-                  Đã xác nhận
-                </span>
+                <Link
+                  className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                  href={'/doanh-nghiep/thong-tin' as Route}
+                >
+                  Xem thông tin
+                  <ArrowRight aria-hidden="true" className="size-3" />
+                </Link>
               </div>
             </div>
 
@@ -393,8 +398,14 @@ export function BusinessWorkspace({
               </span>
             </div>
             <p className="text-xs text-muted-foreground tabular-nums">
-              Tuân thủ hồ sơ MT: {complianceCompleted}/
-              {overviewMetrics.complianceItems.length} tiêu chí đạt
+              Tuân thủ hồ sơ MT:{' '}
+              <Link
+                className="font-medium text-foreground underline-offset-2 hover:text-primary hover:underline"
+                href={'/doanh-nghiep/thong-tin' as Route}
+              >
+                {complianceCompleted}/{overviewMetrics.complianceItems.length}{' '}
+                tiêu chí đạt
+              </Link>
             </p>
           </CardContent>
         </Card>
@@ -411,7 +422,7 @@ export function BusinessWorkspace({
         wastewaterParameters={overviewMetrics.wastewaterParameters}
       />
 
-      {/* Tier 5: Environmental compliance checklist + Recent report history */}
+      {/* Tier 5: Actionable compliance reminder + Recent report history */}
       <BusinessComplianceAndHistorySection
         complianceItems={overviewMetrics.complianceItems}
         history={history}
