@@ -147,12 +147,15 @@ describe('GET /api/reports/review-queue', () => {
     expect(prisma.$queryRaw).not.toHaveBeenCalled();
   });
 
-  it.each(['business', 'viewer'])('forbids the %s role', async (role) => {
-    await queue(role).expect(403);
-    expect(prisma.$queryRaw).not.toHaveBeenCalled();
-  });
+  it.each(['business', 'data_entry', 'viewer'])(
+    'forbids the %s role',
+    async (role) => {
+      await queue(role).expect(403);
+      expect(prisma.$queryRaw).not.toHaveBeenCalled();
+    },
+  );
 
-  it.each(['admin', 'officer', 'data_entry'])(
+  it.each(['admin', 'officer'])(
     'returns the contract envelope for %s',
     async (role) => {
       const response = await queue(

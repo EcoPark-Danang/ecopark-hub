@@ -13,7 +13,7 @@ There are two supported flows:
 
 1. A `business` user creates a report for their own business and may select
    only open periods (its recurring period plus any open supplementary rounds).
-2. A `data_entry` or `officer` selects a business and may create a report for
+2. An `admin`, `data_entry` or `officer` selects a business and may create a report for
    the current period or an earlier non-archived period.
 
 The MVP uses six UI steps, in order. Users may return to an earlier step, but
@@ -49,16 +49,16 @@ POST   /api/reports/:reportId/reopen
 GET    /api/reports/history
 ```
 
-| Method  | Endpoint                                         | Purpose                                                | Allowed roles                       |
-| ------- | ------------------------------------------------ | ------------------------------------------------------ | ----------------------------------- |
-| `GET`   | `/api/reports/setup`                             | Load business and eligible period options for Step 0.  | `business`, `data_entry`, `officer` |
-| `POST`  | `/api/reports/drafts`                            | Create the unique draft or resume the existing report. | `business`, `data_entry`, `officer` |
-| `GET`   | `/api/reports/:reportId`                         | Read report values and server progress.                | See 4.3                             |
-| `PATCH` | `/api/reports/:reportId/steps/:stepKey`          | Partially save one editable step.                      | Authorized report actors            |
-| `POST`  | `/api/reports/:reportId/steps/:stepKey/complete` | Validate and complete one step.                        | Authorized report actors            |
-| `POST`  | `/api/reports/:reportId/submit`                  | Aggregate-validate and submit the report.              | Authorized report actors            |
-| `POST`  | `/api/reports/:reportId/review`                  | Approve or reject an under-review report.              | `admin`, `officer`, `data_entry`    |
-| `POST`  | `/api/reports/:reportId/reopen`                  | Reopen an approved report with a reason.               | `admin`                             |
+| Method  | Endpoint                                         | Purpose                                                | Allowed roles                                |
+| ------- | ------------------------------------------------ | ------------------------------------------------------ | -------------------------------------------- |
+| `GET`   | `/api/reports/setup`                             | Load business and eligible period options for Step 0.  | `business`, `admin`, `data_entry`, `officer` |
+| `POST`  | `/api/reports/drafts`                            | Create the unique draft or resume the existing report. | `business`, `admin`, `data_entry`, `officer` |
+| `GET`   | `/api/reports/:reportId`                         | Read report values and server progress.                | See 4.3                                      |
+| `PATCH` | `/api/reports/:reportId/steps/:stepKey`          | Partially save one editable step.                      | Authorized report actors                     |
+| `POST`  | `/api/reports/:reportId/steps/:stepKey/complete` | Validate and complete one step.                        | Authorized report actors                     |
+| `POST`  | `/api/reports/:reportId/submit`                  | Aggregate-validate and submit the report.              | Authorized report actors                     |
+| `POST`  | `/api/reports/:reportId/review`                  | Approve or reject an under-review report.              | `admin`, `officer`                           |
+| `POST`  | `/api/reports/:reportId/reopen`                  | Reopen an approved report with a reason.               | `admin`                                      |
 
 For the web app, the same paths are exposed by the BFF. The BFF forwards to
 the API service using `API_INTERNAL_URL`, request ID, and the authenticated
@@ -72,12 +72,12 @@ Every endpoint requires an authenticated session. Authorization is checked on
 the server for the selected business, period, report status, and role; FE
 permissions are only presentation behavior.
 
-| Role         | Allowed scope                                               |
-| ------------ | ----------------------------------------------------------- |
-| `business`   | Own business; open periods only                             |
-| `data_entry` | Any business in MVP; current or earlier non-archived period |
-| `officer`    | Any business in MVP; current or earlier non-archived period |
-| `admin`      | Administrative operations, including reopen                 |
+| Role         | Allowed scope                                                |
+| ------------ | ------------------------------------------------------------ |
+| `business`   | Own business; open periods only                              |
+| `data_entry` | Any business in MVP; current or earlier non-archived period  |
+| `officer`    | Any business in MVP; current or earlier non-archived period  |
+| `admin`      | Any business; current or earlier non-archived period; reopen |
 
 The period limits above apply to setup and mutations. Reading a report is not
 limited by period (see 4.3).
@@ -179,7 +179,7 @@ GET /api/reports/setup?businessId=<integer>
 ```
 
 `businessId` is optional for a business user and required for
-`data_entry`/`officer` when the UI needs business-specific periods. Staff
+`admin`/`data_entry`/`officer` when the UI needs business-specific periods. Staff
 requests without `businessId` return the business options and `periods: []`.
 The Step 0 screen calls this endpoint for the “Doanh nghiệp” and “Kỳ báo cáo”
 dropdowns before the six form steps.
@@ -413,7 +413,7 @@ Errors include `REPORT_NOT_READY`, `VALIDATION_ERROR`,
 - An `overdue` report cannot be edited or submitted (`REPORT_IMMUTABLE`). For a
   `business` user the server also checks `period.submissionDeadline` at request
   time, so a report is blocked even before a job marks it `overdue`
-  (`PERIOD_NOT_ELIGIBLE`). `data_entry` and `officer` keep the earlier-period
+  (`PERIOD_NOT_ELIGIBLE`). `admin`, `data_entry` and `officer` keep the earlier-period
   rights from section 1.
 
 FE flow on step 6: "Hoàn tất & Nộp Báo Cáo" calls 4.5 for `emissions`; on

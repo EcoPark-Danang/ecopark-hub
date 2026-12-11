@@ -149,7 +149,7 @@ describe('POST /api/reports/:reportId/submit', () => {
     expect(prisma.report.findUnique).not.toHaveBeenCalled();
   });
 
-  it.each(['admin', 'viewer'])('forbids %s', async (role) => {
+  it.each(['viewer'])('forbids %s', async (role) => {
     await submit(role).expect(403);
     expect(prisma.report.findUnique).not.toHaveBeenCalled();
   });

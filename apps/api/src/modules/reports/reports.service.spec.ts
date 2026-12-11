@@ -191,6 +191,7 @@ describe('ReportsService', () => {
 
     it.each([
       { id: 42, role: 'business' },
+      { id: 42, role: 'data_entry' },
       { id: 42, role: 'viewer' },
     ])('forbids non-reviewer role %#', async (actor) => {
       const findReviewState = vi.fn();
@@ -201,20 +202,6 @@ describe('ReportsService', () => {
         status: 403,
       });
       expect(findReviewState).not.toHaveBeenCalled();
-    });
-
-    it('forbids a data-entry actor from reviewing their own submission', async () => {
-      const findReviewState = vi.fn().mockResolvedValue('forbidden');
-      const reviewWithAudit = vi.fn();
-      const service = new ReportsService(
-        { findReviewState, reviewWithAudit } as never,
-        mapper,
-      );
-
-      await expect(
-        service.reviewReport(command, { id: 99, role: 'data_entry' }),
-      ).rejects.toMatchObject({ code: 'FORBIDDEN', status: 403 });
-      expect(reviewWithAudit).not.toHaveBeenCalled();
     });
 
     it('rejects a report that is not under review', async () => {
@@ -675,7 +662,7 @@ describe('ReportsService review queue', () => {
     return { findReviewQueuePage, countReviewQueue, service };
   }
 
-  it.each(['admin', 'officer', 'data_entry'])(
+  it.each(['admin', 'officer'])(
     'returns a mapped queue for %s with offset metadata',
     async (role) => {
       const { findReviewQueuePage, countReviewQueue, service } = setup();
@@ -711,7 +698,7 @@ describe('ReportsService review queue', () => {
     },
   );
 
-  it.each(['business', 'viewer'])(
+  it.each(['business', 'data_entry', 'viewer'])(
     'forbids %s before repository access',
     async (role) => {
       const { findReviewQueuePage, countReviewQueue, service } = setup();
@@ -773,16 +760,13 @@ describe('ReportsService history list', () => {
     );
   });
 
-  it.each(['admin', 'viewer'])(
-    'forbids %s from creator history',
-    async (role) => {
-      const service = new ReportsService({} as never, {} as never);
+  it.each(['viewer'])('forbids %s from creator history', async (role) => {
+    const service = new ReportsService({} as never, {} as never);
 
-      await expect(
-        service.listHistory({ page: 1, limit: 20 }, { id: 42, role }),
-      ).rejects.toMatchObject({ code: ErrorCode.FORBIDDEN, status: 403 });
-    },
-  );
+    await expect(
+      service.listHistory({ page: 1, limit: 20 }, { id: 42, role }),
+    ).rejects.toMatchObject({ code: ErrorCode.FORBIDDEN, status: 403 });
+  });
 });
 
 describe('ReportsService business-scoped report history', () => {
@@ -987,7 +971,7 @@ describe('ReportsStepsService', () => {
   describe.each(['saveStepDraft', 'completeStep'] as const)(
     '%s',
     (operation) => {
-      it.each(['data_entry', 'officer'])(
+      it.each(['admin', 'data_entry', 'officer'])(
         'allows %s to edit a rejected report for a past period',
         async (role) => {
           const { service, applyStepMutation } = setup({
@@ -1010,7 +994,7 @@ describe('ReportsStepsService', () => {
         const { service, findStepMutationState, applyStepMutation } = setup();
 
         await expect(
-          service[operation](command, { id: 7, role: 'admin' }),
+          service[operation](command, { id: 7, role: 'viewer' }),
         ).rejects.toMatchObject({
           code: ErrorCode.FORBIDDEN,
         });

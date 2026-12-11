@@ -163,7 +163,7 @@ describe('POST /api/reports/drafts', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it.each(['admin', 'viewer'])('forbids %s', async (role) => {
+  it.each(['viewer'])('forbids %s', async (role) => {
     await create(role).expect(403);
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
@@ -260,6 +260,7 @@ describe('POST /api/reports/drafts', () => {
 
   it.each([
     ['business', { gte: now }],
+    ['admin', { not: null }],
     ['data_entry', { not: null }],
     ['officer', { not: null }],
   ])(

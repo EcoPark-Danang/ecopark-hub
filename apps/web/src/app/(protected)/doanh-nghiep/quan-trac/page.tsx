@@ -4,10 +4,10 @@ import { ModulePlaceholder } from '@/features/navigation';
 
 export const metadata: Metadata = { title: 'Kết quả quan trắc' };
 
-export default function MonitoringResultsPage() {
+export default function BusinessMonitoringResultsPage() {
   return (
     <ModulePlaceholder
-      description="Tổng hợp kết quả quan trắc và các chỉ số môi trường theo doanh nghiệp."
+      description="Kết quả quan trắc và xu hướng các thông số môi trường của doanh nghiệp qua các kỳ báo cáo."
       sectionLabel="Doanh nghiệp 360"
       title="Kết quả quan trắc"
     />

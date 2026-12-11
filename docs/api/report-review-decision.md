@@ -40,12 +40,11 @@ uses HTTP 201. `ReportDetail` includes `reviewedById`, `reviewedAt`, and
 
 ## Authorization
 
-| Role                 | Rule                                                                                                                                         |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `admin`              | May review every non-deleted business report.                                                                                                |
-| `officer`            | May review every non-deleted business report until officer assignment is implemented.                                                        |
-| `data_entry`         | May review another actor's submitted report, but not their own. Legacy reports with `submittedById = null` are not reviewable by data-entry. |
-| `business`, `viewer` | Forbidden.                                                                                                                                   |
+| Role                               | Rule                                                                                  |
+| ---------------------------------- | ------------------------------------------------------------------------------------- |
+| `admin`                            | May review every non-deleted business report.                                         |
+| `officer`                          | May review every non-deleted business report until officer assignment is implemented. |
+| `data_entry`, `business`, `viewer` | Forbidden.                                                                            |
 
 The current report status must be `under_review`. A successful decision changes
 it to `approved` or `rejected`, increments `version`, stores the reviewer and
@@ -56,7 +55,7 @@ history and audit records.
 ## Errors
 
 - `400 VALIDATION_ERROR`: malformed body or rejected without a comment.
-- `403 FORBIDDEN`: role or data-entry ownership rule fails.
+- `403 FORBIDDEN`: the role may not review reports.
 - `404 NOT_FOUND`: report does not exist.
 - `409 REPORT_STATUS_INVALID`: report is not `under_review`.
 - `412 REPORT_EDIT_CONFLICT`: `If-Match` is stale; response details include

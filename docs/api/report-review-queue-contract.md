@@ -78,16 +78,14 @@ navigate to the report detail route and then calls `GET /api/reports/:reportId`.
 
 ## Authorization
 
-| Role                 | Scope                                                                                      |
-| -------------------- | ------------------------------------------------------------------------------------------ |
-| `admin`              | All reports under review for non-deleted businesses.                                       |
-| `officer`            | All reports under review until officer zone assignment is implemented.                     |
-| `data_entry`         | Reports under review where `submittedById` is non-null and differs from the current actor. |
-| `business`, `viewer` | `403 FORBIDDEN`.                                                                           |
+| Role                               | Scope                                                                  |
+| ---------------------------------- | ---------------------------------------------------------------------- |
+| `admin`                            | All reports under review for non-deleted businesses.                   |
+| `officer`                          | All reports under review until officer zone assignment is implemented. |
+| `data_entry`, `business`, `viewer` | `403 FORBIDDEN`.                                                       |
 
-The data-entry predicate matches `POST /api/reports/:reportId/review`: a
-data-entry actor cannot review their own submission. Creator identity does not
-control review-queue visibility.
+Data-entry staff create and submit reports but do not review them. Creator
+identity does not control review-queue visibility.
 
 ## Consumers
 

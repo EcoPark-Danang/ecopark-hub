@@ -27,6 +27,8 @@ describe('permission matrix', () => {
     expect(hasPermission('data_entry', 'reports:create')).toBe(true);
     expect(hasPermission('officer', 'reports:create')).toBe(true);
     expect(hasPermission('viewer', 'reports:create')).toBe(false);
+    expect(hasPermission('admin', 'reports:create')).toBe(true);
+    expect(hasPermission('data_entry', 'reports:review')).toBe(false);
   });
 
   it('allows only admins to manage users and configure the system', () => {
@@ -79,10 +81,24 @@ describe('permission matrix', () => {
     expect(canAccessPath('business', '/bao-cao/nop')).toBe(false);
     expect(canAccessPath('viewer', '/bao-cao/duyet')).toBe(false);
     expect(canAccessPath('officer', '/bao-cao/duyet')).toBe(true);
+    expect(canAccessPath('data_entry', '/bao-cao/duyet')).toBe(false);
+    expect(canAccessPath('data_entry', '/bao-cao/nop')).toBe(true);
+    expect(canAccessPath('data_entry', '/bao-cao/danh-sach')).toBe(true);
+    expect(canAccessPath('viewer', '/bao-cao/danh-sach')).toBe(false);
     expect(canAccessPath('viewer', '/quan-tri/ky-bao-cao')).toBe(false);
     expect(canAccessPath('admin', '/quan-tri/ky-bao-cao')).toBe(true);
     expect(canAccessPath('business', '/quan-tri/ho-so')).toBe(false);
-    expect(canAccessPath('business', '/quan-tri/doanh-nghiep-360')).toBe(false);
+    expect(canAccessPath('business', '/doanh-nghiep/thong-tin')).toBe(true);
+    expect(canAccessPath('business', '/doanh-nghiep/quan-trac')).toBe(true);
+    expect(canAccessPath('officer', '/doanh-nghiep/thong-tin')).toBe(false);
+    expect(canAccessPath('business', '/doanh-nghiep/phe-pham')).toBe(true);
+    expect(canAccessPath('business', '/doanh-nghiep/phe-pham/goi-y')).toBe(
+      true,
+    );
+    expect(canAccessPath('officer', '/doanh-nghiep/phe-pham')).toBe(false);
+    expect(canAccessPath('business', '/tai-che-phe-pham/danh-sach')).toBe(
+      false,
+    );
     expect(canAccessPath('business', '/quan-tri/doanh-nghiep/tao-moi')).toBe(
       false,
     );

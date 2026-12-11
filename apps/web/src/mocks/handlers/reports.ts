@@ -52,6 +52,34 @@ export const reportsHandlers = [
     });
   }),
 
+  http.get(`${API}/reports/history`, ({ request }) => {
+    const user = authenticatedBusiness(request);
+    if (!user) return unauthorized();
+
+    return HttpResponse.json({
+      data: {
+        items: [],
+        counts: {
+          all: 0,
+          draft: 0,
+          under_review: 0,
+          approved: 0,
+          rejected: 0,
+          overdue: 0,
+        },
+      },
+      meta: {
+        pagination: {
+          type: 'offset',
+          page: 1,
+          limit: 20,
+          total: 0,
+          totalPages: 0,
+        },
+      },
+    });
+  }),
+
   http.get(`${API}/reports/:reportId`, ({ request, params }) => {
     const user = authenticatedBusiness(request);
     if (!user) return unauthorized();
