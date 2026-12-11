@@ -53,16 +53,16 @@ is active and not deleted.
 | Businesses      | `PATCH /businesses/:id`                           | Yes  | `admin`, `data_entry`                                  |
 | Businesses      | `DELETE /businesses/:id`                          | Yes  | `admin`                                                |
 | Businesses      | `POST /businesses/:id/invitation`                 | Yes  | `admin`                                                |
-| Reports         | `GET /reports/setup`                              | Yes  | `business`, `data_entry`, `officer`                    |
-| Reports         | `POST /reports/drafts`                            | Yes  | `business`, `data_entry`, `officer`                    |
+| Reports         | `GET /reports/setup`                              | Yes  | `business`, `admin`, `data_entry`, `officer`           |
+| Reports         | `POST /reports/drafts`                            | Yes  | `business`, `admin`, `data_entry`, `officer`           |
 | Reports         | `GET /reports/:reportId`                          | Yes  | `admin`, `data_entry`, `officer`, `viewer`, `business` |
-| Reports         | `GET /reports/review-queue`                       | Yes  | `admin`, `data_entry`, `officer`                       |
-| Reports         | `GET /reports/history`                            | Yes  | `data_entry`, `officer`, `business`                    |
+| Reports         | `GET /reports/review-queue`                       | Yes  | `admin`, `officer`                                     |
+| Reports         | `GET /reports/history`                            | Yes  | `admin`, `data_entry`, `officer`, `business`           |
 | Reports         | `GET /businesses/:businessId/report-history`      | Yes  | `admin`, `officer`, `viewer`                           |
-| Reports         | `PATCH /reports/:reportId/steps/:stepKey`         | Yes  | `business`, `data_entry`, `officer`                    |
-| Reports         | `POST /reports/:reportId/steps/:stepKey/complete` | Yes  | `business`, `data_entry`, `officer`                    |
-| Reports         | `POST /reports/:reportId/submit`                  | Yes  | `business`, `data_entry`, `officer`                    |
-| Reports         | `POST /reports/:reportId/review`                  | Yes  | `admin`, `officer`, `data_entry`                       |
+| Reports         | `PATCH /reports/:reportId/steps/:stepKey`         | Yes  | `business`, `admin`, `data_entry`, `officer`           |
+| Reports         | `POST /reports/:reportId/steps/:stepKey/complete` | Yes  | `business`, `admin`, `data_entry`, `officer`           |
+| Reports         | `POST /reports/:reportId/submit`                  | Yes  | `business`, `admin`, `data_entry`, `officer`           |
+| Reports         | `POST /reports/:reportId/review`                  | Yes  | `admin`, `officer`                                     |
 | Reports         | `POST /reports/:reportId/reopen`                  | Yes  | `admin`                                                |
 | Report periods  | `GET /report-periods`                             | Yes  | `admin`, `officer`, `data_entry`, `viewer`             |
 | Report periods  | `GET /report-periods/stats`                       | Yes  | `admin`, `officer`, `data_entry`, `viewer`             |

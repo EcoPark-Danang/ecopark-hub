@@ -45,7 +45,9 @@ import { ReportsRepository } from './reports.repository.js';
 
 function isBusinessActor({ role }: ReportActor): boolean {
   if (role === 'business') return true;
-  if (role === 'data_entry' || role === 'officer') return false;
+  if (role === 'admin' || role === 'data_entry' || role === 'officer') {
+    return false;
+  }
   throw new AppError({
     code: ErrorCode.FORBIDDEN,
     message: ERROR_CATALOG.FORBIDDEN.message,
@@ -64,7 +66,7 @@ function assertCanRead({ role }: ReportActor): void {
 }
 
 function assertCanReadReviewQueue({ role }: ReportActor): void {
-  if (role === 'admin' || role === 'officer' || role === 'data_entry') return;
+  if (role === 'admin' || role === 'officer') return;
   throw new AppError({
     code: ErrorCode.FORBIDDEN,
     message: ERROR_CATALOG.FORBIDDEN.message,
@@ -73,7 +75,12 @@ function assertCanReadReviewQueue({ role }: ReportActor): void {
 }
 
 function assertCanReadCreatorHistory({ role }: ReportActor): void {
-  if (role === 'business' || role === 'data_entry' || role === 'officer') {
+  if (
+    role === 'business' ||
+    role === 'admin' ||
+    role === 'data_entry' ||
+    role === 'officer'
+  ) {
     return;
   }
   throw new AppError({
@@ -442,11 +449,7 @@ export class ReportsService {
     command: ReportReviewCommand,
     actor: ReportActor,
   ): Promise<ReportDetail> {
-    if (
-      actor.role !== 'admin' &&
-      actor.role !== 'officer' &&
-      actor.role !== 'data_entry'
-    ) {
+    if (actor.role !== 'admin' && actor.role !== 'officer') {
       throw new AppError({
         code: ErrorCode.FORBIDDEN,
         ...ERROR_CATALOG[ErrorCode.FORBIDDEN],

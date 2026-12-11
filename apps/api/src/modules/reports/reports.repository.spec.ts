@@ -460,7 +460,7 @@ describe('ReportsRepository report step mutations', () => {
     });
   });
 
-  it.each(['data_entry', 'officer'])(
+  it.each(['admin', 'data_entry', 'officer'])(
     'scopes %s to a nondeleted report business without requiring a link',
     async (role) => {
       const { transaction, repository } = setup();

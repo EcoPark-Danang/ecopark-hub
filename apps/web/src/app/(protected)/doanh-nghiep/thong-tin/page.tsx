@@ -4,10 +4,10 @@ import { ModulePlaceholder } from '@/features/navigation';
 
 export const metadata: Metadata = { title: 'Thông tin doanh nghiệp' };
 
-export default function Enterprise360Page() {
+export default function BusinessInformationPage() {
   return (
     <ModulePlaceholder
-      description="Xem bức tranh tổng thể về hồ sơ và hoạt động môi trường của doanh nghiệp."
+      description="Thông tin chung, thông tin sản xuất, người nộp báo cáo và danh sách nguồn thải của doanh nghiệp."
       sectionLabel="Doanh nghiệp 360"
       title="Thông tin doanh nghiệp"
     />

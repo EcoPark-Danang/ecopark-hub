@@ -14,34 +14,26 @@ describe('navigation filtering', () => {
       '/quan-tri',
       '/quan-tri/tra-cuu',
       '/quan-tri/doanh-nghiep',
+      '/bao-cao/nop',
+      '/bao-cao/danh-sach',
+      '/bao-cao/duyet',
+      '/tai-che-phe-pham/danh-sach',
+      '/tai-che-phe-pham/goi-y',
       '/quan-tri/nguoi-dung',
       '/quan-tri/ky-bao-cao',
       '/quan-tri/khu-cong-nghiep',
-      '/quan-tri/doanh-nghiep-360',
-      '/quan-tri/doanh-nghiep-360/lich-su-bao-cao',
-      '/quan-tri/doanh-nghiep-360/ket-qua-quan-trac',
-      '/bao-cao/nop',
-      '/bao-cao/duyet',
-      '/bao-cao/danh-sach',
-      '/tai-che-phe-pham/danh-sach',
-      '/tai-che-phe-pham/goi-y',
-      '/quan-tri/ho-so',
     ]);
     expect(adminNav.find((item) => item.href === '/quan-tri')?.group).toBe(
       'overview',
     );
     expect(
-      adminNav.find((item) => item.href === '/quan-tri/ho-so')?.group,
-    ).toBe('profile');
-    expect(
       getNavigationSections('admin').map((section) => section.label),
     ).toEqual([
       'Tổng quan',
-      'Admin',
-      'Doanh nghiệp 360',
+      'Doanh nghiệp',
       'Báo cáo',
       'Tái chế & Phế phẩm',
-      'Hồ sơ',
+      'Quản trị hệ thống',
     ]);
   });
 
@@ -50,43 +42,56 @@ describe('navigation filtering', () => {
       '/quan-tri',
       '/quan-tri/tra-cuu',
       '/quan-tri/doanh-nghiep',
-      '/quan-tri/doanh-nghiep-360',
-      '/quan-tri/doanh-nghiep-360/lich-su-bao-cao',
-      '/quan-tri/doanh-nghiep-360/ket-qua-quan-trac',
-      '/bao-cao/duyet',
+      '/bao-cao/nop',
       '/bao-cao/danh-sach',
+      '/bao-cao/duyet',
       '/tai-che-phe-pham/danh-sach',
       '/tai-che-phe-pham/goi-y',
-      '/quan-tri/ho-so',
     ]);
     expect(getNavigation('viewer').map((item) => item.href)).toEqual([
       '/quan-tri',
       '/quan-tri/tra-cuu',
       '/quan-tri/doanh-nghiep',
-      '/quan-tri/doanh-nghiep-360',
-      '/quan-tri/doanh-nghiep-360/lich-su-bao-cao',
-      '/quan-tri/doanh-nghiep-360/ket-qua-quan-trac',
       '/tai-che-phe-pham/danh-sach',
       '/tai-che-phe-pham/goi-y',
-      '/quan-tri/ho-so',
     ]);
     expect(getNavigation('data_entry').map((item) => item.href)).toEqual([
       '/quan-tri',
       '/quan-tri/doanh-nghiep',
-      '/quan-tri/ho-so',
+      '/bao-cao/nop',
+      '/bao-cao/danh-sach',
     ]);
+    expect(
+      getNavigationSections('viewer').map((section) => section.label),
+    ).toEqual(['Tổng quan', 'Doanh nghiệp', 'Tái chế & Phế phẩm']);
   });
 
   it('shows the shared shell projection for business users', () => {
     expect(getNavigation('business').map((item) => item.href)).toEqual([
       '/doanh-nghiep',
+      '/doanh-nghiep/thong-tin',
+      '/doanh-nghiep/quan-trac',
       '/doanh-nghiep/bao-cao/nop-bao-cao',
       '/doanh-nghiep/bao-cao/lich-su',
-      '/doanh-nghiep/ho-so',
+      '/doanh-nghiep/phe-pham',
+      '/doanh-nghiep/phe-pham/goi-y',
     ]);
     expect(
       getNavigationSections('business').map((section) => section.label),
-    ).toEqual(['Tổng quan', 'Báo cáo', 'Hồ sơ']);
+    ).toEqual([
+      'Tổng quan',
+      'Doanh nghiệp 360',
+      'Báo cáo',
+      'Tái chế & Phế phẩm',
+    ]);
+  });
+
+  it('keeps the enterprise 360 section out of internal sidebars', () => {
+    for (const role of ['admin', 'officer', 'viewer', 'data_entry'] as const) {
+      expect(
+        getNavigationSections(role).map((section) => section.key),
+      ).not.toContain('enterprise360');
+    }
   });
 
   it('resolves correct page title based on path specificity', () => {
@@ -94,7 +99,11 @@ describe('navigation filtering', () => {
     expect(getPageTitle('/quan-tri/doanh-nghiep')).toBe('Doanh Nghiệp');
     expect(getPageTitle('/quan-tri/nguoi-dung')).toBe('Người Dùng');
     expect(getPageTitle('/quan-tri/ho-so')).toBe('Hồ sơ');
-    expect(getPageTitle('/doanh-nghiep')).toBe('Thông Tin Doanh nghiệp');
+    expect(getPageTitle('/doanh-nghiep')).toBe('Tổng quan');
+    expect(getPageTitle('/doanh-nghiep/ho-so')).toBe('Hồ sơ');
+    expect(getPageTitle('/doanh-nghiep/thong-tin')).toBe(
+      'Thông tin doanh nghiệp',
+    );
     expect(getPageTitle('/doanh-nghiep/bao-cao/nop-bao-cao')).toBe(
       'Nộp báo cáo',
     );
@@ -117,6 +126,14 @@ describe('navigation filtering', () => {
     expect(getBreadcrumbs('/quan-tri/nguoi-dung')).toEqual([
       { label: 'Quản trị', href: '/quan-tri' },
       { label: 'Người dùng' },
+    ]);
+    expect(getBreadcrumbs('/doanh-nghiep/quan-trac')).toEqual([
+      { label: 'Doanh nghiệp 360', href: '/doanh-nghiep' },
+      { label: 'Kết quả quan trắc' },
+    ]);
+    expect(getBreadcrumbs('/doanh-nghiep/ho-so')).toEqual([
+      { label: 'Doanh nghiệp', href: '/doanh-nghiep' },
+      { label: 'Hồ sơ cá nhân' },
     ]);
     expect(getBreadcrumbs('/quan-tri/ho-so')).toEqual([
       { label: 'Quản trị', href: '/quan-tri' },

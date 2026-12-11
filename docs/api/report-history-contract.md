@@ -24,7 +24,7 @@ detail UI is agreed.
 The endpoint returns reports created by the authenticated actor:
 
 - A `business` sees reports created by that business actor.
-- A `data_entry` or `officer` sees reports created by that actor, across the
+- An `admin`, `data_entry` or `officer` sees reports created by that actor, across the
   businesses they can operate on.
 - A report remains in the creator's list even if another internal actor later
   submits it.
