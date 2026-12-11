@@ -1,15 +1,26 @@
+import { Suspense } from 'react';
+
 import type { Metadata } from 'next';
 
-import { ModulePlaceholder } from '@/features/navigation';
+import {
+  BusinessInformationPageContent,
+  BusinessInformationPageSkeleton,
+} from '@/features/business-profile';
 
 export const metadata: Metadata = { title: 'Thông tin doanh nghiệp' };
 
-export default function BusinessInformationPage() {
+type BusinessInformationPageProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export default function BusinessInformationPage({
+  searchParams,
+}: BusinessInformationPageProps) {
   return (
-    <ModulePlaceholder
-      description="Thông tin chung, thông tin sản xuất, người nộp báo cáo và danh sách nguồn thải của doanh nghiệp."
-      sectionLabel="Doanh nghiệp 360"
-      title="Thông tin doanh nghiệp"
-    />
+    <Suspense fallback={<BusinessInformationPageSkeleton />}>
+      {searchParams.then((resolvedSearchParams) => (
+        <BusinessInformationPageContent searchParams={resolvedSearchParams} />
+      ))}
+    </Suspense>
   );
 }
