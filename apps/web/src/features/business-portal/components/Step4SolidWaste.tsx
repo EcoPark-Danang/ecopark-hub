@@ -8,6 +8,8 @@ import {
   useWatch,
 } from 'react-hook-form';
 
+import { ReportDevAutofillBar } from '../dev/ReportDevAutofillBar';
+import { generateStep4Sample } from '../dev/report-sample-generator';
 import { useReportStep } from '../hooks/useReportStep';
 import { reportStepHref } from '../report-form-helpers';
 import { type FormDefaults, asFormDefaults } from '../report-section-values';
@@ -88,10 +90,20 @@ export function Step4SolidWaste({ report }: { report: ReportStepContext }) {
       completedSteps={report.completedSteps}
       currentStep="solid-waste"
       description="Hiện trạng phát sinh, phân loại và xử lý chất thải rắn."
+      devTools={
+        <ReportDevAutofillBar
+          disabled={step.isCompleting || step.isSavingDraft}
+          onFillCurrentStep={() => step.resetForm(generateStep4Sample())}
+          onVersionChange={step.setVersion}
+          reportId={report.reportId}
+          stepKey="solid-waste"
+          version={step.version}
+        />
+      }
       title="Báo Cáo Hiện Trạng Môi Trường & Xử Lý Chất Thải Doanh Nghiệp"
     >
       <FormProvider {...form}>
-        <ReportStepForm onSubmit={step.complete}>
+        <ReportStepForm key={step.formResetKey} onSubmit={step.complete}>
           <ReportSection title="1. Tổng lượng chất thải rắn phát sinh trung bình / tháng">
             <div className="grid gap-4 sm:grid-cols-3">
               <ReportNumberField<Step4SolidWasteValues>

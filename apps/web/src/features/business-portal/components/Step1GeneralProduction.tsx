@@ -12,6 +12,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 
+import { ReportDevAutofillBar } from '../dev/ReportDevAutofillBar';
+import { generateStep1Sample } from '../dev/report-sample-generator';
 import { useReportStep } from '../hooks/useReportStep';
 import {
   INDUSTRIAL_PARK_OPTIONS,
@@ -115,10 +117,23 @@ export function Step1GeneralProduction({
           phát thải theo tiêu chuẩn ISO 14064-1.
         </ReportInfoAlert>
       }
+      devTools={
+        <ReportDevAutofillBar
+          disabled={step.isCompleting || step.isSavingDraft}
+          getExistingStep1={() => form.getValues()}
+          onFillCurrentStep={() =>
+            step.resetForm(generateStep1Sample(form.getValues()))
+          }
+          onVersionChange={step.setVersion}
+          reportId={report.reportId}
+          stepKey="general-production"
+          version={step.version}
+        />
+      }
       title="Báo Cáo Hiện Trạng Môi Trường & Xử Lý Chất Thải Doanh Nghiệp"
     >
       <FormProvider {...form}>
-        <ReportStepForm onSubmit={step.complete}>
+        <ReportStepForm key={step.formResetKey} onSubmit={step.complete}>
           <ReportSection title="1. Thông tin chung doanh nghiệp">
             <ReportTextField<Step1GeneralProductionValues>
               label="Tên Đơn vị / Doanh nghiệp (DN)"

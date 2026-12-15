@@ -11,6 +11,7 @@ export type ReportFormShellProps = {
   completedSteps: readonly ReportingStepKey[];
   children: ReactNode;
   alert?: ReactNode;
+  devTools?: ReactNode;
 };
 
 /** What a step form needs from the report detail loaded by the page. */

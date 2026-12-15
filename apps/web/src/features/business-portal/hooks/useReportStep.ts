@@ -46,10 +46,21 @@ export function useReportStep<TValues extends FieldValues>({
   const router = useRouter();
   const [version, setVersion] = useState(report.version);
   const [stepStatus, setStepStatus] = useState(report.stepStatus);
+  const [formResetKey, setFormResetKey] = useState(0);
   const [pendingAction, setPendingAction] = useState<
     'draft' | 'complete' | null
   >(null);
   const [isNavigating, startTransition] = useTransition();
+
+  /**
+   * Resets react-hook-form values and remounts the form DOM subtree so
+   * uncontrolled `register(...)` inputs always sync their DOM values even when
+   * React Compiler memoizes field wrapper components.
+   */
+  function resetForm(values: TValues) {
+    form.reset(values);
+    setFormResetKey((current) => current + 1);
+  }
 
   function handleError(error: unknown) {
     if (!(error instanceof ApiError)) {
@@ -121,6 +132,9 @@ export function useReportStep<TValues extends FieldValues>({
   return {
     version,
     stepStatus,
+    setVersion,
+    formResetKey,
+    resetForm,
     /** Draft saving skips client validation: drafts may be incomplete. */
     saveDraft: () => void mutate('draft', form.getValues()),
     complete: form.handleSubmit((values) => mutate('complete', values)),

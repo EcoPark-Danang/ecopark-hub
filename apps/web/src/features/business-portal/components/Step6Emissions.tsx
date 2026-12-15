@@ -22,6 +22,8 @@ import { toUserError } from '@/lib/api/error-presentation';
 import { ApiError } from '@/lib/api/errors';
 
 import { submitReport } from '../api/report-steps.api';
+import { ReportDevAutofillBar } from '../dev/ReportDevAutofillBar';
+import { generateStep6Sample } from '../dev/report-sample-generator';
 import { useReportStep } from '../hooks/useReportStep';
 import {
   REPORT_HISTORY_HREF,
@@ -201,10 +203,20 @@ export function Step6Emissions({ report }: { report: ReportStepContext }) {
       completedSteps={completedSteps}
       currentStep="emissions"
       description="Hiện trạng phát sinh khí thải và giải pháp giảm phát thải khí nhà kính."
+      devTools={
+        <ReportDevAutofillBar
+          disabled={step.isCompleting || step.isSavingDraft || isSubmitting}
+          onFillCurrentStep={() => step.resetForm(generateStep6Sample())}
+          onVersionChange={step.setVersion}
+          reportId={report.reportId}
+          stepKey="emissions"
+          version={step.version}
+        />
+      }
       title="Báo Cáo Hiện Trạng Môi Trường & Xử Lý Chất Thải Doanh Nghiệp"
     >
       <FormProvider {...form}>
-        <ReportStepForm onSubmit={handleFormSubmit}>
+        <ReportStepForm key={step.formResetKey} onSubmit={handleFormSubmit}>
           <ReportSection title="1. Nguồn phát sinh & quy mô khí thải">
             <ReportRadioGroup
               label="Doanh nghiệp có phát sinh khí thải trong quá trình sản xuất không?"

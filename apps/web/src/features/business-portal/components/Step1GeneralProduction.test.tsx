@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/lib/api/errors';
 
@@ -87,6 +87,7 @@ function detail(version: number): ReportDetail {
 
 describe('Step1GeneralProduction', () => {
   beforeEach(() => vi.clearAllMocks());
+  afterEach(() => vi.unstubAllEnvs());
 
   it.each(['2.5', '25000.12'])(
     'accepts a decimal plant capacity of %s',
@@ -259,5 +260,49 @@ describe('Step1GeneralProduction', () => {
     await user.click(screen.getByRole('button', { name: 'Lưu nháp' }));
 
     expect(await screen.findByText('Tối đa 30 ký tự.')).toBeInTheDocument();
+  });
+
+  it('populates DOM inputs and allows saving draft after dev autofill', async () => {
+    vi.stubEnv('NEXT_PUBLIC_ENABLE_REPORT_DEV_AUTOFILL', 'true');
+    const user = userEvent.setup();
+    saveDraftMock.mockResolvedValue(detail(5));
+    render(<Step1GeneralProduction report={reportStepContext()} />);
+
+    await user.click(
+      screen.getByRole('button', { name: /Điền mẫu bước này/i }),
+    );
+
+    const businessName = screen.getByLabelText(
+      'Tên Đơn vị / Doanh nghiệp (DN)',
+    ) as HTMLInputElement;
+    const taxCode = screen.getByLabelText(
+      'Mã số thuế / Mã số doanh nghiệp',
+    ) as HTMLInputElement;
+    const contactName = screen.getByLabelText(
+      'Họ và tên người cung cấp thông tin',
+    ) as HTMLInputElement;
+    const capacityQuantity = screen.getByLabelText(
+      'Giá trị công suất nhà máy',
+    ) as HTMLInputElement;
+    const gridElectricity = screen.getByLabelText(
+      'Điện lưới quốc gia (EVN)',
+    ) as HTMLInputElement;
+
+    expect(businessName.value).not.toBe('');
+    expect(taxCode.value).toMatch(/^\d{10}(\d{3})?$/);
+    expect(contactName.value).not.toBe('');
+    expect(Number(capacityQuantity.value)).toBeGreaterThan(0);
+    expect(Number(gridElectricity.value)).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole('button', { name: 'Lưu nháp' }));
+
+    await waitFor(() => expect(saveDraftMock).toHaveBeenCalledTimes(1));
+    expect(saveDraftMock.mock.calls[0]![0].data).toMatchObject({
+      businessName: businessName.value,
+      taxCode: taxCode.value,
+      contactName: contactName.value,
+      capacityQuantity: Number(capacityQuantity.value),
+      gridElectricityMonthly: Number(gridElectricity.value),
+    });
   });
 });
