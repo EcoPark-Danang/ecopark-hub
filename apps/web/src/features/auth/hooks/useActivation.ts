@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { roleHome } from '@/types/role';
+
 import { activateAccount } from '../api/auth.api';
 import type { ActivationPayload } from '../schemas';
 
@@ -13,9 +15,15 @@ export function useActivateAccount() {
 
   return useMutation({
     mutationFn: (input: ActivationPayload) => activateAccount(input),
-    onSuccess: () => {
+    onSuccess: ({ user }) => {
       queryClient.clear();
-      router.replace('/doanh-nghiep/xac-nhan-thong-tin');
+      // Only business accounts have an onboarding step; staff accounts
+      // cannot open the business portal and must land on their own home.
+      router.replace(
+        user.role === 'business' && user.onboardingRequired
+          ? '/doanh-nghiep/xac-nhan-thong-tin'
+          : roleHome(user.role),
+      );
       router.refresh();
     },
   });

@@ -176,4 +176,44 @@ describe('ActivationForm', () => {
       expect(replace).toHaveBeenCalledWith('/doanh-nghiep/xac-nhan-thong-tin'),
     );
   });
+
+  it('sends activated staff accounts to the admin home instead of business onboarding', async () => {
+    activateMock.mockResolvedValue({
+      user: {
+        id: 2,
+        email: 'officer@example.com',
+        fullName: 'Nguyễn Văn A',
+        role: 'officer',
+        status: 'active',
+        businessId: null,
+        zoneIds: [1],
+        onboardingRequired: false,
+      },
+    });
+
+    renderForm({
+      token: 'a'.repeat(43),
+      preview: {
+        status: 'valid',
+        accountType: 'staff',
+        maskedEmail: 'o***@example.com',
+        recipient: { kind: 'staff', name: 'Nguyễn Văn A' },
+      },
+    });
+
+    fireEvent.change(screen.getByLabelText(/Mật khẩu mới/), {
+      target: { value: 'StrongPassword-2026!' },
+    });
+    fireEvent.change(screen.getByLabelText(/Xác nhận mật khẩu mới/), {
+      target: { value: 'StrongPassword-2026!' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Kích hoạt tài khoản' }),
+    );
+
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/quan-tri'));
+    expect(replace).not.toHaveBeenCalledWith(
+      '/doanh-nghiep/xac-nhan-thong-tin',
+    );
+  });
 });
