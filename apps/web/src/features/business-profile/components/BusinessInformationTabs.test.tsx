@@ -180,13 +180,16 @@ function makeBusinessInformationData(
 }
 
 describe('BusinessInformationTabs', () => {
-  it('renders all 4 streamlined tabs and links to history and monitoring pages', async () => {
+  it('renders all 4 streamlined tabs and links to edit, history, and monitoring pages', async () => {
     const user = userEvent.setup();
     render(<BusinessInformationTabs data={makeBusinessInformationData()} />);
 
     expect(
       screen.getByRole('heading', { name: 'Thông tin doanh nghiệp' }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /Cập nhật thông tin/ }),
+    ).toHaveAttribute('href', '/doanh-nghiep/thong-tin/chinh-sua');
 
     // Tab 1: Thông tin chung is active by default (without redundant report counts)
     expect(screen.getByText('contact@xanhdanang.vn')).toBeInTheDocument();
@@ -236,6 +239,26 @@ describe('BusinessInformationTabs', () => {
     for (const link of monitoringLinks) {
       expect(link).toHaveAttribute('href', '/doanh-nghiep/quan-trac');
     }
+  });
+
+  it('keeps onboarding confirmation alert linking to xac-nhan-thong-tin when not onboarded', () => {
+    const baseData = makeBusinessInformationData();
+    render(
+      <BusinessInformationTabs
+        data={{
+          ...baseData,
+          business: { ...baseData.business, onboardedAt: null },
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByRole('link', { name: /Cập nhật thông tin/ }),
+    ).toHaveAttribute('href', '/doanh-nghiep/thong-tin/chinh-sua');
+    expect(screen.getByRole('link', { name: 'Xác nhận ngay' })).toHaveAttribute(
+      'href',
+      '/doanh-nghiep/xac-nhan-thong-tin',
+    );
   });
 
   it('shows empty states when no report has been submitted yet', async () => {

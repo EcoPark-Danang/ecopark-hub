@@ -89,8 +89,14 @@ describe('permission matrix', () => {
     expect(canAccessPath('admin', '/quan-tri/ky-bao-cao')).toBe(true);
     expect(canAccessPath('business', '/quan-tri/ho-so')).toBe(false);
     expect(canAccessPath('business', '/doanh-nghiep/thong-tin')).toBe(true);
+    expect(canAccessPath('business', '/doanh-nghiep/thong-tin/chinh-sua')).toBe(
+      true,
+    );
     expect(canAccessPath('business', '/doanh-nghiep/quan-trac')).toBe(true);
     expect(canAccessPath('officer', '/doanh-nghiep/thong-tin')).toBe(false);
+    expect(canAccessPath('officer', '/doanh-nghiep/thong-tin/chinh-sua')).toBe(
+      false,
+    );
     expect(canAccessPath('business', '/doanh-nghiep/phe-pham')).toBe(true);
     expect(canAccessPath('business', '/doanh-nghiep/phe-pham/goi-y')).toBe(
       true,

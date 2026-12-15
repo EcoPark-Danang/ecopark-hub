@@ -1,5 +1,9 @@
 'use client';
 
+import type { Route } from 'next';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   Building2,
@@ -44,12 +48,40 @@ import {
   businessOnboardingFormSchema,
 } from '../schemas';
 
+const BUSINESS_INFORMATION_PATH = '/doanh-nghiep/thong-tin' as Route;
+const EDIT_BUSINESS_INFORMATION_PATH = '/doanh-nghiep/thong-tin/chinh-sua';
+
 export function BusinessOnboardingForm({
   business,
 }: {
   business: BusinessPortal;
 }) {
-  const confirmOnboarding = useConfirmBusinessOnboarding();
+  const pathname = usePathname();
+  const isEditPath =
+    pathname === EDIT_BUSINESS_INFORMATION_PATH ||
+    pathname?.startsWith(`${EDIT_BUSINESS_INFORMATION_PATH}/`) === true;
+
+  let submitLabel: string;
+  let pendingLabel: string;
+  let redirectTo: Route;
+  let successMessage: string | undefined;
+
+  if (isEditPath) {
+    submitLabel = 'Lưu thay đổi';
+    pendingLabel = 'Đang lưu...';
+    redirectTo = BUSINESS_INFORMATION_PATH;
+    successMessage = 'Đã cập nhật thông tin doanh nghiệp.';
+  } else {
+    submitLabel = 'Xác nhận thông tin';
+    pendingLabel = 'Đang xác nhận…';
+    redirectTo = '/doanh-nghiep' as Route;
+    successMessage = undefined;
+  }
+
+  const confirmOnboarding = useConfirmBusinessOnboarding({
+    redirectTo,
+    ...(successMessage ? { successMessage } : {}),
+  });
   const lockedCycleYear = business.reportCycleLockedYear;
   const cycleLocked = lockedCycleYear !== null;
   const form = useForm<BusinessOnboardingFormInput>({
@@ -92,6 +124,9 @@ export function BusinessOnboardingForm({
       }
     }
   });
+
+  const isSubmitting =
+    confirmOnboarding.isPending || form.formState.isSubmitting;
 
   return (
     <Form {...form}>
@@ -285,16 +320,13 @@ export function BusinessOnboardingForm({
           </Alert>
         ) : null}
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Button
-            disabled={
-              confirmOnboarding.isPending || form.formState.isSubmitting
-            }
-            type="submit"
-            className="sm:min-w-44"
-          >
-            {confirmOnboarding.isPending || form.formState.isSubmitting
-              ? 'Đang xác nhận…'
-              : 'Xác nhận thông tin'}
+          {isEditPath ? (
+            <Button asChild type="button" variant="outline">
+              <Link href={BUSINESS_INFORMATION_PATH}>Hủy</Link>
+            </Button>
+          ) : null}
+          <Button disabled={isSubmitting} type="submit" className="sm:min-w-44">
+            {isSubmitting ? pendingLabel : submitLabel}
           </Button>
         </div>
       </form>

@@ -154,7 +154,7 @@ export function BusinessGeneralInfoTab({
             hint={
               business.reportCycleLockedYear
                 ? `Đã cố định trong năm ${business.reportCycleLockedYear}`
-                : 'Có thể điều chỉnh tại trang Xác nhận thông tin'
+                : 'Có thể điều chỉnh tại trang Chỉnh sửa thông tin'
             }
           />
           <InfoField

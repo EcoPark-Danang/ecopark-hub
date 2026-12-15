@@ -1,12 +1,18 @@
+import { redirect } from 'next/navigation';
+
 import 'server-only';
 
 import { SessionUnavailable } from '@/components/shared/SessionUnavailable';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getCurrentUser } from '@/lib/auth/current-user';
+import { canAccessPath } from '@/lib/auth/permissions';
+import { roleHome } from '@/types/role';
 
 import { getBusinessPortal } from '../api/business-profile.server';
 import type { BusinessPortal } from '../schemas';
 import { BusinessOnboardingForm } from './BusinessOnboardingForm';
+
+const BUSINESS_PORTAL_PATH = '/doanh-nghiep';
 
 export async function BusinessOnboarding({
   business: providedBusiness,
@@ -20,6 +26,10 @@ export async function BusinessOnboarding({
 
     if (session.status === 'unavailable') {
       return <SessionUnavailable />;
+    }
+
+    if (!canAccessPath(session.user.role, BUSINESS_PORTAL_PATH)) {
+      redirect(roleHome(session.user.role));
     }
 
     business = await getBusinessPortal(session.accessToken);
