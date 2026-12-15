@@ -53,8 +53,6 @@ export async function getBusinessInformation(
       phone: profileResult.user.phone,
       status: profileResult.user.status,
     },
-    reportCounts: history.data.counts,
-    recentReports: history.data.items,
     referenceReport,
     reportDetail,
   });

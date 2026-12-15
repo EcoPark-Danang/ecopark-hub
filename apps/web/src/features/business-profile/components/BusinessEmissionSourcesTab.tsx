@@ -1,4 +1,7 @@
-import { Droplets, Trash2, Wind } from 'lucide-react';
+import type { Route } from 'next';
+import Link from 'next/link';
+
+import { ArrowRight, Droplets, Trash2, Wind } from 'lucide-react';
 
 import {
   type EmissionsSection,
@@ -9,6 +12,7 @@ import {
 } from '@ecopark-hub/api-contract';
 
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import {
   Table,
@@ -46,6 +50,47 @@ function SectionNotDeclared({ label }: { label: string }) {
   );
 }
 
+function DeclaredParametersStrip({
+  label,
+  parameters,
+}: {
+  label: string;
+  parameters: readonly string[];
+}) {
+  const uniqueParameters = Array.from(
+    new Set(
+      parameters
+        .map((parameter) => parameter.trim())
+        .filter((parameter) => parameter.length > 0),
+    ),
+  );
+
+  if (uniqueParameters.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="flex flex-col gap-2.5 rounded-lg border bg-muted/20 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="space-y-1.5">
+        <p className="text-xs font-medium text-muted-foreground">{label}</p>
+        <div className="flex flex-wrap gap-1.5">
+          {uniqueParameters.map((parameter) => (
+            <Badge key={parameter} variant="outline">
+              {parameter}
+            </Badge>
+          ))}
+        </div>
+      </div>
+      <Button asChild className="shrink-0" size="sm" variant="ghost">
+        <Link href={'/doanh-nghiep/quan-trac' as Route}>
+          Xem kết quả quan trắc
+          <ArrowRight aria-hidden="true" className="size-3.5" />
+        </Link>
+      </Button>
+    </div>
+  );
+}
+
 function WastewaterSectionCard({
   wastewater,
 }: {
@@ -55,7 +100,7 @@ function WastewaterSectionCard({
     return (
       <InfoSectionCard
         title="1. Nguồn thải nước thải"
-        description="Lưu lượng phát sinh, công đoạn phát sinh, hệ thống xử lý và thông số nước thải."
+        description="Lưu lượng phát sinh, công đoạn phát sinh và hệ thống xử lý nước thải."
         icon={<Droplets aria-hidden="true" className="size-4 text-sky-600" />}
       >
         <SectionNotDeclared label="nước thải (Bước 3)" />
@@ -72,7 +117,7 @@ function WastewaterSectionCard({
   return (
     <InfoSectionCard
       title="1. Nguồn thải nước thải"
-      description="Tổng hợp từ Bước 3 — Lưu lượng, phân bổ công đoạn, hệ thống xử lý và chất lượng nước thải."
+      description="Tổng hợp từ Bước 3 — Lưu lượng, phân bổ công đoạn, hệ thống xử lý và tái sử dụng nước thải."
       icon={<Droplets aria-hidden="true" className="size-4 text-sky-600" />}
       action={
         wastewater.dischargeMode ? (
@@ -165,47 +210,10 @@ function WastewaterSectionCard({
           </dl>
         ) : null}
 
-        {wastewater.pollutants.length > 0 ? (
-          <div className="space-y-2">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Thông số ô nhiễm nước thải đã khai báo
-            </h4>
-            <div className="overflow-x-auto rounded-lg border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Thông số</TableHead>
-                    <TableHead>Đơn vị</TableHead>
-                    <TableHead className="text-right">Đầu vào</TableHead>
-                    <TableHead className="text-right">Sau xử lý</TableHead>
-                    <TableHead>Ghi chú / Quy chuẩn</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {wastewater.pollutants.map((item, index) => (
-                    <TableRow key={`${item.parameter}-${index}`}>
-                      <TableCell className="font-medium">
-                        {item.parameter}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {nonEmptyText(item.unit) ?? EMPTY_INFO_VALUE}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {formatInfoNumber(item.influent)}
-                      </TableCell>
-                      <TableCell className="text-right font-semibold tabular-nums">
-                        {formatInfoNumber(item.effluent)}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {nonEmptyText(item.standard) ?? EMPTY_INFO_VALUE}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </div>
-        ) : null}
+        <DeclaredParametersStrip
+          label="Thông số nước thải đang theo dõi"
+          parameters={wastewater.pollutants.map((item) => item.parameter)}
+        />
       </div>
     </InfoSectionCard>
   );
@@ -377,7 +385,7 @@ function EmissionsSectionCard({
     return (
       <InfoSectionCard
         title="3. Nguồn thải khí thải công nghiệp & khí nhà kính (GHG)"
-        description="Nguồn phát sinh khí thải, hệ thống xử lý, thông số ô nhiễm và kiểm kê khí nhà kính."
+        description="Nguồn phát sinh khí thải, hệ thống xử lý và kiểm kê khí nhà kính."
         icon={<Wind aria-hidden="true" className="size-4 text-emerald-600" />}
       >
         <SectionNotDeclared label="khí thải công nghiệp (Bước 6)" />
@@ -506,55 +514,14 @@ function EmissionsSectionCard({
             ) : null}
           </dl>
 
-          {emissions.pollutants.length > 0 ? (
-            <div className="space-y-2">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Thông số ô nhiễm khí thải đã khai báo
-              </h4>
-              <div className="overflow-x-auto rounded-lg border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Chỉ tiêu ô nhiễm</TableHead>
-                      <TableHead className="text-right">
-                        Nồng độ thực tế (mg/Nm³)
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {emissions.pollutants.map((item, index) => (
-                      <TableRow key={`${item.parameter}-${index}`}>
-                        <TableCell className="font-medium">
-                          {item.parameter}
-                        </TableCell>
-                        <TableCell className="text-right font-semibold tabular-nums">
-                          {formatInfoNumber(item.concentration)}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </div>
-          ) : null}
+          <DeclaredParametersStrip
+            label="Chỉ tiêu khí thải đang theo dõi"
+            parameters={emissions.pollutants.map((item) => item.parameter)}
+          />
         </div>
       )}
     </InfoSectionCard>
   );
-}
-
-function sumSolidWasteTons(
-  solidWaste: SolidWasteSection | null,
-): number | null {
-  if (!solidWaste) return null;
-  const values = [
-    solidWaste.ordinaryWaste,
-    solidWaste.hazardousWaste,
-    solidWaste.byproductWaste,
-  ].filter((value): value is number => typeof value === 'number');
-
-  if (values.length === 0) return null;
-  return values.reduce((total, value) => total + value, 0);
 }
 
 export function BusinessEmissionSourcesTab({
@@ -574,54 +541,8 @@ export function BusinessEmissionSourcesTab({
     );
   }
 
-  const totalSolidWasteTons = sumSolidWasteTons(solidWaste);
-  const airSummaryValue = !emissions
-    ? EMPTY_INFO_VALUE
-    : emissions.hasEmission === 'no'
-      ? 'Không phát sinh'
-      : formatInfoNumber(emissions.totalFlow);
-  const airSummaryUnit =
-    emissions && emissions.hasEmission === 'yes' ? 'Nm³/giờ' : undefined;
-
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 md:grid-cols-3">
-        <MetricTile
-          hint={
-            wastewater?.dischargeMode
-              ? DISCHARGE_MODE_LABELS[wastewater.dischargeMode]
-              : 'Bước 3 · Nước thải'
-          }
-          label="Nước thải phát sinh"
-          tone={wastewater ? 'highlight' : 'default'}
-          unit={wastewater ? 'm³/ngày' : undefined}
-          value={formatInfoNumber(wastewater?.wastewaterFlow)}
-        />
-        <MetricTile
-          hint={
-            solidWaste
-              ? `Thông thường: ${formatInfoNumber(solidWaste.ordinaryWaste)} · CTNH: ${formatInfoNumber(solidWaste.hazardousWaste)} tấn`
-              : 'Bước 4 · Chất thải rắn'
-          }
-          label="Tổng chất thải rắn phát sinh"
-          tone={totalSolidWasteTons !== null ? 'highlight' : 'default'}
-          unit={totalSolidWasteTons !== null ? 'tấn/tháng' : undefined}
-          value={formatInfoNumber(totalSolidWasteTons)}
-        />
-        <MetricTile
-          hint={
-            emissions?.hasEmission === 'yes' &&
-            emissions.emissionSources.length > 0
-              ? `${emissions.emissionSources.length} nguồn phát sinh khí thải`
-              : 'Bước 6 · Khí thải'
-          }
-          label="Khí thải công nghiệp"
-          tone={emissions?.hasEmission === 'yes' ? 'highlight' : 'default'}
-          unit={airSummaryUnit}
-          value={airSummaryValue}
-        />
-      </div>
-
       <WastewaterSectionCard wastewater={wastewater} />
       <SolidWasteSectionCard solidWaste={solidWaste} />
       <EmissionsSectionCard emissions={emissions} />

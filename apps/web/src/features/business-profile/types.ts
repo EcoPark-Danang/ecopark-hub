@@ -2,8 +2,6 @@ import type {
   EmissionsSection,
   EnvironmentEcoIndustrialSection,
   GeneralProductionSection,
-  ReportHistoryCounts,
-  ReportHistoryListItem,
   ReportStatus,
   SolidWasteSection,
   WastewaterReuseSection,
@@ -33,6 +31,7 @@ export type BusinessInformationSourceReport = {
   status: ReportStatus;
   submittedAt: string | null;
   submissionNumber: number;
+  createdByName: string | null;
 };
 
 export type BusinessInformationReporter = {
@@ -44,8 +43,6 @@ export type BusinessInformationReporter = {
 export type BusinessInformationData = {
   business: BusinessPortal;
   account: BusinessInformationAccount;
-  reportCounts: ReportHistoryCounts;
-  recentReports: ReportHistoryListItem[];
   sourceReport: BusinessInformationSourceReport | null;
   generalProduction: GeneralProductionSection | null;
   environmentCompliance: EnvironmentEcoIndustrialSection | null;

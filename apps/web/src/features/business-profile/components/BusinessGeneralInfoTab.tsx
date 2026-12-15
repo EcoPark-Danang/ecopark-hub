@@ -1,19 +1,14 @@
-import type { Route } from 'next';
-import Link from 'next/link';
-
 import {
   Building2,
   CalendarClock,
   CheckCircle2,
   Mail,
   MapPin,
-  Pencil,
   Phone,
   ShieldCheck,
 } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 
 import type { BusinessInformationData } from '../types';
@@ -29,7 +24,6 @@ import {
   CompliancePill,
   InfoField,
   InfoSectionCard,
-  MetricTile,
 } from './BusinessInformationPrimitives';
 
 function formatMonitoringFrequency(
@@ -52,7 +46,7 @@ export function BusinessGeneralInfoTab({
 }: {
   data: BusinessInformationData;
 }) {
-  const { business, reportCounts, environmentCompliance } = data;
+  const { business, environmentCompliance } = data;
 
   return (
     <div className="space-y-6">
@@ -62,14 +56,6 @@ export function BusinessGeneralInfoTab({
           description="Thông tin đăng ký doanh nghiệp thuộc quản lý của Ban Quản lý KCN."
           icon={
             <Building2 aria-hidden="true" className="size-4 text-primary" />
-          }
-          action={
-            <Button asChild size="sm" variant="outline">
-              <Link href={'/doanh-nghiep/xac-nhan-thong-tin' as Route}>
-                <Pencil aria-hidden="true" className="size-3.5" />
-                Cập nhật
-              </Link>
-            </Button>
           }
         >
           <dl className="grid gap-4 sm:grid-cols-2">
@@ -156,79 +142,42 @@ export function BusinessGeneralInfoTab({
 
       <InfoSectionCard
         title="Thiết lập báo cáo & tình trạng hồ sơ"
-        description="Chu kỳ báo cáo định kỳ và thống kê tình hình nộp báo cáo của doanh nghiệp."
+        description="Chu kỳ báo cáo định kỳ và trạng thái xác nhận thông tin cơ bản."
         icon={
           <CalendarClock aria-hidden="true" className="size-4 text-primary" />
         }
       >
-        <div className="space-y-5">
-          <dl className="grid gap-4 sm:grid-cols-3">
-            <InfoField
-              label="Chu kỳ báo cáo định kỳ"
-              value={business.reportCycleType?.name ?? 'Chưa thiết lập'}
-              hint={
-                business.reportCycleLockedYear
-                  ? `Đã cố định trong năm ${business.reportCycleLockedYear}`
-                  : 'Có thể điều chỉnh tại trang Xác nhận thông tin'
-              }
-            />
-            <InfoField
-              label="Tình trạng xác nhận hồ sơ"
-              value={
-                business.onboardedAt ? (
-                  <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
-                    <CheckCircle2 aria-hidden="true" className="size-4" />
-                    Đã xác nhận
-                  </span>
-                ) : (
-                  <span className="text-amber-700 dark:text-amber-300">
-                    Chưa xác nhận
-                  </span>
-                )
-              }
-              hint={
-                business.onboardedAt
-                  ? `Ngày xác nhận: ${formatInfoDate(business.onboardedAt)}`
-                  : 'Vui lòng hoàn tất xác nhận hồ sơ doanh nghiệp'
-              }
-            />
-            <InfoField
-              label="Báo cáo tham chiếu hiện tại"
-              value={data.sourceReport?.periodName ?? 'Chưa có báo cáo'}
-              hint={
-                data.sourceReport?.submittedAt
-                  ? `Nộp ngày ${formatInfoDate(data.sourceReport.submittedAt)}`
-                  : undefined
-              }
-            />
-          </dl>
-
-          <Separator />
-
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <MetricTile
-              label="Tổng số báo cáo"
-              value={String(reportCounts.all)}
-              unit="kỳ"
-            />
-            <MetricTile
-              label="Báo cáo đạt yêu cầu"
-              tone={reportCounts.approved > 0 ? 'highlight' : 'default'}
-              value={String(reportCounts.approved)}
-              unit="kỳ"
-            />
-            <MetricTile
-              label="Đang thẩm định"
-              value={String(reportCounts.under_review)}
-              unit="kỳ"
-            />
-            <MetricTile
-              label="Bản nháp / Cần bổ sung"
-              value={String(reportCounts.draft + reportCounts.rejected)}
-              unit="kỳ"
-            />
-          </div>
-        </div>
+        <dl className="grid gap-4 sm:grid-cols-2">
+          <InfoField
+            label="Chu kỳ báo cáo định kỳ"
+            value={business.reportCycleType?.name ?? 'Chưa thiết lập'}
+            hint={
+              business.reportCycleLockedYear
+                ? `Đã cố định trong năm ${business.reportCycleLockedYear}`
+                : 'Có thể điều chỉnh tại trang Xác nhận thông tin'
+            }
+          />
+          <InfoField
+            label="Tình trạng xác nhận hồ sơ"
+            value={
+              business.onboardedAt ? (
+                <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300">
+                  <CheckCircle2 aria-hidden="true" className="size-4" />
+                  Đã xác nhận
+                </span>
+              ) : (
+                <span className="text-amber-700 dark:text-amber-300">
+                  Chưa xác nhận
+                </span>
+              )
+            }
+            hint={
+              business.onboardedAt
+                ? `Ngày xác nhận: ${formatInfoDate(business.onboardedAt)}`
+                : 'Vui lòng hoàn tất xác nhận hồ sơ doanh nghiệp'
+            }
+          />
+        </dl>
       </InfoSectionCard>
 
       {environmentCompliance ? (
