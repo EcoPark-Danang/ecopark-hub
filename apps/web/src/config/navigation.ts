@@ -269,6 +269,12 @@ export function getPageTitle(pathname: string): string {
   if (pathname === '/quan-tri/ho-so') return 'Hồ sơ';
   if (pathname === '/doanh-nghiep') return 'Tổng quan';
   if (pathname === '/doanh-nghiep/ho-so') return 'Hồ sơ';
+  if (pathname === '/doanh-nghiep/thong-tin/chinh-sua') {
+    return 'Chỉnh sửa thông tin doanh nghiệp';
+  }
+  if (pathname === '/doanh-nghiep/xac-nhan-thong-tin') {
+    return 'Xác nhận thông tin doanh nghiệp';
+  }
 
   return findNavigationItem(pathname)?.label ?? 'Ecopark Hub';
 }
@@ -295,6 +301,13 @@ export function getBreadcrumbs(pathname: string): BreadcrumbItem[] {
     return [
       { label: 'Doanh nghiệp', href: '/doanh-nghiep' },
       { label: 'Hồ sơ cá nhân' },
+    ];
+  }
+  if (cleanPath === '/doanh-nghiep/thong-tin/chinh-sua') {
+    return [
+      { label: 'Doanh nghiệp 360', href: '/doanh-nghiep' },
+      { label: 'Thông tin doanh nghiệp', href: '/doanh-nghiep/thong-tin' },
+      { label: 'Chỉnh sửa thông tin' },
     ];
   }
   if (cleanPath === '/quan-tri/doanh-nghiep') {

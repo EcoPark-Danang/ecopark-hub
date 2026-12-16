@@ -104,6 +104,12 @@ describe('navigation filtering', () => {
     expect(getPageTitle('/doanh-nghiep/thong-tin')).toBe(
       'Thông tin doanh nghiệp',
     );
+    expect(getPageTitle('/doanh-nghiep/thong-tin/chinh-sua')).toBe(
+      'Chỉnh sửa thông tin doanh nghiệp',
+    );
+    expect(getPageTitle('/doanh-nghiep/xac-nhan-thong-tin')).toBe(
+      'Xác nhận thông tin doanh nghiệp',
+    );
     expect(getPageTitle('/doanh-nghiep/bao-cao/nop-bao-cao')).toBe(
       'Nộp báo cáo',
     );
@@ -130,6 +136,11 @@ describe('navigation filtering', () => {
     expect(getBreadcrumbs('/doanh-nghiep/quan-trac')).toEqual([
       { label: 'Doanh nghiệp 360', href: '/doanh-nghiep' },
       { label: 'Kết quả quan trắc' },
+    ]);
+    expect(getBreadcrumbs('/doanh-nghiep/thong-tin/chinh-sua')).toEqual([
+      { label: 'Doanh nghiệp 360', href: '/doanh-nghiep' },
+      { label: 'Thông tin doanh nghiệp', href: '/doanh-nghiep/thong-tin' },
+      { label: 'Chỉnh sửa thông tin' },
     ]);
     expect(getBreadcrumbs('/doanh-nghiep/ho-so')).toEqual([
       { label: 'Doanh nghiệp', href: '/doanh-nghiep' },

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/lib/api/errors';
@@ -9,9 +10,18 @@ import { BusinessOnboardingForm } from './BusinessOnboardingForm';
 
 const replace = vi.fn();
 const refresh = vi.fn();
+let currentPathname = '/doanh-nghiep/xac-nhan-thong-tin';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace, refresh }),
+  usePathname: () => currentPathname,
+}));
+
+vi.mock('sonner', () => ({
+  toast: {
+    success: vi.fn(),
+    error: vi.fn(),
+  },
 }));
 
 vi.mock('../api/business-profile.api', () => ({
@@ -49,9 +59,11 @@ function renderForm(overrides: Partial<typeof business> = {}) {
 
 describe('BusinessOnboardingForm', () => {
   beforeEach(() => {
+    currentPathname = '/doanh-nghiep/xac-nhan-thong-tin';
     confirmMock.mockReset();
     replace.mockReset();
     refresh.mockReset();
+    vi.mocked(toast.success).mockReset();
   });
 
   it('prefills business data and keeps tax code and zone read-only', () => {
@@ -68,6 +80,7 @@ describe('BusinessOnboardingForm', () => {
     expect(screen.getByLabelText('Khu công nghiệp')).toHaveAttribute(
       'readonly',
     );
+    expect(screen.queryByRole('link', { name: 'Hủy' })).not.toBeInTheDocument();
   });
 
   it('confirms editable information and opens the business portal', async () => {
@@ -89,6 +102,41 @@ describe('BusinessOnboardingForm', () => {
       ),
     );
     expect(replace).toHaveBeenCalledWith('/doanh-nghiep');
+    expect(refresh).toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('renders edit labels and redirects back to business info on edit path', async () => {
+    currentPathname = '/doanh-nghiep/thong-tin/chinh-sua';
+    confirmMock.mockResolvedValue({ ...business, onboardedAt: new Date() });
+    renderForm();
+
+    expect(screen.getByRole('link', { name: 'Hủy' })).toHaveAttribute(
+      'href',
+      '/doanh-nghiep/thong-tin',
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Xác nhận thông tin' }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Tên doanh nghiệp'), {
+      target: { value: 'Công ty Manual Đã cập nhật' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
+
+    await waitFor(() =>
+      expect(confirmMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Công ty Manual Đã cập nhật',
+          email: business.email,
+          reportCycleTypeId: 1,
+        }),
+      ),
+    );
+    expect(toast.success).toHaveBeenCalledWith(
+      'Đã cập nhật thông tin doanh nghiệp.',
+    );
+    expect(replace).toHaveBeenCalledWith('/doanh-nghiep/thong-tin');
     expect(refresh).toHaveBeenCalled();
   });
 

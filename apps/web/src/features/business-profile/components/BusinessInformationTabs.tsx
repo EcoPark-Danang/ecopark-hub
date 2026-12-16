@@ -81,7 +81,7 @@ export function BusinessInformationTabs({
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild size="sm" variant="outline">
-              <Link href={'/doanh-nghiep/xac-nhan-thong-tin' as Route}>
+              <Link href={'/doanh-nghiep/thong-tin/chinh-sua' as Route}>
                 <Pencil aria-hidden="true" className="size-4" />
                 Cập nhật thông tin
               </Link>
