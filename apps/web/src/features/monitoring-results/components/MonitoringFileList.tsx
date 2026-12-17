@@ -5,8 +5,8 @@ import { cn } from 'cn';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 
-import { FILE_FORMAT_LABELS, describeFileListMeta } from '../formatting';
 import type { MonitoringResultFile } from '../types';
+import { FILE_FORMAT_LABELS, describeFileListMeta } from '../utils';
 
 type MonitoringFileListProps = {
   files: readonly MonitoringResultFile[];

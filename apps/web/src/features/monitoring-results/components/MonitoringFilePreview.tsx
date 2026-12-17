@@ -4,8 +4,8 @@ import Image from 'next/image';
 
 import { Button } from '@/components/ui/button';
 
-import { describeFilePreviewMeta } from '../formatting';
 import type { MonitoringResultFile } from '../types';
+import { describeFilePreviewMeta } from '../utils';
 
 type MonitoringFilePreviewProps = {
   file: MonitoringResultFile;

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
+import { SAMPLE_MONITORING_FILES } from './sample-data';
 import {
   describeFileListMeta,
   describeFilePreviewMeta,
   filterFilesByName,
   formatFileSize,
-} from './formatting';
-import { SAMPLE_MONITORING_FILES } from './sample-data';
+} from './utils';
 
 describe('formatFileSize', () => {
   it('uses Vietnamese decimals for megabytes and whole kilobytes below', () => {

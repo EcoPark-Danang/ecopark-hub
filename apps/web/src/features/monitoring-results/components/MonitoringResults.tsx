@@ -7,9 +7,9 @@ import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 
-import { filterFilesByName } from '../formatting';
 import { SAMPLE_MONITORING_FILES } from '../sample-data';
 import type { MonitoringResultFile } from '../types';
+import { filterFilesByName } from '../utils';
 import { MonitoringFileList } from './MonitoringFileList';
 import { MonitoringFilePreview } from './MonitoringFilePreview';
 
