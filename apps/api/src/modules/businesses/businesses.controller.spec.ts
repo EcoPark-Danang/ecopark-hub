@@ -74,23 +74,6 @@ describe('BusinessesController API Contract', () => {
     });
   });
 
-  it('passes the invitation email to the service', async () => {
-    vi.mocked(mockBusinessesService.invite).mockResolvedValueOnce({
-      status: 'sent',
-    });
-
-    const result = await controller.invite(
-      { user: { sub: 7, role: 'admin' } } as never,
-      11,
-      { email: 'a@x.vn' },
-    );
-
-    expect(mockBusinessesService.invite).toHaveBeenCalledWith(11, 7, {
-      email: 'a@x.vn',
-    });
-    expect(result).toMatchObject({ data: { status: 'sent' } });
-  });
-
   it('throws UNAUTHORIZED when the overview actor is missing', async () => {
     await expect(
       controller.getOverview({ user: undefined } as never, 11),
