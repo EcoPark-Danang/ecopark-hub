@@ -24,19 +24,6 @@ const cycleTypes = [
   { code: 'supplementary', name: 'Bổ sung', monthCount: null },
 ] as const;
 
-const zones = [
-  {
-    code: 'HK',
-    name: 'Khu công nghiệp Hòa Khánh',
-    address: 'Quận Liên Chiểu, Đà Nẵng',
-  },
-  {
-    code: 'LC',
-    name: 'Khu công nghiệp Liên Chiểu',
-    address: 'Quận Liên Chiểu, Đà Nẵng',
-  },
-] as const;
-
 const optionGroups: ReadonlyArray<{
   group: string;
   values: ReadonlyArray<string>;
@@ -85,23 +72,6 @@ async function seedReferenceData(): Promise<void> {
         code: cycleType.code,
         name: cycleType.name,
         monthCount: cycleType.monthCount,
-      },
-    });
-  }
-
-  for (const zone of zones) {
-    await prisma.industrialZone.upsert({
-      where: { code: zone.code },
-      update: {
-        name: zone.name,
-        address: zone.address,
-        isActive: true,
-        deletedAt: null,
-      },
-      create: {
-        code: zone.code,
-        name: zone.name,
-        address: zone.address,
       },
     });
   }
