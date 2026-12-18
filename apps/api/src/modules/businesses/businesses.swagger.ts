@@ -114,6 +114,17 @@ export class UpdateBusinessRequestDto {
   reportCycleTypeId?: number | null;
 }
 
+export class SendInvitationRequestDto {
+  @ApiPropertyOptional({
+    example: 'contact@example.com',
+    format: 'email',
+    maxLength: BUSINESS_FIELD_LIMITS.emailMaxLength,
+    description:
+      'Saved on the business and its not-yet-activated account before the invitation is sent. Omit to use the current email.',
+  })
+  email?: string;
+}
+
 export class BusinessDetailZoneResponseDto {
   @ApiProperty({ example: 1, minimum: 1 })
   id!: number;

@@ -109,6 +109,14 @@ a fresh activation link. Existing sessions are not restored.
 `zoneId` are immutable in this flow. `data_entry` may edit only businesses that
 have not been invited; `admin` may edit any non-deleted business.
 
+`POST /businesses/:id/invitation` accepts an optional `{ "email": "..." }`
+(trimmed, lowercased). The email is saved on the business and on its account,
+which is created if missing, before the activation mail is sent; omit it to use
+the current business email. Several businesses may share one email, because
+business accounts sign in by tax code. Without any email the request returns
+`VALIDATION_ERROR`/400 on `email`; an email for an already activated account
+returns `CONFLICT`/409.
+
 `DELETE /businesses/:id` is a soft delete. It is allowed only for an uninvited
 business with no linked reports; linked accounts or reports return a conflict.
 

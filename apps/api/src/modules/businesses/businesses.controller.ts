@@ -40,11 +40,13 @@ import {
   BUSINESS_INVITATION_FILTERS,
   BUSINESS_QUERY_LIMITS,
 } from './businesses.constants.js';
+import { BUSINESS_MESSAGES } from './businesses.messages.js';
 import { BusinessesService } from './businesses.service.js';
 import {
   BusinessDetailResponseDto,
   BusinessOverviewResponseDto,
   CreateBusinessRequestDto,
+  SendInvitationRequestDto,
   UpdateBusinessRequestDto,
 } from './businesses.swagger.js';
 import {
@@ -55,6 +57,10 @@ import {
   type CreateBusinessDto,
   createBusinessSchema,
 } from './dto/create-business.dto.js';
+import {
+  type SendInvitationDto,
+  sendInvitationSchema,
+} from './dto/send-invitation.dto.js';
 import {
   type UpdateBusinessDto,
   updateBusinessSchema,
@@ -162,12 +168,23 @@ export class BusinessesController {
 
   @Post(':id/invitation')
   @Roles('admin')
+  @ApiBody({ type: SendInvitationRequestDto, required: false })
+  @ApiErrorResponse({
+    status: 409,
+    code: ErrorCode.CONFLICT,
+    description: BUSINESS_MESSAGES.invitationEmailLocked,
+  })
   async invite(
     @Req() request: AuthenticatedRequest,
     @Param('id', ParseIntPipe) businessId: number,
+    @Body({ schema: sendInvitationSchema }) input: SendInvitationDto,
   ) {
     return envelope(
-      await this.businesses.invite(businessId, this.requireActor(request).id),
+      await this.businesses.invite(
+        businessId,
+        this.requireActor(request).id,
+        input,
+      ),
     );
   }
 

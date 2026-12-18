@@ -68,7 +68,8 @@ export type BusinessInvitationOutcome =
       expiresAt: Date;
     }
   | { status: 'not_found' }
-  | { status: 'missing_email' };
+  | { status: 'missing_email' }
+  | { status: 'email_locked' };
 
 const businessMutationSelect = {
   id: true,
@@ -375,6 +376,8 @@ export class BusinessesRepository {
     tokenHash: string;
     expiresAt: Date;
     event: AuditEventInput;
+    /** Saved on the business and its not-yet-activated account first. */
+    email?: string;
   }): Promise<BusinessInvitationOutcome> {
     return this.prisma.$transaction(async (transaction) => {
       const business = await transaction.business.findFirst({
@@ -383,19 +386,37 @@ export class BusinessesRepository {
       });
 
       if (!business) return { status: 'not_found' };
-      if (!business.email) return { status: 'missing_email' };
+      // An activated account manages its own email through onboarding.
+      if (input.email && business.user && business.user.status !== 'invited') {
+        return { status: 'email_locked' };
+      }
+      const email = input.email ?? business.email;
+      if (!email) return { status: 'missing_email' };
 
-      const user =
-        business.user ??
-        (await transaction.user.create({
-          data: {
-            email: business.email,
-            fullName: business.name,
-            role: 'business',
-            status: 'invited',
-            businessId: business.id,
-          },
-        }));
+      const emailChanged =
+        email.toLowerCase() !== business.email?.toLowerCase();
+      if (emailChanged) {
+        await transaction.business.update({
+          where: { id: business.id },
+          data: { email, updatedById: input.actorId },
+        });
+      }
+      const user = business.user
+        ? !emailChanged
+          ? business.user
+          : await transaction.user.update({
+              where: { id: business.user.id },
+              data: { email },
+            })
+        : await transaction.user.create({
+            data: {
+              email,
+              fullName: business.name,
+              role: 'business',
+              status: 'invited',
+              businessId: business.id,
+            },
+          });
 
       await this.accountTokens.issueInTransaction(
         transaction,
@@ -408,14 +429,14 @@ export class BusinessesRepository {
       await this.audit.recordInTransaction(transaction, {
         ...input.event,
         entityId: business.id,
-        metadata: { userId: user.id },
+        metadata: { userId: user.id, emailChanged },
       });
 
       return {
         status: 'sent',
         businessId: business.id,
         businessName: business.name,
-        businessEmail: business.email,
+        businessEmail: email,
         userId: user.id,
         userEmail: user.email,
         rawToken: input.rawToken,
