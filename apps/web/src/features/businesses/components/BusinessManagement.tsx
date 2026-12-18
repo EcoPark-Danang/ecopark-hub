@@ -125,9 +125,9 @@ export function BusinessManagement({
   };
 
   // Confirm single invitation
-  const handleConfirmSendInvitation = (business: Business) => {
+  const handleConfirmSendInvitation = (business: Business, email?: string) => {
     sendInvitationMutation.mutate(
-      { business },
+      { business, ...(email === undefined ? {} : { email }) },
       {
         onSuccess: () => {
           setBusinessToInvite(null);
@@ -289,13 +289,18 @@ export function BusinessManagement({
       ) : null}
 
       <SendInvitationDialog
+        key={businessToInvite?.id ?? 'send-invitation-dialog'}
         business={businessToInvite}
         open={Boolean(businessToInvite)}
         onOpenChangeAction={(open) => {
-          if (!open) setBusinessToInvite(null);
+          if (!open) {
+            sendInvitationMutation.reset();
+            setBusinessToInvite(null);
+          }
         }}
         onConfirmAction={handleConfirmSendInvitation}
         isPending={sendInvitationMutation.isPending}
+        submitError={sendInvitationMutation.error}
       />
 
       <BulkInvitationDialog

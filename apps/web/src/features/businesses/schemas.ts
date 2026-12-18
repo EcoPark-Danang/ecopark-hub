@@ -171,6 +171,12 @@ export const createBusinessResponseSchema = z.object({
   createdAt: z.string(),
 });
 
+export const sendInvitationRequestSchema = z.strictObject({
+  email: z.email(BUSINESS_MESSAGES.validation.emailInvalid).optional(),
+});
+
+export type SendInvitationRequest = z.infer<typeof sendInvitationRequestSchema>;
+
 export const sendInvitationResponseSchema = z.object({
   status: z.literal('sent'),
   businessId: z.number().int().positive().optional(),

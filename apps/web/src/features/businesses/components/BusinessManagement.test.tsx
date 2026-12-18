@@ -4,7 +4,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/lib/api/errors';
 
-import { fetchBusinesses, updateBusiness } from '../api/businesses.api';
+import {
+  fetchBusinesses,
+  sendBusinessInvitation,
+  updateBusiness,
+} from '../api/businesses.api';
 import type { Business } from '../types';
 import { BusinessManagement } from './BusinessManagement';
 
@@ -113,5 +117,66 @@ describe('BusinessManagement cycle lock error', () => {
 
     await openEdit('Công ty Beta');
     expect(screen.queryByText(/đã cố định/)).not.toBeInTheDocument();
+  });
+});
+
+describe('BusinessManagement invitation error', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    fetchBusinessesMock.mockResolvedValue({
+      items: [
+        { ...makeBusiness(1, 'Công ty Alpha'), email: null },
+        { ...makeBusiness(2, 'Công ty Beta'), email: null },
+      ],
+      total: 2,
+      stats: { total: 2, uninvited: 2, pending: 0, activated: 0, disabled: 0 },
+    } as Awaited<ReturnType<typeof fetchBusinesses>>);
+    vi.mocked(sendBusinessInvitation).mockRejectedValue(
+      new ApiError({
+        status: 400,
+        code: 'VALIDATION_ERROR',
+        message: 'invalid',
+        details: { issues: [{ path: 'email', message: 'Email bị từ chối.' }] },
+      }),
+    );
+  });
+
+  it('does not carry an invitation error into the next business', async () => {
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({
+            defaultOptions: {
+              queries: { retry: false },
+              mutations: { retry: false },
+            },
+          })
+        }
+      >
+        <BusinessManagement role="admin" />
+      </QueryClientProvider>,
+    );
+
+    const [firstInvite, secondInvite] = await screen.findAllByRole('button', {
+      name: /Gửi thư mời/,
+    });
+    fireEvent.click(firstInvite!);
+    fireEvent.change(screen.getByLabelText('Email nhận thư kích hoạt'), {
+      target: { value: 'a@x.vn' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận gửi email/ }));
+    expect(await screen.findByText('Email bị từ chối.')).toBeInTheDocument();
+    expect(sendBusinessInvitation).toHaveBeenCalledWith(1, 'a@x.vn');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hủy bỏ' }));
+    await waitFor(() =>
+      expect(screen.queryByLabelText('Email nhận thư kích hoạt')).toBeNull(),
+    );
+
+    fireEvent.click(secondInvite!);
+    expect(
+      await screen.findByLabelText('Email nhận thư kích hoạt'),
+    ).toHaveValue('');
+    expect(screen.queryByText('Email bị từ chối.')).toBeNull();
   });
 });

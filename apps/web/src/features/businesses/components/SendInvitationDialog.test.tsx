@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { INVITATION_EXPIRY_HOURS } from '@/config/invitation';
+import { ApiError } from '@/lib/api/errors';
 
 import type { Business } from '../types';
 import { SendInvitationDialog } from './SendInvitationDialog';
@@ -70,20 +71,15 @@ describe('SendInvitationDialog', () => {
     expect(onConfirm).toHaveBeenCalledWith(mockBusiness);
   });
 
-  it('disables send button if business has no email', () => {
+  it('shows an email field when the business has no email', () => {
     const onConfirm = vi.fn();
-    const onOpenChange = vi.fn();
-
-    const noEmailBusiness: Business = {
-      ...mockBusiness,
-      email: null,
-    };
+    const business: Business = { ...mockBusiness, email: null };
 
     render(
       <SendInvitationDialog
-        business={noEmailBusiness}
+        business={business}
         open={true}
-        onOpenChangeAction={onOpenChange}
+        onOpenChangeAction={vi.fn()}
         onConfirmAction={onConfirm}
       />,
     );
@@ -92,8 +88,107 @@ describe('SendInvitationDialog', () => {
       name: /Xác nhận gửi email/i,
     });
     expect(confirmButton).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText('Email nhận thư kích hoạt'), {
+      target: { value: ' Info@X.vn ' },
+    });
+    expect(confirmButton).toBeEnabled();
+    fireEvent.click(confirmButton);
+
+    expect(onConfirm).toHaveBeenCalledWith(business, 'info@x.vn');
+  });
+
+  it('keeps the send button disabled for an invalid email', () => {
+    render(
+      <SendInvitationDialog
+        business={{ ...mockBusiness, email: null }}
+        open={true}
+        onOpenChangeAction={vi.fn()}
+        onConfirmAction={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('Email nhận thư kích hoạt'), {
+      target: { value: 'nope' },
+    });
+
     expect(
-      screen.getByText(/Doanh nghiệp này chưa có email/i),
-    ).toBeInTheDocument();
+      screen.getByRole('button', { name: /Xác nhận gửi email/i }),
+    ).toBeDisabled();
+    expect(screen.getByText('Email không đúng định dạng.')).toBeInTheDocument();
+  });
+
+  it('prefills the email on resend and sends a changed email', () => {
+    const onConfirm = vi.fn();
+    const business: Business = { ...mockBusiness, invitationStatus: 'invited' };
+
+    render(
+      <SendInvitationDialog
+        business={business}
+        open={true}
+        onOpenChangeAction={vi.fn()}
+        onConfirmAction={onConfirm}
+      />,
+    );
+
+    const input = screen.getByLabelText('Email nhận thư kích hoạt');
+    expect(input).toHaveValue('info@tanapackaging.com');
+    fireEvent.change(input, { target: { value: 'moi@tanapackaging.com' } });
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận gửi lại/i }));
+
+    expect(onConfirm).toHaveBeenCalledWith(business, 'moi@tanapackaging.com');
+  });
+
+  it('does not pass the email when it is unchanged', () => {
+    const onConfirm = vi.fn();
+    const business: Business = { ...mockBusiness, invitationStatus: 'invited' };
+
+    render(
+      <SendInvitationDialog
+        business={business}
+        open={true}
+        onOpenChangeAction={vi.fn()}
+        onConfirmAction={onConfirm}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận gửi lại/i }));
+
+    expect(onConfirm).toHaveBeenCalledWith(business);
+  });
+
+  it('does not show an email field for an uninvited business with email', () => {
+    render(
+      <SendInvitationDialog
+        business={mockBusiness}
+        open={true}
+        onOpenChangeAction={vi.fn()}
+        onConfirmAction={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByLabelText('Email nhận thư kích hoạt')).toBeNull();
+  });
+
+  it('shows a server issue on the email field', () => {
+    render(
+      <SendInvitationDialog
+        business={{ ...mockBusiness, email: null }}
+        open={true}
+        onOpenChangeAction={vi.fn()}
+        onConfirmAction={vi.fn()}
+        submitError={
+          new ApiError({
+            status: 400,
+            code: 'VALIDATION_ERROR',
+            message: 'invalid',
+            details: {
+              issues: [{ path: 'email', message: 'Email bị từ chối.' }],
+            },
+          })
+        }
+      />,
+    );
+
+    expect(screen.getByText('Email bị từ chối.')).toBeInTheDocument();
   });
 });

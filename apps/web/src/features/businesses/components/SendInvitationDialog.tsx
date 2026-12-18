@@ -1,7 +1,8 @@
 'use client';
 
+import { useState } from 'react';
+
 import {
-  AlertTriangle,
   Building2,
   Clock,
   FileText,
@@ -21,8 +22,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { INVITATION_EXPIRY_HOURS } from '@/config/invitation';
+import { toUserError } from '@/lib/api/error-presentation';
 
+import { BUSINESS_MESSAGES } from '../messages';
+import { sendInvitationRequestSchema } from '../schemas';
 import type { Business } from '../types';
 import { BusinessStatusBadge } from './BusinessStatusBadge';
 
@@ -30,9 +36,13 @@ type SendInvitationDialogProps = {
   business: Business | null;
   open: boolean;
   onOpenChangeAction: (open: boolean) => void;
-  onConfirmAction: (business: Business) => void;
+  /** `email` is passed only when it differs from the business email. */
+  onConfirmAction: (business: Business, email?: string) => void;
   isPending?: boolean;
+  submitError?: unknown;
 };
+
+const EMAIL_INPUT_ID = 'invitation-email';
 
 export function SendInvitationDialog({
   business,
@@ -40,7 +50,10 @@ export function SendInvitationDialog({
   onOpenChangeAction,
   onConfirmAction,
   isPending = false,
+  submitError,
 }: SendInvitationDialogProps) {
+  const [emailInput, setEmailInput] = useState(business?.email ?? '');
+
   if (!business) {
     return null;
   }
@@ -48,6 +61,31 @@ export function SendInvitationDialog({
   const isResend =
     business.invitationStatus === 'invited' ||
     business.invitationStatus === 'expired';
+  // Resending to an account that has not activated may correct its email.
+  const showEmailField = !business.email || isResend;
+  const email = emailInput.trim().toLowerCase();
+  const emailValid = sendInvitationRequestSchema.safeParse({ email }).success;
+  const emailChanged = email !== (business.email ?? '').toLowerCase();
+  const serverEmailIssue = submitError
+    ? toUserError(submitError, 'form').fieldIssues.find(
+        (issue) => issue.path === 'email',
+      )?.message
+    : undefined;
+  const emailError =
+    serverEmailIssue ??
+    (email && !emailValid
+      ? BUSINESS_MESSAGES.validation.emailInvalid
+      : undefined);
+  const canSend =
+    !isPending && (showEmailField ? emailValid : Boolean(business.email));
+
+  const handleConfirm = () => {
+    if (showEmailField && emailChanged) {
+      onConfirmAction(business, email);
+      return;
+    }
+    onConfirmAction(business);
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChangeAction}>
@@ -111,13 +149,39 @@ export function SendInvitationDialog({
                   <p className="text-[11px] font-semibold text-primary uppercase tracking-wider">
                     Email người nhận kích hoạt
                   </p>
-                  <p className="mt-0.5 font-semibold text-foreground break-all text-sm">
-                    {business.email ?? (
-                      <span className="italic text-destructive">
-                        Chưa có email liên hệ
-                      </span>
-                    )}
-                  </p>
+                  {showEmailField ? (
+                    <div className="mt-1.5 space-y-1">
+                      <Label htmlFor={EMAIL_INPUT_ID} className="sr-only">
+                        Email nhận thư kích hoạt
+                      </Label>
+                      <Input
+                        id={EMAIL_INPUT_ID}
+                        type="email"
+                        inputMode="email"
+                        autoComplete="off"
+                        placeholder="email@doanhnghiep.vn"
+                        value={emailInput}
+                        onChange={(event) => setEmailInput(event.target.value)}
+                        aria-invalid={Boolean(emailError)}
+                        aria-describedby={
+                          emailError ? `${EMAIL_INPUT_ID}-error` : undefined
+                        }
+                        disabled={isPending}
+                      />
+                      {emailError ? (
+                        <p
+                          id={`${EMAIL_INPUT_ID}-error`}
+                          className="text-xs text-destructive"
+                        >
+                          {emailError}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <p className="mt-0.5 font-semibold text-foreground break-all text-sm">
+                      {business.email}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
@@ -162,16 +226,6 @@ export function SendInvitationDialog({
           </div>
         </div>
 
-        {!business.email ? (
-          <div className="flex items-center gap-2 rounded-lg bg-destructive/10 p-3 text-xs text-destructive">
-            <AlertTriangle className="size-4 shrink-0" />
-            <span>
-              Doanh nghiệp này chưa có email liên hệ để nhận liên kết kích hoạt.
-              Vui lòng cập nhật email trước.
-            </span>
-          </div>
-        ) : null}
-
         <DialogFooter className="gap-2 pt-2">
           <DialogClose asChild>
             <Button type="button" variant="outline" disabled={isPending}>
@@ -180,8 +234,8 @@ export function SendInvitationDialog({
           </DialogClose>
           <Button
             type="button"
-            disabled={!business.email || isPending}
-            onClick={() => onConfirmAction(business)}
+            disabled={!canSend}
+            onClick={handleConfirm}
             className="gap-2"
           >
             {isPending ? (

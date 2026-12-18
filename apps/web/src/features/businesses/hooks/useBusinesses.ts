@@ -92,13 +92,13 @@ export function useSendInvitation() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ business }: { business: Business }) =>
-      sendBusinessInvitation(business.id),
-    onSuccess: (_, { business }) => {
+    mutationFn: ({ business, email }: { business: Business; email?: string }) =>
+      sendBusinessInvitation(business.id, email),
+    onSuccess: (_, { business, email }) => {
       toast.success(BUSINESS_MESSAGES.toast.invitationSuccess, {
         description: BUSINESS_MESSAGES.describeInvitationSent(
           INVITATION_EXPIRY_HOURS,
-          business.email ?? business.name,
+          email ?? business.email ?? business.name,
         ),
       });
       void queryClient.invalidateQueries({ queryKey: BUSINESSES_QUERY_KEY });
