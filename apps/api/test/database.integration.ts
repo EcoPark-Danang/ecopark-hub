@@ -60,9 +60,8 @@ describe('API database readiness and seed', () => {
     const seedAdminEmail = (
       process.env.SEED_ADMIN_EMAIL ?? 'admin@ecopark.local'
     ).toLowerCase();
-    const [cycleTypes, zones, options, seedAdmins] = await Promise.all([
+    const [cycleTypes, options, seedAdmins] = await Promise.all([
       prisma.reportCycleType.count(),
-      prisma.industrialZone.count(),
       prisma.optionList.count(),
       prisma.user.count({
         where: {
@@ -84,9 +83,57 @@ describe('API database readiness and seed', () => {
         { code: 'supplementary', monthCount: null },
       ]),
     );
-    expect(zones).toBe(2);
     expect(options).toBeGreaterThan(0);
     expect(seedAdmins).toBe(1);
+  });
+
+  it('inserts the industrial zones without overwriting admin changes', async () => {
+    const prisma = app.get(PrismaService);
+    const codes = ['HK', 'HKMR', 'LC', 'HC', 'DN', 'DVTS', 'DNDN'];
+    const migrationSql = await readFile(
+      fileURLToPath(
+        new URL(
+          '../prisma/migrations/20261217090000_industrial_zone_rows/migration.sql',
+          import.meta.url,
+        ),
+      ),
+      'utf8',
+    );
+    const rollback = new Error('rollback');
+
+    expect(
+      await prisma.industrialZone.count({ where: { code: { in: codes } } }),
+    ).toBe(codes.length);
+
+    await expect(
+      prisma.$transaction(async (transaction) => {
+        // LC as the earlier seed script left it, HC as edited by an admin.
+        await transaction.industrialZone.update({
+          where: { code: 'LC' },
+          data: {
+            name: 'Khu công nghiệp Liên Chiểu',
+            address: 'Quận Liên Chiểu, Đà Nẵng',
+          },
+        });
+        await transaction.industrialZone.update({
+          where: { code: 'HC' },
+          data: { name: 'Tên do admin sửa', isActive: false },
+        });
+        await transaction.$executeRawUnsafe(migrationSql);
+
+        expect(
+          await transaction.industrialZone.findMany({
+            where: { code: { in: ['HC', 'LC'] } },
+            orderBy: { code: 'asc' },
+            select: { code: true, name: true, isActive: true },
+          }),
+        ).toEqual([
+          { code: 'HC', name: 'Tên do admin sửa', isActive: false },
+          { code: 'LC', name: 'KCN Liên Chiểu', isActive: true },
+        ]);
+        throw rollback;
+      }),
+    ).rejects.toBe(rollback);
   });
 
   it('inserts the bimonthly and supplementary cycle rows in an idempotent data migration', async () => {

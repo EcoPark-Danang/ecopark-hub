@@ -59,7 +59,8 @@ becoming a schema-management mechanism.
 The `bimonthly` and `supplementary` report cycle rows ship as a data migration
 (`20261127100000_report_cycle_types_bimonthly_supplementary_rows`), so an
 existing database only needs `prisma migrate deploy`; no manual seed is
-required for those cycle types.
+required for those cycle types. The industrial zones ship the same way
+(`20261217090000_industrial_zone_rows`).
 
 ## Health checks
 
