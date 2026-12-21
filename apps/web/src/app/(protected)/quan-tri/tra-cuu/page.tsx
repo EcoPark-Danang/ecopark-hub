@@ -1,15 +1,9 @@
 import type { Metadata } from 'next';
 
-import { ModulePlaceholder } from '@/features/navigation';
+import { BusinessSearch } from '@/features/business-search';
 
-export const metadata: Metadata = { title: 'Tra cứu tổng hợp' };
+export const metadata: Metadata = { title: 'Tìm kiếm doanh nghiệp' };
 
 export default function SearchPage() {
-  return (
-    <ModulePlaceholder
-      description="Tra cứu tập trung thông tin doanh nghiệp, chất thải và hồ sơ môi trường."
-      sectionLabel="Tổng quan"
-      title="Tra cứu tổng hợp"
-    />
-  );
+  return <BusinessSearch />;
 }
