@@ -14,7 +14,8 @@ Cơ sở dữ liệu của dự án **Ecopark Hub** sử dụng **PostgreSQL 16+
 - **Vị trí Schema**: `apps/api/prisma/schema.prisma`
 - **Cấu hình Prisma**: `apps/api/prisma.config.ts` (schema, datasource URL, migrations, seed)
 - **Migrations**: `apps/api/prisma/migrations/`
-- **Seed Script**: `apps/api/prisma/seed.ts` (khởi tạo danh mục `report_cycle_types`, `option_lists`, tài khoản admin ban đầu và KCN mẫu).
+- **Seed Script**: `apps/api/prisma/seed.ts` (khởi tạo danh mục `report_cycle_types`, `option_lists` và tài khoản admin ban đầu).
+- **Danh mục KCN**: 7 KCN nằm trong data migration `20261217090000_industrial_zone_rows`, không nằm trong seed, nên chạy lại seed không ghi đè thay đổi của admin.
 - **Generated Client**: `apps/api/src/generated/prisma` (không commit; nằm trong `src` để không vi phạm `rootDir: "src"`).
 - **NestJS Integration**: `apps/api/src/prisma/prisma.service.ts` và `apps/api/src/prisma/prisma.module.ts`.
 - **Health checks**: `GET /api/health` (liveness, không cần DB) và `GET /api/health/ready` (readiness, chạy `SELECT 1`). Test DB thực tế chạy riêng bằng `pnpm --filter @ecopark-hub/api test:database`.
@@ -60,6 +61,15 @@ pnpm --filter @ecopark-hub/api exec prisma migrate dev --name <name>
 pnpm --filter @ecopark-hub/api exec prisma db seed
 ```
 
+Sau khi pull code có migration mới:
+
+```bash
+pnpm install
+pnpm --filter @ecopark-hub/api prisma:migrate:deploy
+pnpm --filter @ecopark-hub/api exec prisma db seed     # chỉ cần với database mới
+```
+
+- Không dựa vào `id` của KCN trong code vì id khác nhau giữa các database; dùng `code`.
 - Local dùng `migrate dev`; CI/production dùng `migrate deploy`.
 - Không dùng `prisma db push` cho production.
 - Seed phải idempotent; admin đầu tiên đọc từ `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`, không hardcode mật khẩu.
