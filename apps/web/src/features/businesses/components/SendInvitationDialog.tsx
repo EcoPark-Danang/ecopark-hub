@@ -11,6 +11,7 @@ import {
   Phone,
   Send,
 } from 'lucide-react';
+import { z } from 'zod';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -28,7 +29,6 @@ import { INVITATION_EXPIRY_HOURS } from '@/config/invitation';
 import { toUserError } from '@/lib/api/error-presentation';
 
 import { BUSINESS_MESSAGES } from '../messages';
-import { sendInvitationRequestSchema } from '../schemas';
 import type { Business } from '../types';
 import { BusinessStatusBadge } from './BusinessStatusBadge';
 
@@ -64,7 +64,7 @@ export function SendInvitationDialog({
   // Resending to an account that has not activated may correct its email.
   const showEmailField = !business.email || isResend;
   const email = emailInput.trim().toLowerCase();
-  const emailValid = sendInvitationRequestSchema.safeParse({ email }).success;
+  const emailValid = z.email().safeParse(email).success;
   const emailChanged = email !== (business.email ?? '').toLowerCase();
   const serverEmailIssue = submitError
     ? toUserError(submitError, 'form').fieldIssues.find(
