@@ -264,6 +264,33 @@ describe('BusinessesService', () => {
     });
   });
 
+  it('rejects an invitation for an activated account', async () => {
+    const send = vi.fn();
+    const service = new BusinessesService(
+      {
+        inviteWithAudit: vi
+          .fn()
+          .mockResolvedValue({ status: 'already_activated' }),
+      } as never,
+      {
+        createRawToken: vi
+          .fn()
+          .mockReturnValue({ rawToken: 'raw', tokenHash: 'hash' }),
+      } as never,
+      { send } as never,
+      {} as never,
+      { get: vi.fn().mockReturnValue('https://hub.example.com') } as never,
+      {} as never,
+    );
+
+    await expect(service.invite(11, 7)).rejects.toMatchObject({
+      code: 'CONFLICT',
+      status: 409,
+      message: BUSINESS_MESSAGES.invitationAlreadyActivated,
+    });
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('updates editable fields and records the actor audit event', async () => {
     const updateWithAudit = vi.fn().mockResolvedValue({
       status: 'updated',

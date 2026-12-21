@@ -40,6 +40,7 @@ import {
   BUSINESS_INVITATION_FILTERS,
   BUSINESS_QUERY_LIMITS,
 } from './businesses.constants.js';
+import { BUSINESS_MESSAGES } from './businesses.messages.js';
 import { BusinessesService } from './businesses.service.js';
 import {
   BusinessDetailResponseDto,
@@ -162,6 +163,11 @@ export class BusinessesController {
 
   @Post(':id/invitation')
   @Roles('admin')
+  @ApiErrorResponse({
+    status: 409,
+    code: ErrorCode.CONFLICT,
+    description: BUSINESS_MESSAGES.invitationAlreadyActivated,
+  })
   async invite(
     @Req() request: AuthenticatedRequest,
     @Param('id', ParseIntPipe) businessId: number,

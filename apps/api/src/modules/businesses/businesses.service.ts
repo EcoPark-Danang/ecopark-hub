@@ -205,6 +205,13 @@ export class BusinessesService {
         status: 400,
       });
     }
+    if (invitation.status === 'already_activated') {
+      throw new AppError({
+        code: ErrorCode.CONFLICT,
+        message: BUSINESS_MESSAGES.invitationAlreadyActivated,
+        status: 409,
+      });
+    }
 
     const webOrigin =
       this.config.get<string>('WEB_ORIGIN') ?? 'http://localhost:3001';

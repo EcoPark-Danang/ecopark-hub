@@ -68,7 +68,8 @@ export type BusinessInvitationOutcome =
       expiresAt: Date;
     }
   | { status: 'not_found' }
-  | { status: 'missing_email' };
+  | { status: 'missing_email' }
+  | { status: 'already_activated' };
 
 const businessMutationSelect = {
   id: true,
@@ -384,18 +385,30 @@ export class BusinessesRepository {
 
       if (!business) return { status: 'not_found' };
       if (!business.email) return { status: 'missing_email' };
+      // Activation only works on an invited account, so a link sent to an
+      // activated one could never be used.
+      if (business.user && business.user.status !== 'invited') {
+        return { status: 'already_activated' };
+      }
 
-      const user =
-        business.user ??
-        (await transaction.user.create({
-          data: {
-            email: business.email,
-            fullName: business.name,
-            role: 'business',
-            status: 'invited',
-            businessId: business.id,
-          },
-        }));
+      // A resend goes to the business email, which the admin may have just
+      // corrected; keep the account email in step with it.
+      const user = business.user
+        ? business.user.email === business.email
+          ? business.user
+          : await transaction.user.update({
+              where: { id: business.user.id },
+              data: { email: business.email },
+            })
+        : await transaction.user.create({
+            data: {
+              email: business.email,
+              fullName: business.name,
+              role: 'business',
+              status: 'invited',
+              businessId: business.id,
+            },
+          });
 
       await this.accountTokens.issueInTransaction(
         transaction,

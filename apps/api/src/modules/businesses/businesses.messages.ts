@@ -6,5 +6,7 @@ export const BUSINESS_MESSAGES = {
   notFound: 'Không tìm thấy doanh nghiệp.',
   missingInvitationEmail:
     'Doanh nghiệp chưa có email liên hệ để nhận thư kích hoạt.',
+  invitationAlreadyActivated:
+    'Tài khoản doanh nghiệp đã kích hoạt, không cần gửi lời mời.',
   invitationSubject: 'Kích hoạt tài khoản Ecopark Hub',
 } as const;

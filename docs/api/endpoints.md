@@ -109,6 +109,12 @@ a fresh activation link. Existing sessions are not restored.
 `zoneId` are immutable in this flow. `data_entry` may edit only businesses that
 have not been invited; `admin` may edit any non-deleted business.
 
+`POST /businesses/:id/invitation` sends the activation mail to the business
+email, so an admin who needs to correct that email saves it through
+`PATCH /businesses/:id` first. A resend also copies the business email onto the
+not-yet-activated account. Once the account is activated the endpoint returns
+`CONFLICT`/409; that business uses password reset instead.
+
 `DELETE /businesses/:id` is a soft delete. It is allowed only for an uninvited
 business with no linked reports; linked accounts or reports return a conflict.
 
