@@ -92,8 +92,20 @@ export function useSendInvitation() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ business, email }: { business: Business; email?: string }) =>
-      sendBusinessInvitation(business.id, email),
+    // The invitation is sent to the stored business email, so a new email has
+    // to be saved before the invitation is requested: the calls run in order.
+    mutationFn: async ({
+      business,
+      email,
+    }: {
+      business: Business;
+      email?: string;
+    }) => {
+      if (email && email !== business.email) {
+        await updateBusiness(business.id, { email });
+      }
+      return sendBusinessInvitation(business.id);
+    },
     onSuccess: (_, { business, email }) => {
       toast.success(BUSINESS_MESSAGES.toast.invitationSuccess, {
         description: BUSINESS_MESSAGES.describeInvitationSent(
@@ -101,12 +113,15 @@ export function useSendInvitation() {
           email ?? business.email ?? business.name,
         ),
       });
-      void queryClient.invalidateQueries({ queryKey: BUSINESSES_QUERY_KEY });
     },
     onError: (error) => {
       toast.error(BUSINESS_MESSAGES.toast.invitationError, {
         description: toUserError(error, 'form').message,
       });
+    },
+    // The email may have been saved even when the invitation then failed.
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: BUSINESSES_QUERY_KEY });
     },
   });
 }

@@ -264,61 +264,31 @@ describe('BusinessesService', () => {
     });
   });
 
-  describe('invite with an email', () => {
-    function serviceWith(outcome: unknown) {
-      const inviteWithAudit = vi.fn().mockResolvedValue(outcome);
-      const service = new BusinessesService(
-        { inviteWithAudit } as never,
-        {
-          createRawToken: vi
-            .fn()
-            .mockReturnValue({ rawToken: 'raw', tokenHash: 'hash' }),
-        } as never,
-        { send: vi.fn() } as never,
-        {} as never,
-        { get: vi.fn().mockReturnValue('https://hub.example.com') } as never,
-        {} as never,
-      );
-      return { service, inviteWithAudit };
-    }
+  it('rejects an invitation for an activated account', async () => {
+    const send = vi.fn();
+    const service = new BusinessesService(
+      {
+        inviteWithAudit: vi
+          .fn()
+          .mockResolvedValue({ status: 'already_activated' }),
+      } as never,
+      {
+        createRawToken: vi
+          .fn()
+          .mockReturnValue({ rawToken: 'raw', tokenHash: 'hash' }),
+      } as never,
+      { send } as never,
+      {} as never,
+      { get: vi.fn().mockReturnValue('https://hub.example.com') } as never,
+      {} as never,
+    );
 
-    it('passes the email to the repository', async () => {
-      const { service, inviteWithAudit } = serviceWith({ status: 'not_found' });
-
-      await expect(
-        service.invite(11, 7, { email: 'a@x.vn' }),
-      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
-      expect(inviteWithAudit).toHaveBeenCalledWith(
-        expect.objectContaining({ businessId: 11, email: 'a@x.vn' }),
-      );
+    await expect(service.invite(11, 7)).rejects.toMatchObject({
+      code: 'CONFLICT',
+      status: 409,
+      message: BUSINESS_MESSAGES.invitationAlreadyActivated,
     });
-
-    it('rejects an email change for an activated account', async () => {
-      const { service } = serviceWith({ status: 'email_locked' });
-
-      await expect(
-        service.invite(11, 7, { email: 'a@x.vn' }),
-      ).rejects.toMatchObject({
-        code: 'CONFLICT',
-        status: 409,
-        message: BUSINESS_MESSAGES.invitationEmailLocked,
-      });
-    });
-
-    it('reports a missing email on the email field', async () => {
-      const { service } = serviceWith({ status: 'missing_email' });
-
-      await expect(service.invite(11, 7)).rejects.toMatchObject({
-        details: {
-          issues: [
-            {
-              path: 'email',
-              message: BUSINESS_MESSAGES.missingInvitationEmail,
-            },
-          ],
-        },
-      });
-    });
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('updates editable fields and records the actor audit event', async () => {

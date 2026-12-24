@@ -89,11 +89,10 @@ export function deleteBusiness(id: number) {
 
 export function sendBusinessInvitation(
   businessId: number,
-  email?: string,
 ): Promise<SendInvitationResult> {
   return apiFetch(
     `/api/businesses/${businessId}/invitation`,
-    { method: 'POST', ...(email === undefined ? {} : { body: { email } }) },
+    { method: 'POST' },
     sendInvitationResponseSchema,
   );
 }

@@ -131,7 +131,7 @@ describe('BusinessManagement invitation error', () => {
       total: 2,
       stats: { total: 2, uninvited: 2, pending: 0, activated: 0, disabled: 0 },
     } as Awaited<ReturnType<typeof fetchBusinesses>>);
-    vi.mocked(sendBusinessInvitation).mockRejectedValue(
+    updateBusinessMock.mockRejectedValue(
       new ApiError({
         status: 400,
         code: 'VALIDATION_ERROR',
@@ -141,7 +141,7 @@ describe('BusinessManagement invitation error', () => {
     );
   });
 
-  it('does not carry an invitation error into the next business', async () => {
+  function renderManagement() {
     render(
       <QueryClientProvider
         client={
@@ -156,6 +156,35 @@ describe('BusinessManagement invitation error', () => {
         <BusinessManagement role="admin" />
       </QueryClientProvider>,
     );
+  }
+
+  it('saves the email before sending the invitation', async () => {
+    updateBusinessMock.mockResolvedValue(
+      {} as Awaited<ReturnType<typeof updateBusiness>>,
+    );
+    vi.mocked(sendBusinessInvitation).mockResolvedValue(
+      {} as Awaited<ReturnType<typeof sendBusinessInvitation>>,
+    );
+    renderManagement();
+
+    const [firstInvite] = await screen.findAllByRole('button', {
+      name: /Gửi thư mời/,
+    });
+    fireEvent.click(firstInvite!);
+    fireEvent.change(screen.getByLabelText('Email nhận thư kích hoạt'), {
+      target: { value: 'a@x.vn' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận gửi email/ }));
+
+    await waitFor(() => expect(sendBusinessInvitation).toHaveBeenCalledWith(1));
+    expect(updateBusinessMock).toHaveBeenCalledWith(1, { email: 'a@x.vn' });
+    expect(updateBusinessMock.mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(sendBusinessInvitation).mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it('does not carry an invitation error into the next business', async () => {
+    renderManagement();
 
     const [firstInvite, secondInvite] = await screen.findAllByRole('button', {
       name: /Gửi thư mời/,
@@ -166,7 +195,8 @@ describe('BusinessManagement invitation error', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /Xác nhận gửi email/ }));
     expect(await screen.findByText('Email bị từ chối.')).toBeInTheDocument();
-    expect(sendBusinessInvitation).toHaveBeenCalledWith(1, 'a@x.vn');
+    expect(updateBusinessMock).toHaveBeenCalledWith(1, { email: 'a@x.vn' });
+    expect(sendBusinessInvitation).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Hủy bỏ' }));
     await waitFor(() =>

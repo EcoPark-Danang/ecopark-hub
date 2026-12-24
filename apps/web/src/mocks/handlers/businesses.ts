@@ -241,12 +241,8 @@ export const businessesHandlers = [
   }),
 
   // POST /api/businesses/:id/invitation
-  http.post(`${API}/businesses/:id/invitation`, async ({ params, request }) => {
+  http.post(`${API}/businesses/:id/invitation`, ({ params }) => {
     const id = Number(params.id);
-    const text = await request.text();
-    const email = text
-      ? (JSON.parse(text) as { email?: string }).email
-      : undefined;
     const business = businesses.find((b) => b.id === id);
 
     if (!business) {
@@ -261,17 +257,12 @@ export const businessesHandlers = [
       );
     }
 
-    if (!email && !business.email) {
+    if (!business.email) {
       return HttpResponse.json(
         {
           error: {
             code: 'VALIDATION_ERROR',
             message: BUSINESS_MESSAGES.invitationNoEmail,
-            details: {
-              issues: [
-                { path: 'email', message: BUSINESS_MESSAGES.invitationNoEmail },
-              ],
-            },
           },
         },
         { status: 400 },
@@ -283,7 +274,6 @@ export const businessesHandlers = [
       b.id === id
         ? {
             ...b,
-            ...(email ? { email } : {}),
             invitationStatus: 'invited' as const,
             invitedAt: new Date().toISOString(),
           }

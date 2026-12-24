@@ -859,6 +859,100 @@ describe('API database readiness and seed', () => {
     }
   });
 
+  describe('invitation of a business account', () => {
+    async function createInvitedBusiness(userStatus: 'invited' | 'active') {
+      const taxCode = `6${randomUUID().replace(/\D/g, '').padEnd(9, '0').slice(0, 9)}`;
+      const email = `account-${randomUUID()}@ecopark.local`;
+      const business = await prisma().business.create({
+        data: {
+          name: 'Invitation Status Business',
+          taxCode,
+          email,
+          zoneId: 1,
+          operatingStatus: 'active',
+          createdById: 1,
+          updatedById: 1,
+        },
+      });
+      const user = await prisma().user.create({
+        data: {
+          email,
+          fullName: business.name,
+          role: 'business',
+          status: userStatus,
+          businessId: business.id,
+          ...(userStatus === 'active' ? { passwordHash: 'hash' } : {}),
+        },
+      });
+      return { business, user };
+    }
+
+    function invite(businessId: number, tokenHash: string) {
+      const repository = new BusinessesRepository(
+        prisma(),
+        { recordInTransaction: vi.fn().mockResolvedValue(undefined) } as never,
+        new AccountTokensRepository(prisma()),
+      );
+      return repository.inviteWithAudit({
+        businessId,
+        actorId: 1,
+        rawToken: `raw-${randomUUID()}`,
+        tokenHash,
+        expiresAt: new Date(Date.now() + 86_400_000),
+        event: {
+          actorId: 1,
+          action: 'business.invitation_sent',
+          entityType: 'business',
+        },
+      });
+    }
+
+    async function cleanUp(businessId: number) {
+      await prisma().accountToken.deleteMany({
+        where: { user: { businessId } },
+      });
+      await prisma().user.deleteMany({ where: { businessId } });
+      await prisma().business.delete({ where: { id: businessId } });
+    }
+
+    it('rejects an invitation for an activated account', async () => {
+      const { business, user } = await createInvitedBusiness('active');
+      const tokenHash = randomUUID().replace(/-/g, '').padEnd(64, '0');
+      try {
+        await expect(invite(business.id, tokenHash)).resolves.toEqual({
+          status: 'already_activated',
+        });
+        await expect(
+          prisma().accountToken.count({ where: { userId: user.id } }),
+        ).resolves.toBe(0);
+      } finally {
+        await cleanUp(business.id);
+      }
+    });
+
+    it('syncs the account email with the business email on resend', async () => {
+      const { business, user } = await createInvitedBusiness('invited');
+      const correctedEmail = `corrected-${randomUUID()}@ecopark.local`;
+      await prisma().business.update({
+        where: { id: business.id },
+        data: { email: correctedEmail },
+      });
+      const tokenHash = randomUUID().replace(/-/g, '').padEnd(64, '0');
+      try {
+        await expect(invite(business.id, tokenHash)).resolves.toMatchObject({
+          status: 'sent',
+          businessEmail: correctedEmail,
+          userEmail: correctedEmail,
+        });
+        await expect(
+          prisma().user.findUnique({ where: { id: user.id } }),
+        ).resolves.toMatchObject({ email: correctedEmail, status: 'invited' });
+      } finally {
+        await cleanUp(business.id);
+      }
+    });
+  });
+
   it('rolls back invitation user and token when audit write fails', async () => {
     const taxCode = `4${randomUUID().replace(/\D/g, '').padEnd(9, '0').slice(0, 9)}`;
     const business = await prisma().business.create({
@@ -907,224 +1001,6 @@ describe('API database readiness and seed', () => {
     } finally {
       await prisma().business.delete({ where: { id: business.id } });
     }
-  });
-
-  describe('invitation with an email', () => {
-    const event = {
-      actorId: 1,
-      action: 'business.invitation_sent',
-      entityType: 'business',
-    };
-
-    async function createBusiness(email: string | null) {
-      const taxCode = `8${randomUUID().replace(/\D/g, '').padEnd(9, '0').slice(0, 9)}`;
-      return prisma().business.create({
-        data: {
-          name: 'Invitation Email Business',
-          taxCode,
-          email,
-          zoneId: 1,
-          operatingStatus: 'active',
-          createdById: 1,
-          updatedById: 1,
-        },
-      });
-    }
-
-    function repositoryWith(recordInTransaction = vi.fn()) {
-      return {
-        audit: recordInTransaction,
-        repository: new BusinessesRepository(
-          prisma(),
-          { recordInTransaction } as never,
-          new AccountTokensRepository(prisma()),
-        ),
-      };
-    }
-
-    function invite(
-      repository: BusinessesRepository,
-      businessId: number,
-      email?: string,
-    ) {
-      return repository.inviteWithAudit({
-        businessId,
-        actorId: 1,
-        rawToken: `raw-${randomUUID()}`,
-        tokenHash: randomUUID().replace(/-/g, '').padEnd(64, '0'),
-        expiresAt: new Date(Date.now() + 86_400_000),
-        event,
-        ...(email === undefined ? {} : { email }),
-      });
-    }
-
-    async function cleanup(businessIds: number[], userEmails: string[] = []) {
-      const users = await prisma().user.findMany({
-        where: {
-          OR: [
-            { businessId: { in: businessIds } },
-            { email: { in: userEmails } },
-          ],
-        },
-        select: { id: true },
-      });
-      const userIds = users.map(({ id }) => id);
-      await prisma().accountToken.deleteMany({
-        where: { userId: { in: userIds } },
-      });
-      await prisma().user.deleteMany({ where: { id: { in: userIds } } });
-      await prisma().business.deleteMany({
-        where: { id: { in: businessIds } },
-      });
-    }
-
-    it('invites a business without email using the given email', async () => {
-      const business = await createBusiness(null);
-      const email = `new-${randomUUID()}@ecopark.local`;
-      const { repository, audit } = repositoryWith();
-      try {
-        await expect(
-          invite(repository, business.id, email),
-        ).resolves.toMatchObject({
-          status: 'sent',
-          businessEmail: email,
-          userEmail: email,
-        });
-        await expect(
-          prisma().business.findUnique({ where: { id: business.id } }),
-        ).resolves.toMatchObject({ email });
-        await expect(
-          prisma().user.findUnique({ where: { businessId: business.id } }),
-        ).resolves.toMatchObject({ email, status: 'invited' });
-        expect(audit).toHaveBeenCalledWith(
-          expect.anything(),
-          expect.objectContaining({
-            metadata: expect.objectContaining({ emailChanged: true }),
-          }),
-        );
-      } finally {
-        await cleanup([business.id]);
-      }
-    });
-
-    it('changes the email of an invited account on resend', async () => {
-      const business = await createBusiness(
-        `old-${randomUUID()}@ecopark.local`,
-      );
-      const email = `changed-${randomUUID()}@ecopark.local`;
-      const { repository } = repositoryWith();
-      try {
-        await invite(repository, business.id);
-        await expect(
-          invite(repository, business.id, email),
-        ).resolves.toMatchObject({ status: 'sent' });
-        const user = await prisma().user.findUnique({
-          where: { businessId: business.id },
-        });
-        expect(user).toMatchObject({ email });
-        await expect(
-          prisma().business.findUnique({ where: { id: business.id } }),
-        ).resolves.toMatchObject({ email });
-        await expect(
-          prisma().accountToken.count({ where: { userId: user!.id } }),
-        ).resolves.toBe(2);
-      } finally {
-        await cleanup([business.id]);
-      }
-    });
-
-    it('keeps the account email when resent with the same email', async () => {
-      const email = `same-${randomUUID()}@ecopark.local`;
-      const business = await createBusiness(email);
-      const { repository, audit } = repositoryWith();
-      try {
-        await invite(repository, business.id);
-        await expect(
-          invite(repository, business.id, email),
-        ).resolves.toMatchObject({ status: 'sent' });
-        expect(audit).toHaveBeenLastCalledWith(
-          expect.anything(),
-          expect.objectContaining({
-            metadata: expect.objectContaining({ emailChanged: false }),
-          }),
-        );
-      } finally {
-        await cleanup([business.id]);
-      }
-    });
-
-    it('rejects an email change for an activated account', async () => {
-      const email = `active-${randomUUID()}@ecopark.local`;
-      const business = await createBusiness(email);
-      const { repository } = repositoryWith();
-      try {
-        await invite(repository, business.id);
-        await prisma().user.update({
-          where: { businessId: business.id },
-          data: { status: 'active', passwordHash: 'hash' },
-        });
-        const user = await prisma().user.findUniqueOrThrow({
-          where: { businessId: business.id },
-        });
-        await expect(
-          invite(
-            repository,
-            business.id,
-            `other-${randomUUID()}@ecopark.local`,
-          ),
-        ).resolves.toEqual({ status: 'email_locked' });
-        await expect(
-          prisma().user.findUnique({ where: { id: user.id } }),
-        ).resolves.toMatchObject({ email });
-        await expect(
-          prisma().business.findUnique({ where: { id: business.id } }),
-        ).resolves.toMatchObject({ email });
-        await expect(
-          prisma().accountToken.count({ where: { userId: user.id } }),
-        ).resolves.toBe(1);
-      } finally {
-        await cleanup([business.id]);
-      }
-    });
-
-    it('accepts an email already used by another business account', async () => {
-      const shared = `shared-invite-${randomUUID()}@ecopark.local`;
-      const first = await createBusiness(shared);
-      const second = await createBusiness(null);
-      const { repository } = repositoryWith();
-      try {
-        await invite(repository, first.id);
-        await expect(
-          invite(repository, second.id, shared),
-        ).resolves.toMatchObject({ status: 'sent', userEmail: shared });
-      } finally {
-        await cleanup([first.id, second.id]);
-      }
-    });
-
-    it('rolls back the email when the audit fails', async () => {
-      const business = await createBusiness(null);
-      const { repository } = repositoryWith(
-        vi.fn().mockRejectedValue(new Error('audit email failed')),
-      );
-      try {
-        await expect(
-          invite(
-            repository,
-            business.id,
-            `rollback-${randomUUID()}@ecopark.local`,
-          ),
-        ).rejects.toThrow('audit email failed');
-        await expect(
-          prisma().business.findUnique({ where: { id: business.id } }),
-        ).resolves.toMatchObject({ email: null });
-        await expect(
-          prisma().user.count({ where: { businessId: business.id } }),
-        ).resolves.toBe(0);
-      } finally {
-        await cleanup([business.id]);
-      }
-    });
   });
 
   it('rolls back a business update when its audit write fails', async () => {

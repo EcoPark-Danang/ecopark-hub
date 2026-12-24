@@ -29,7 +29,6 @@ import {
 } from './businesses.repository.js';
 import type { BusinessesQueryDto } from './dto/businesses-query.dto.js';
 import type { CreateBusinessDto } from './dto/create-business.dto.js';
-import type { SendInvitationDto } from './dto/send-invitation.dto.js';
 import type { UpdateBusinessDto } from './dto/update-business.dto.js';
 
 @Injectable()
@@ -176,7 +175,6 @@ export class BusinessesService {
   async invite(
     businessId: number,
     actorId: number,
-    input: SendInvitationDto = {},
   ): Promise<{ status: 'sent' }> {
     const expiresInHours = getInvitationExpiryHours(this.config);
     const { rawToken, tokenHash } = this.accountTokens.createRawToken();
@@ -192,7 +190,6 @@ export class BusinessesService {
         action: BUSINESS_AUDIT_ACTIONS.invitationSent,
         entityType: 'business',
       },
-      ...(input.email === undefined ? {} : { email: input.email }),
     });
     if (invitation.status === 'not_found') {
       throw new AppError({
@@ -206,20 +203,12 @@ export class BusinessesService {
         code: ErrorCode.VALIDATION_ERROR,
         message: BUSINESS_MESSAGES.missingInvitationEmail,
         status: 400,
-        details: {
-          issues: [
-            {
-              path: 'email',
-              message: BUSINESS_MESSAGES.missingInvitationEmail,
-            },
-          ],
-        },
       });
     }
-    if (invitation.status === 'email_locked') {
+    if (invitation.status === 'already_activated') {
       throw new AppError({
         code: ErrorCode.CONFLICT,
-        message: BUSINESS_MESSAGES.invitationEmailLocked,
+        message: BUSINESS_MESSAGES.invitationAlreadyActivated,
         status: 409,
       });
     }
